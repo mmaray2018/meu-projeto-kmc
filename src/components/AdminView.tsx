@@ -753,7 +753,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       });
       setCatRapidoStatus({
         ok: true,
-        msg: `✅ SALVOU! Categoria '${cNomeRapido.trim()}' criada.`,
+        msg: `✅ Categoria '${cNomeRapido.trim()}' criada.`,
       });
       setCNomeRapido('');
       await onReload();
@@ -868,7 +868,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       if (horSubtitulo.trim() !== (conteudos.horarios_subtitle || '').trim()) {
         await upsertConfigKey('horarios_subtitle', horSubtitulo.trim());
       }
-      setHorStatus({ ok: true, msg: '✅ SALVOU! Horário guardado.' });
+      setHorStatus({ ok: true, msg: '✅ Horário guardado.' });
       setHTitulo('');
       await onReload();
     } catch (err) {
@@ -1010,7 +1010,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       await upsertConfigKey('recomendacoes', ctRecomendacoes);
       await upsertConfigKey('nota', ctNota);
       await upsertConfigKey('horarios_subtitle', horSubtitulo);
-      setCtStatus({ ok: true, msg: '✅ SALVOU! Conteúdos publicados!' });
+      setCtStatus({ ok: true, msg: '✅ Conteúdos publicados!' });
       await onReload();
     } catch (err) {
       setCtStatus({
@@ -1254,9 +1254,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <h1 className="text-lg font-bold text-[#3E7480] sm:text-xl">
                   {navItems.find((i) => i.tab === abaAtual)?.label || tr('adminTab')}
                 </h1>
-                <span className="hidden rounded-full bg-[#FAB80E] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1E2E2E] sm:inline-block">
-                  ADMIN • UNIFICADO
-                </span>
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#5A6E71]">
                 <span>
@@ -1332,8 +1329,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </div>
         </header>
 
-        {/* Pillar Quick Switcher */}
-        <div className="flex items-center gap-2 overflow-x-auto border-b border-[#E6DDD6] bg-white px-4 py-2 sm:px-6">
+        {/* Mobile/Tablet Quick Switcher (hidden on desktop where sidebar is permanently visible) */}
+        <div className="flex items-center gap-2 overflow-x-auto border-b border-[#E6DDD6] bg-white px-4 py-2 sm:px-6 lg:hidden">
           {(
             [
               { tab: 'admin' as AdminTab, label: tr('adminTab') },
@@ -1455,78 +1452,46 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
               </div>
 
-              {/* Quick Navigation Cards (combining 3 pillars + Horários/Painel Vol/Categorias/Conteúdos) */}
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4">
-                  <div>
-                    <b className="text-sm text-[#1E2E2E]">{tr('volNav')}</b>
-                    <p className="mt-0.5 text-xs text-[#5A6E71]">
-                      {activeVolunteers.length} ativos • {pendingVolunteers.length} pendente(s)
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => menuGo('voluntarios')}
-                    className="min-h-[38px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69]"
-                  >
-                    Gerir Voluntários →
-                  </button>
-                </div>
-
-                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4">
-                  <div>
-                    <b className="text-sm text-[#1E2E2E]">{tr('taskNav')} &amp; IA</b>
-                    <p className="mt-0.5 text-xs text-[#5A6E71]">
-                      {doneTasks.length} concluídas • {openTasks.length} pendentes
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        menuGo('atividades');
-                        setTaskSubtab('ia');
-                      }}
-                      className="min-h-[38px] flex-1 cursor-pointer rounded-xl bg-[#3E7480] px-3 py-2 text-xs font-bold text-white"
-                    >
-                      ✨ Criar com IA
-                    </button>
-                    <button
-                      type="button"
-                      onClick={openNewTask}
-                      className="min-h-[38px] flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-2 text-xs font-bold text-[#1E2E2E]"
-                    >
-                      + Nova Tarefa
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4">
-                  <div>
-                    <b className="text-sm text-[#1E2E2E]">
-                      {tr('progSemNav')} &amp; {tr('horNav')}
-                    </b>
-                    <p className="mt-0.5 text-xs text-[#5A6E71]">
-                      {horarios.length} horário(s) + tabela semanal
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => menuGo('horarios')}
-                      className="min-h-[38px] flex-1 cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs font-bold text-[#1E2E2E]"
-                    >
-                      🕒 Horários
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => menuGo('tarefas-semanais')}
-                      className="min-h-[38px] flex-1 cursor-pointer rounded-xl bg-[#31B9B0] px-3 py-2 text-xs font-bold text-white"
-                    >
-                      Programa →
-                    </button>
-                  </div>
-                </div>
+              {/* Compact Quick Actions Strip */}
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E6DDD6] bg-white p-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    menuGo('atividades');
+                    setTaskSubtab('ia');
+                  }}
+                  className="min-h-[38px] cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69]"
+                >
+                  ✨ Criar com IA
+                </button>
+                <button
+                  type="button"
+                  onClick={openNewTask}
+                  className="min-h-[38px] cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#e5a80b]"
+                >
+                  + Nova Tarefa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => menuGo('voluntarios')}
+                  className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                >
+                  Voluntários
+                </button>
+                <button
+                  type="button"
+                  onClick={() => menuGo('horarios')}
+                  className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                >
+                  Horários
+                </button>
+                <button
+                  type="button"
+                  onClick={() => menuGo('tarefas-semanais')}
+                  className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                >
+                  Programa Semanal
+                </button>
               </div>
 
               {/* Pending Approvals */}
@@ -3454,17 +3419,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </form>
           )}
 
-          {/* TAB 9: VISÃO COMPLETA DO VOLUNTÁRIO */}
+          {/* TAB 9: VISÃO DO VOLUNTÁRIO */}
           {abaAtual === 'volpanel' && (
             <div className="space-y-4 rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-[#3E7480]">
-                    🙋 Visão Completa do Voluntário (Acesso Total Admin)
+                    Visão do Voluntário
                   </h2>
                   <p className="text-xs text-[#5A6E71]">
-                    O Admin vê e controla 100% das informações de cada voluntário: tarefas, figuras da
-                    IA, horários, mensagens individuais/grupo, programa semanal e status de aprovação.
+                    Consulte tarefas, figuras da IA, horários e mensagens de cada voluntário.
                   </p>
                 </div>
                 <button

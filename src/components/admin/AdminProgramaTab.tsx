@@ -89,7 +89,7 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
       await upsertConfigKey('programa', txt);
       setStatus({
         ok: true,
-        msg: '✅ SALVOU! Programa Semanal guardado e publicado para os Voluntários.',
+        msg: '✅ Programa Semanal guardado e publicado.',
       });
       await onReload();
     } catch (err) {

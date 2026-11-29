@@ -531,9 +531,9 @@ export default function App() {
             <div className="hidden md:block" />
           )}
 
-          {/* Zone 3: Strictly Isolated Volunteer Action (Zero Admin access) */}
+          {/* Zone 3: Volunteer Switch Action */}
           <div className="flex shrink-0 items-center gap-2">
-            {volId ? (
+            {volId && (
               <button
                 type="button"
                 onClick={handleSwitchVolunteer}
@@ -541,15 +541,6 @@ export default function App() {
               >
                 <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('trocar')}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => loadAll()}
-                className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/25"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${refreshing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{t('atualizar')}</span>
               </button>
             )}
           </div>
@@ -700,7 +691,6 @@ export default function App() {
             unreadCount={unreadCount}
             onSeenMessages={handleSeenMessages}
             onMarkTask={handleMarkTask}
-            onSwitchVolunteer={handleSwitchVolunteer}
           />
         )}
 

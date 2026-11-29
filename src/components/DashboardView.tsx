@@ -6,7 +6,6 @@ import {
   Bell,
   BellRing,
   FileText,
-  LogOut,
   AlertCircle,
 } from 'lucide-react';
 import type {
@@ -39,7 +38,6 @@ interface DashboardViewProps {
   unreadCount: number;
   onSeenMessages: () => void;
   onMarkTask: (id: string | number, done: boolean) => Promise<void>;
-  onSwitchVolunteer: () => void;
 }
 
 const LOCALE_MAP: Record<LangCode, string> = {
@@ -61,7 +59,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   unreadCount,
   onSeenMessages,
   onMarkTask,
-  onSwitchVolunteer,
 }) => {
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
@@ -395,16 +392,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
         </section>
-
-        {/* Switch Volunteer Button */}
-        <button
-          type="button"
-          onClick={onSwitchVolunteer}
-          className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1E2E2E] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#2c4242]"
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          <span>{t('trocarVol')}</span>
-        </button>
       </div>
     </div>
   );
