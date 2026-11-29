@@ -1,0 +1,77 @@
+import type { ProgramaSemanal } from '../types';
+
+export const KMC_LOGO_PATH = '/assets/aistudio/image_1b0281c3.png';
+
+export const PROGRAMA_PADRAO: ProgramaSemanal = {
+  headers: [
+    { dia: 'LUNES', data: '2.11.26' },
+    { dia: 'MARTES', data: '3.11.26' },
+    { dia: 'MIÉRCOLES', data: '4.11.26' },
+    { dia: 'JUEVES', data: '5.11.26' },
+    { dia: 'VIERNES', data: '6.11.26' },
+    { dia: 'SÁBADO', data: '7.11.26' },
+    { dia: 'DOMINGO', data: '8.11.26' },
+  ],
+  rows: [
+    [
+      '7.30 a 7.55h\nPOSTRACIONES',
+      '7.30 a 7.55h\nPOSTRACIONES',
+      '7.30 a 7.55h\nPOSTRACIONES',
+      '7.30 a 7.55h\nPOSTRACIONES',
+      '7.30 a 7.55h\nPOSTRACIONES',
+      '',
+      '',
+    ],
+    [
+      '8 a 9.15h\nGEMA',
+      '8 a 9.15h\nGEMA',
+      '8 a 9.15h\nGEMA',
+      '8 a 9.15h\nGEMA',
+      '8 a 9.15h\nGEMA',
+      'PUERTAS\nABIERTAS\nBERLIN',
+      '8 a 9.00h\nGEMA',
+    ],
+    ['', '', '', '', '', '', '10.30h\nEXCURSIÓN Y\nMEDITACIÓN'],
+    ['', '', '', '', '', '', '12.15h VISITA G.'],
+    ['', '', '', '', '', '', '13.00h\nOPM'],
+    [
+      'comida 14h',
+      'comida 14h',
+      'comida 14h',
+      'comida 14h',
+      'comida 14h',
+      'comida 14h',
+      'comida 14h',
+    ],
+    ['ESTEVE', 'JOAQUIN', 'NACHO', '', '', '', ''],
+    [
+      "17.30h M 30'",
+      "17.30h M 30'",
+      "17.30h M 30'",
+      '18.00h\nVIDEO ITP',
+      '',
+      '',
+      '17.00h\nPFM',
+    ],
+    ['', '', '', '18:30 a 19:30h\nPG ONLINE\nGKG', '', '', ''],
+    [
+      'cena 18.30h',
+      'cena 18.30h',
+      'cena 18.30h',
+      'cena 18.30h',
+      'cena 18.30h',
+      'cena 18.30h',
+      '',
+    ],
+    [
+      '',
+      '19.30h\nPF',
+      '20.00h\nCAMINO RÁPIDO\nal GG\nsólo con\niniciación HYT',
+      '19.30h\nPF',
+      '20 a 21.00h\nBUDISMO Y\nMEDITACIÓN',
+      '8 a 9.00h\nGEMA',
+      '19.30h\nPFM',
+    ],
+    ['20.00h\nTARA', '', '', '', '', '', ''],
+  ],
+};

@@ -1,0 +1,110 @@
+import React, { useMemo } from 'react';
+import { Calendar } from 'lucide-react';
+import type { Conteudos, ProgramaSemanal } from '../types';
+import type { TranslationKeys } from '../i18n/translations';
+import { PROGRAMA_PADRAO } from '../constants/programa';
+import { lsGet } from '../utils/storage';
+
+interface WeeklyProgrammeProps {
+  conteudos: Conteudos;
+  t: (key: TranslationKeys) => string;
+}
+
+function getCellVariant(txt: string): 'meal' | 'dark' | 'name' | 'default' {
+  const s = (txt || '').trim().toLowerCase();
+  if (s.startsWith('comida') || s.startsWith('cena')) return 'meal';
+  if (
+    s.includes('pfm') ||
+    s === '19.30h\npf' ||
+    (s.includes('19.30h') && s.includes('pf'))
+  ) {
+    return 'dark';
+  }
+  if (s === 'esteve' || s === 'joaquin' || s === 'nacho') return 'name';
+  return 'default';
+}
+
+export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }) => {
+  const data = useMemo<ProgramaSemanal>(() => {
+    try {
+      if (conteudos.programa_semanal) {
+        const parsed = JSON.parse(conteudos.programa_semanal) as ProgramaSemanal;
+        if (parsed && Array.isArray(parsed.headers) && Array.isArray(parsed.rows)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+    try {
+      const cached = lsGet('kmc_programa_semanal');
+      if (cached) {
+        const parsed = JSON.parse(cached) as ProgramaSemanal;
+        if (parsed && Array.isArray(parsed.headers) && Array.isArray(parsed.rows)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+    return PROGRAMA_PADRAO;
+  }, [conteudos.programa_semanal]);
+
+  return (
+    <section
+      id="section-programa"
+      className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-6"
+    >
+      <div className="mb-4 flex items-center gap-2.5">
+        <Calendar className="h-5 w-5 shrink-0 text-[#3E7480]" />
+        <h2 className="text-lg font-bold text-[#1E2E2E]">{t('programaTitle')}</h2>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-[#E6DDD6]">
+        <table className="w-full min-w-[740px] border-collapse text-center text-xs sm:text-[13px]">
+          <thead>
+            <tr>
+              {data.headers.map((h, idx) => (
+                <th
+                  key={`${h.dia}-${idx}`}
+                  className="border border-white/30 bg-[#3E7480] px-2 py-2.5 font-bold leading-tight text-white"
+                >
+                  <div>{h.dia}</div>
+                  <div className="mt-0.5 font-mono text-[11px] font-medium opacity-90 tabular-nums">
+                    {h.data}
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row, rIdx) => (
+              <tr key={rIdx}>
+                {row.map((cell, cIdx) => {
+                  const variant = getCellVariant(cell);
+                  const cellClasses =
+                    variant === 'meal'
+                      ? 'bg-[#EFECE8] font-semibold italic text-[#1E2E2E]'
+                      : variant === 'dark'
+                      ? 'bg-[#3E7480] font-bold text-white'
+                      : variant === 'name'
+                      ? 'bg-white font-extrabold text-[#1E2E2E]'
+                      : 'bg-white text-[#1E2E2E]';
+
+                  return (
+                    <td
+                      key={cIdx}
+                      className={`min-h-[42px] whitespace-pre-wrap border border-[#E6DDD6] px-2 py-2 align-middle leading-snug tabular-nums ${cellClasses}`}
+                    >
+                      {cell}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+};

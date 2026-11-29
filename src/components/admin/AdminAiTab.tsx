@@ -1,0 +1,884 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Sparkles,
+  Mic,
+  Square,
+  Lightbulb,
+  Download,
+  Rocket,
+  Trash2,
+  X,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+} from 'lucide-react';
+import type { AiPlanningCardData, Task, Volunteer } from '../../types';
+import { deleteRow, getTable, postSeguro, upsertConfigKey } from '../../services/supabase';
+import { normalizeText } from '../../utils/volunteerScope';
+import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
+import { downloadAiPlanPng, getDefaultAiDayLabel } from '../../utils/planPngExport';
+
+interface GeneratedPlanTask {
+  horario: string;
+  titulo: string;
+  categoria: string;
+  iconKey: string;
+  descricao: string;
+}
+
+interface GeneratedPlan {
+  volunteer: string;
+  tasks: GeneratedPlanTask[];
+}
+
+interface AdminAiTabProps {
+  volunteers: Volunteer[];
+  tasks: Task[];
+  publishedPlannings: AiPlanningCardData[];
+  onReload: () => Promise<void>;
+}
+
+const ARROWS_DOWN_SVG = (
+  <svg
+    width="16"
+    height="18"
+    viewBox="0 0 16 18"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <line x1="8" y1="2" x2="8" y2="15" />
+    <polyline points="3,10 8,15 13,10" />
+  </svg>
+);
+
+export const AdminAiTab: React.FC<AdminAiTabProps> = ({
+  volunteers,
+  tasks,
+  publishedPlannings,
+  onReload,
+}) => {
+  const [selectedVolunteer, setSelectedVolunteer] = useState<string>('');
+  const [dayLabel, setDayLabel] = useState<string>(() => getDefaultAiDayLabel());
+  const [dateIso, setDateIso] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [promptInput, setPromptInput] = useState<string>('');
+  const [generatedPlans, setGeneratedPlans] = useState<GeneratedPlan[]>([]);
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [isPublishing, setIsPublishing] = useState<boolean>(false);
+  const [aiOnline, setAiOnline] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [confirmDelPlanId, setConfirmDelPlanId] = useState<string | null>(null);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/health', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (mounted) setAiOnline(Boolean(d && d.ok));
+      })
+      .catch(() => {
+        if (mounted) setAiOnline(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleUseExample = () => {
+    if (selectedVolunteer) {
+      setPromptInput(
+        '10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina'
+      );
+    } else {
+      setPromptInput(
+        'Diego 10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina. Junior 10-13h Exteriores, 13h Lavar y secar ollas, 15-17h Programar.'
+      );
+    }
+  };
+
+  const handleToggleVoice = async () => {
+    if (isRecording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setStatus({
+        ok: false,
+        msg: 'Gravação de voz não suportada neste navegador. Escreva no campo acima.',
+      });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const mimePref = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const recorder = mimePref
+        ? new MediaRecorder(stream, { mimeType: mimePref })
+        : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      setIsRecording(true);
+      setStatus({ ok: true, msg: '🎙️ Ouvindo... fale os horários e tarefas.' });
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        setIsRecording(false);
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((tr) => tr.stop());
+          mediaStreamRef.current = null;
+        }
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || 'audio/webm',
+        });
+        if (blob.size < 400) {
+          setStatus({ ok: false, msg: '⚠️ Áudio muito curto. Tente falar novamente.' });
+          return;
+        }
+        setStatus({ ok: true, msg: '⏳ Transcrevendo voz com IA...' });
+        try {
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => {
+              const res = String(fr.result || '');
+              resolve(res.includes(',') ? res.split(',')[1] : res);
+            };
+            fr.onerror = () => reject(fr.error);
+            fr.readAsDataURL(blob);
+          });
+          const resp = await fetch('/api/ai/transcribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              audioBase64: base64,
+              mimeType: blob.type || 'audio/webm',
+            }),
+          });
+          const data = (await resp.json()) as { text?: string; error?: string };
+          if (!resp.ok) {
+            throw new Error(data.error || `Erro HTTP ${resp.status}`);
+          }
+          if (data.text) {
+            setPromptInput((prev) =>
+              prev.trim() ? `${prev.trim()}\n${data.text}` : String(data.text)
+            );
+          }
+          setStatus({
+            ok: true,
+            msg: '✅ Voz transcrita! Clique em "Gerar Tarefas & Figuras com IA".',
+          });
+        } catch (err) {
+          setStatus({
+            ok: false,
+            msg: `❌ ${err instanceof Error ? err.message : 'Falha na transcrição.'}`,
+          });
+        }
+      };
+
+      recorder.start();
+    } catch {
+      setIsRecording(false);
+      setStatus({
+        ok: false,
+        msg: '❌ Permita o uso do microfone ou escreva as tarefas diretamente.',
+      });
+    }
+  };
+
+  const handleGenerate = async () => {
+    const txt = promptInput.trim();
+    if (!txt) {
+      setStatus({ ok: false, msg: '⚠️ Escreva ou fale as tarefas primeiro.' });
+      return;
+    }
+    const labelToUse = dayLabel.trim() || getDefaultAiDayLabel();
+    setIsGenerating(true);
+    setStatus({ ok: true, msg: '✨ A IA está organizando os horários, ícones e figuras...' });
+
+    try {
+      const volNames = volunteers.map((v) => v.nome || v.name).filter(Boolean) as string[];
+      const resp = await fetch('/api/ai/parse-tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: txt,
+          volunteers: volNames,
+          dayLabel: labelToUse,
+          selectedVolunteer,
+        }),
+      });
+      const data = (await resp.json()) as {
+        dayLabel?: string;
+        plans?: GeneratedPlan[];
+        error?: string;
+      };
+      if (!resp.ok) {
+        throw new Error(data.error || `Erro HTTP ${resp.status}`);
+      }
+      const nextPlans = Array.isArray(data.plans) ? data.plans : [];
+      if (data.dayLabel) setDayLabel(data.dayLabel);
+      setGeneratedPlans(nextPlans);
+      const total = nextPlans.reduce((acc, p) => acc + p.tasks.length, 0);
+      setStatus({
+        ok: true,
+        msg: `✅ ${nextPlans.length} figura(s) e ${total} tarefa(s) geradas! Confira os horários e envie para o app.`,
+      });
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : 'Falha ao gerar tarefas.'}`,
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const resolveExactVolunteer = (name: string): string | null => {
+    const n = normalizeText(name);
+    if (!n || n === 'todos') return null;
+    const match = volunteers.find((v) => normalizeText(v.nome || v.name) === n);
+    return match ? match.nome || match.name || name : name;
+  };
+
+  const parseHourBounds = (horario: string): { inicio: string | null; fim: string | null } => {
+    const m = horario.match(/(\d{1,2}(?::\d{2})?)\s*[-a]\s*(\d{1,2}(?::\d{2})?)/i);
+    if (m) {
+      const fmt = (raw: string) => {
+        if (raw.includes(':')) return raw.padStart(5, '0');
+        return `${raw.padStart(2, '0')}:00`;
+      };
+      return { inicio: fmt(m[1]), fim: fmt(m[2]) };
+    }
+    const single = horario.match(/(\d{1,2}(?::\d{2})?)/);
+    if (single) {
+      const raw = single[1];
+      const f = raw.includes(':') ? raw.padStart(5, '0') : `${raw.padStart(2, '0')}:00`;
+      return { inicio: f, fim: null };
+    }
+    return { inicio: null, fim: null };
+  };
+
+  const publishPlansList = async (plansToPublish: GeneratedPlan[]) => {
+    const dataIso = dateIso || new Date().toISOString().slice(0, 10);
+    const labelFinal = dayLabel.trim() || getDefaultAiDayLabel();
+    setIsPublishing(true);
+    try {
+      let count = 0;
+      const newCards: AiPlanningCardData[] = [];
+
+      for (const plan of plansToPublish) {
+        const respName = resolveExactVolunteer(plan.volunteer);
+        const validTasks = plan.tasks.filter((tk) => tk.titulo.trim().length > 0);
+        const steps = await Promise.all(
+          validTasks.map(async (task, i) => {
+            const baseTitle = task.titulo.trim();
+            const horario = (task.horario || '').trim();
+            const tituloSaved = horario ? `${horario} · ${baseTitle}` : baseTitle;
+            const vis = getTaskVisual(baseTitle, task.categoria, task.iconKey);
+            const bounds = parseHourBounds(horario);
+
+            const createdRows = await postSeguro<Task>('tarefas', {
+              titulo: tituloSaved,
+              categoria: task.categoria || vis.catAuto || null,
+              responsavel: respName,
+              data_limite: dataIso,
+              data: dataIso,
+              hora_inicio: bounds.inicio,
+              hora_fim: bounds.fim,
+              descricao: task.descricao || vis.descAuto || null,
+              status: 'pendente',
+              concluida: false,
+            });
+            const createdId =
+              Array.isArray(createdRows) && createdRows[0] ? createdRows[0].id : null;
+            return {
+              taskId: createdId,
+              horario,
+              titulo: baseTitle,
+              categoria: task.categoria || vis.catAuto || 'Geral',
+              iconKey: vis.key || task.iconKey || 'general',
+              descricao: task.descricao || vis.descAuto || '',
+              paletteIdx: i % PLAN_STEP_PALETTE.length,
+            };
+          })
+        );
+        count += steps.length;
+        if (steps.length > 0) {
+          newCards.push({
+            id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            dayLabel: labelFinal,
+            date: dataIso,
+            volunteer: respName || 'Todos',
+            createdAt: new Date().toISOString(),
+            steps,
+          });
+        }
+      }
+
+      if (newCards.length > 0) {
+        const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+          'configuracoes'
+        ).catch(() => []);
+        const row = cfg.find((r) => r.chave === 'ai_plannings');
+        let existing: AiPlanningCardData[] = [];
+        if (row?.valor) {
+          try {
+            const parsed = JSON.parse(row.valor);
+            if (Array.isArray(parsed)) existing = parsed;
+          } catch {
+            // Keep empty
+          }
+        }
+        const merged = [...newCards, ...existing].slice(0, 40);
+        await upsertConfigKey('ai_plannings', JSON.stringify(merged));
+      }
+
+      setStatus({
+        ok: true,
+        msg: `🚀 Figuras + ${count} tarefa(s) enviadas para o app! Quando o voluntário marcar a caixinha, você verá aqui em tempo real.`,
+      });
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao publicar.'}`,
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const handleDeletePublishedPlan = async (planId: string) => {
+    setConfirmDelPlanId(null);
+    try {
+      const target = publishedPlannings.find((p) => p.id === planId);
+      if (target && Array.isArray(target.steps)) {
+        const taskIds = target.steps
+          .map((st) => st.taskId)
+          .filter((id) => id != null && String(id).trim() !== '');
+        await Promise.all(
+          taskIds.map((tid) => deleteRow('tarefas', tid as string | number).catch(() => {}))
+        );
+      }
+      const next = publishedPlannings.filter((p) => p.id !== planId);
+      await upsertConfigKey('ai_plannings', JSON.stringify(next.slice(0, 40)));
+      setStatus({
+        ok: true,
+        msg: '🗑️ Cartaz e tarefas removidos também do aplicativo do voluntário.',
+      });
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao remover figura.'}`,
+      });
+    }
+  };
+
+  const updateStepField = (
+    pIdx: number,
+    tIdx: number,
+    field: 'horario' | 'titulo',
+    value: string
+  ) => {
+    setGeneratedPlans((prev) =>
+      prev.map((plan, i) => {
+        if (i !== pIdx) return plan;
+        return {
+          ...plan,
+          tasks: plan.tasks.map((tk, j) => (j === tIdx ? { ...tk, [field]: value } : tk)),
+        };
+      })
+    );
+  };
+
+  const removeStep = (pIdx: number, tIdx: number) => {
+    setGeneratedPlans((prev) =>
+      prev
+        .map((plan, i) =>
+          i === pIdx
+            ? { ...plan, tasks: plan.tasks.filter((_, j) => j !== tIdx) }
+            : plan
+        )
+        .filter((plan) => plan.tasks.length > 0)
+    );
+  };
+
+  const totalGeneratedTasks = generatedPlans.reduce((acc, p) => acc + p.tasks.length, 0);
+
+  return (
+    <div className="space-y-5">
+      {/* AI Creation Panel */}
+      <div className="rounded-2xl border border-[#BBD6DC] bg-gradient-to-br from-[#EFF7F9] via-[#FFFBF2] to-[#FDF2F8] p-4 sm:p-5">
+        {aiOnline === false && (
+          <div className="mb-3 flex items-start gap-2 rounded-xl border border-[#FAB80E] bg-[#FFF8E1] p-3 text-xs text-[#6E4D00]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B37E00]" />
+            <span>
+              Servidor de IA offline ou sem chave Gemini configurada no backend (`/api/ai/*`).
+            </span>
+          </div>
+        )}
+
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-[#3E7480]">
+            <Sparkles className="h-4 w-4 shrink-0" />
+            <span>
+              Assistente IA — Selecione o Voluntário, Dite/Escreva com Horários e Crie a Figura
+            </span>
+          </h3>
+          <p className="mt-1 text-xs text-[#5A6E71]">
+            Clique na aba do voluntário cadastrado, informe as tarefas e horários (ex.:
+            &quot;10-14h Ayudante Cocina, 15h Lavar ollas, 19:15h Limpiar cocina&quot;) e envie ao
+            app com caixinha de conclusão em tempo real.
+          </p>
+        </div>
+
+        <label className="mt-3 block text-xs font-bold text-[#1E2E2E]">
+          1. Selecione o Voluntário Cadastrado (clique na aba ou na lista):
+        </label>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSelectedVolunteer('')}
+            className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+              selectedVolunteer === ''
+                ? 'border-[#3E7480] bg-[#3E7480] text-white'
+                : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#EAF2F4]'
+            }`}
+          >
+            ✨ Detectar no texto
+          </button>
+          {volunteers.map((v) => {
+            const name = (v.nome || v.name || '').trim();
+            if (!name) return null;
+            const active = normalizeText(selectedVolunteer) === normalizeText(name);
+            return (
+              <button
+                key={String(v.id)}
+                type="button"
+                onClick={() => setSelectedVolunteer(name)}
+                className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                  active
+                    ? 'border-[#3E7480] bg-[#3E7480] text-white'
+                    : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#EAF2F4]'
+                }`}
+              >
+                👤 {name}
+              </button>
+            );
+          })}
+        </div>
+
+        <select
+          value={selectedVolunteer}
+          onChange={(e) => setSelectedVolunteer(e.target.value)}
+          className="mt-2.5 w-full max-w-sm rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-medium text-[#1E2E2E]"
+        >
+          <option value="">✨ Detectar automaticamente pelo texto</option>
+          {volunteers.map((v) => {
+            const name = (v.nome || v.name || '').trim();
+            return (
+              <option key={String(v.id)} value={name}>
+                {name}
+              </option>
+            );
+          })}
+        </select>
+
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#1E2E2E]">
+              Cabeçalho do Dia na Figura (ex: Lunes 16)
+            </label>
+            <input
+              type="text"
+              value={dayLabel}
+              onChange={(e) => setDayLabel(e.target.value)}
+              placeholder="Ex: Lunes 16"
+              className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#1E2E2E]">
+              Data no App (padrão hoje)
+            </label>
+            <input
+              type="date"
+              value={dateIso}
+              onChange={(e) => setDateIso(e.target.value)}
+              className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E]"
+            />
+          </div>
+        </div>
+
+        <label className="mt-3 mb-1 block text-xs font-bold text-[#1E2E2E]">
+          2. Digite ou fale as Tarefas e Horários *
+        </label>
+        <textarea
+          value={promptInput}
+          onChange={(e) => setPromptInput(e.target.value)}
+          rows={4}
+          placeholder={
+            selectedVolunteer
+              ? `Ex para ${selectedVolunteer}: 10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina`
+              : 'Ex: Diego 10-14h Ayudante Cocina, 15h Lavar y secar ollas. Junior 10-13h Exteriores, 15-17h Programar.'
+          }
+          className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2.5 text-sm text-[#1E2E2E]"
+        />
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleToggleVoice()}
+            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold transition-colors ${
+              isRecording
+                ? 'animate-pulse border-red-600 bg-red-600 text-white'
+                : 'border-[#3E7480] bg-white text-[#3E7480] hover:bg-[#EAF2F4]'
+            }`}
+          >
+            {isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            <span>{isRecording ? 'Parar & Transcrever' : '🎙️ Falar Tarefas (Voz)'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isGenerating}
+            onClick={() => void handleGenerate()}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>
+              {isGenerating ? '⏳ Gerando com IA...' : '✨ Gerar Tarefas & Figuras com IA'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleUseExample}
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+          >
+            <Lightbulb className="h-3.5 w-3.5 text-[#B37E00]" />
+            <span>Preencher Exemplo</span>
+          </button>
+        </div>
+
+        {status && (
+          <div
+            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+              status.ok
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-red-200 bg-red-50 text-red-900'
+            }`}
+          >
+            {status.msg}
+          </div>
+        )}
+      </div>
+
+      {/* Generated Editable Flowchart Previews */}
+      {generatedPlans.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2] p-3.5">
+            <div>
+              <b className="text-sm text-[#1E2E2E]">
+                🖼️ {generatedPlans.length} Figura(s) Pronta(s) • {totalGeneratedTasks} Tarefa(s)
+              </b>
+              <p className="text-xs text-[#5A6E71]">
+                Edite o horário ou título se quiser antes de enviar ao aplicativo do voluntário ou
+                baixar em PNG.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setGeneratedPlans([])}
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Limpar Prévia</span>
+              </button>
+              <button
+                type="button"
+                disabled={isPublishing}
+                onClick={() => void publishPlansList(generatedPlans)}
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#FAB80E] px-4 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#eab00c] disabled:opacity-60"
+              >
+                <Rocket className="h-3.5 w-3.5" />
+                <span>Enviar Tudo ao Voluntário ({totalGeneratedTasks})</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {generatedPlans.map((plan, pIdx) => (
+              <div
+                key={`${plan.volunteer}-${pIdx}`}
+                className="flex flex-col rounded-[22px] border border-[#E6DDD6] bg-white p-4 shadow-xs"
+              >
+                <div className="flex items-baseline justify-between gap-2 pb-3">
+                  <span
+                    className="text-xl font-bold italic text-[#2B6CB0]"
+                    style={{ fontFamily: '"Segoe Script", "Bradley Hand", Georgia, cursive' }}
+                  >
+                    {dayLabel || getDefaultAiDayLabel()}
+                  </span>
+                  <span className="text-xl font-black tracking-wider text-[#D81B60] uppercase">
+                    {plan.volunteer}
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-stretch">
+                  {plan.tasks.map((task, tIdx) => {
+                    const pal = PLAN_STEP_PALETTE[tIdx % PLAN_STEP_PALETTE.length];
+                    const vis = getTaskVisual(task.titulo, task.categoria, task.iconKey);
+                    return (
+                      <React.Fragment key={tIdx}>
+                        <div
+                          className="flex items-center gap-3 rounded-2xl border p-3"
+                          style={{ backgroundColor: pal.bg, borderColor: pal.border }}
+                        >
+                          <div
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/55"
+                            style={{ color: pal.iconColor }}
+                            dangerouslySetInnerHTML={{
+                              __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
+                            }}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <input
+                              type="text"
+                              value={task.horario}
+                              onChange={(e) =>
+                                updateStepField(pIdx, tIdx, 'horario', e.target.value)
+                              }
+                              placeholder="Horário (opcional, ex: 10-14h)"
+                              className="w-full rounded bg-transparent px-1 text-sm font-black text-[#1E2E2E] focus:bg-white/85 focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={task.titulo}
+                              onChange={(e) =>
+                                updateStepField(pIdx, tIdx, 'titulo', e.target.value)
+                              }
+                              className="mt-0.5 w-full rounded bg-transparent px-1 text-xs font-bold text-[#1E2E2E] focus:bg-white/85 focus:outline-none"
+                            />
+                            <div className="px-1 text-[11px] font-semibold text-[#1E2E2E]/70">
+                              {task.categoria || vis.catAuto || 'Geral'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removeStep(pIdx, tIdx)}
+                            title="Remover tarefa"
+                            className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/75 text-red-700 hover:bg-white"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="flex h-6 items-center justify-center text-[#94A3B8]">
+                          {ARROWS_DOWN_SVG}
+                        </div>
+                      </React.Fragment>
+                    );
+                  })}
+
+                  <div className="flex items-center gap-3 rounded-2xl border border-[#4A9A9A] bg-gradient-to-br from-[#74C2C2] to-[#5DAFAF] p-3.5">
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center text-[#1C6B6B]"
+                      dangerouslySetInnerHTML={{ __html: SVG_ICONS.lotus }}
+                    />
+                    <div>
+                      <h4 className="text-sm font-black tracking-wide text-white">GRACIAS!</h4>
+                      <p className="text-[11px] font-semibold leading-snug text-[#0D3333]">
+                        Dedica los méritos de haber trabajado por el beneficio de los demás, para
+                        cumplir un deseo virtuoso.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void downloadAiPlanPng(plan, dayLabel)}
+                    className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Baixar PNG</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPublishing}
+                    onClick={() => void publishPlansList([plan])}
+                    className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
+                  >
+                    <Rocket className="h-3.5 w-3.5" />
+                    <span>Enviar ao Voluntário</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Published Plannings Real-Time Tracker */}
+      {publishedPlannings.length > 0 && (
+        <div className="space-y-3 border-t border-dashed border-[#E6DDD6] pt-5">
+          <div>
+            <h4 className="text-sm font-bold text-[#3E7480]">
+              📡 Figuras Enviadas aos Voluntários (Acompanhamento em Tempo Real)
+            </h4>
+            <p className="text-xs text-[#5A6E71]">
+              Assim que o voluntário marcar a caixinha na figura do app dele, o status muda para ✅
+              Feita aqui automaticamente.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {publishedPlannings.slice(0, 12).map((p) => {
+              const steps = Array.isArray(p.steps) ? p.steps : [];
+              let doneCount = 0;
+              const rows = steps.map((st, idx) => {
+                const pal = PLAN_STEP_PALETTE[idx % PLAN_STEP_PALETTE.length];
+                const vis = getTaskVisual(st.titulo, st.categoria, st.iconKey);
+                const liveTask =
+                  st.taskId != null
+                    ? tasks.find((tk) => String(tk.id) === String(st.taskId))
+                    : undefined;
+                const isDone = Boolean(
+                  liveTask && (liveTask.status === 'concluida' || liveTask.concluida === true)
+                );
+                if (isDone) doneCount++;
+                return { st, pal, vis, isDone, idx };
+              });
+              const perc = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
+
+              return (
+                <div
+                  key={p.id}
+                  className="flex flex-col rounded-[22px] border border-[#E6DDD6] bg-white p-4 shadow-xs"
+                >
+                  <div className="flex items-baseline justify-between gap-2 pb-1">
+                    <span
+                      className="text-lg font-bold italic text-[#2B6CB0]"
+                      style={{ fontFamily: '"Segoe Script", "Bradley Hand", Georgia, cursive' }}
+                    >
+                      {p.dayLabel || ''}
+                    </span>
+                    <span className="text-lg font-black tracking-wider text-[#D81B60] uppercase">
+                      {p.volunteer || 'Todos'}
+                    </span>
+                  </div>
+
+                  <p className="mb-2.5 text-xs font-bold text-[#5A6E71] tabular-nums">
+                    Progresso em tempo real: {doneCount}/{steps.length} ({perc}%)
+                  </p>
+
+                  <div className="space-y-1.5">
+                    {rows.map(({ st, pal, vis, isDone, idx }) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2.5 rounded-xl border p-2.5"
+                        style={{
+                          backgroundColor: isDone ? '#E9F7EE' : pal.bg,
+                          borderColor: isDone ? '#86EFAC' : pal.border,
+                        }}
+                      >
+                        <div
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/60"
+                          style={{ color: isDone ? '#1E6B3A' : pal.iconColor }}
+                          dangerouslySetInnerHTML={{
+                            __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
+                          }}
+                        />
+                        <div className="min-w-0 flex-1">
+                          {st.horario && (
+                            <div className="text-xs font-black text-[#1E2E2E]">{st.horario}</div>
+                          )}
+                          <div
+                            className={`text-xs font-bold text-[#1E2E2E] ${
+                              isDone ? 'line-through opacity-75' : ''
+                            }`}
+                          >
+                            {st.titulo}
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                            isDone
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                              : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
+                          }`}
+                        >
+                          {isDone ? (
+                            <>
+                              <CheckCircle2 className="h-3 w-3" /> Feita
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="h-3 w-3" /> Pendente
+                            </>
+                          )}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void downloadAiPlanPng(p, p.dayLabel)}
+                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Baixar PNG</span>
+                    </button>
+                    {confirmDelPlanId === p.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeletePublishedPlan(p.id)}
+                          className="min-h-[36px] cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
+                        >
+                          Confirmar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelPlanId(null)}
+                          className="min-h-[36px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                        >
+                          Não
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelPlanId(p.id)}
+                        className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

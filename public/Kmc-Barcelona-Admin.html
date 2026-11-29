@@ -1,0 +1,4233 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#3E7480">
+<title>KMC Barcelona — Admin Organizado (Tempo Real)</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --teal: #3E7480;
+    --teal-light: #528E9B;
+    --teal-soft: #EAF2F4;
+    --cyan: #31B9B0;
+    --gold: #FAB80E;
+    --gold-soft: #FFF8E1;
+    --bg: #F6F5F3;
+    --surface: #FFFFFF;
+    --surface-warm: #FFFBF2;
+    --border: #E6DDD6;
+    --ink: #1E2E2E;
+    --muted: #5A6E71;
+    --ok: #1E6B3A;
+    --ok-bg: #E9F7EE;
+    --ok-border: #BFE6CC;
+    --err: #9B2226;
+    --err-bg: #FFF0F0;
+    --err-border: #F0C2C2;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+
+  .app { display: flex; min-height: 100dvh; }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar {
+    width: 268px;
+    background: linear-gradient(180deg, var(--teal-light) 0%, var(--teal) 100%);
+    color: #fff;
+    padding: 20px 14px;
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    flex-shrink: 0;
+    z-index: 30;
+  }
+  .sidebar-brand {
+    text-align: center;
+    padding: 4px 0 14px;
+    border-bottom: 1px solid rgba(255,255,255,.16);
+  }
+  .sidebar-logo {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    border-radius: 18px;
+    background: #F6F6F6;
+    padding: 6px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.18);
+  }
+  .sidebar-brand p {
+    font-size: 10px;
+    letter-spacing: 2px;
+    opacity: .85;
+    margin-top: 8px;
+    font-weight: 700;
+  }
+  .sidebar-brand h3 {
+    font-size: 14px;
+    letter-spacing: 1.5px;
+    margin-top: 2px;
+  }
+
+  .sidebar-menu {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+  .menu-group-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,.65);
+    padding: 10px 10px 3px;
+  }
+  .sidebar-menu button {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 0;
+    background: transparent;
+    color: rgba(255,255,255,.92);
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: background .15s ease;
+  }
+  .sidebar-menu button:hover { background: rgba(255,255,255,.12); }
+  .sidebar-menu button.active {
+    background: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .menu-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .menu-ico { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0; opacity: .92; }
+  .menu-badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,.22);
+    color: #fff;
+  }
+  .sidebar-menu button.active .menu-badge {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,.16);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .sidebar-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--gold);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .sidebar-footer small { opacity: .85; font-size: 11.5px; }
+
+  /* ===== MAIN ===== */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .main-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .header-left { display: flex; gap: 10px; align-items: center; }
+  .header-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #F6F6F6;
+    border: 1px solid var(--border);
+    padding: 2px;
+    flex-shrink: 0;
+  }
+  .header-title-wrap h1 { font-size: 20px; color: var(--teal); line-height: 1.15; }
+  .header-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--teal-soft);
+    color: var(--teal);
+  }
+  .sync-pill.err { background: var(--err-bg); color: var(--err); }
+
+  .header-tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .search-input {
+    width: 220px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface-warm);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .langs {
+    display: inline-flex;
+    gap: 3px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    background: #fff;
+  }
+  .lang-btn {
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    min-height: 30px;
+  }
+  .lang-btn.active { background: var(--teal); }
+  .icon-btn {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .icon-btn.on { background: var(--teal-soft); border-color: rgba(62,116,128,.35); color: var(--teal); }
+  .hamburger {
+    display: none;
+    background: var(--teal);
+    color: #fff;
+    border: 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .content {
+    padding: 18px 20px 32px;
+    max-width: 1220px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* ===== LIVE TOAST BANNER ===== */
+  .live-banner {
+    display: none;
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 2px solid var(--gold);
+    background: var(--surface-warm);
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .live-banner.show { display: flex; }
+  .live-banner strong { font-size: 13.5px; color: var(--ink); display: block; }
+  .live-banner span { font-size: 12.5px; color: var(--muted); }
+
+  /* ===== GRID & CARDS ===== */
+  .stats3 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .stat-label { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .stat-val { font-size: 30px; font-weight: 800; color: var(--teal); margin: 4px 0; font-variant-numeric: tabular-nums; }
+  .stat-sub { font-size: 12px; color: var(--muted); }
+  .progress {
+    height: 8px;
+    background: #ECEAE6;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .progress > div {
+    height: 100%;
+    background: linear-gradient(90deg, var(--teal), var(--gold));
+    transition: width .25s ease;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .grid-2-equal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  /* ===== STICKY 3-PILLAR BAR & SEPARATED PILLAR CARDS ===== */
+  .pillar-switcher {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 20px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    align-items: center;
+  }
+  .pillar-btn {
+    border: 1px solid var(--border);
+    background: var(--surface-warm);
+    color: var(--ink);
+    border-radius: 11px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    white-space: nowrap;
+    transition: all .15s ease;
+  }
+  .pillar-btn:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .pillar-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .pillar-btn .p-count {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 7px;
+    background: rgba(0,0,0,.08);
+  }
+  .pillar-btn.active .p-count { background: rgba(255,255,255,.22); color: #fff; }
+
+  .pillar-banner {
+    background: linear-gradient(135deg, #FFFFFF 0%, #F4F9FA 100%);
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--teal);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .pillar-banner.gold { border-left-color: var(--gold); background: linear-gradient(135deg, #FFFFFF 0%, #FFFBF0 100%); }
+  .pillar-banner.cyan { border-left-color: var(--cyan); background: linear-gradient(135deg, #FFFFFF 0%, #EFFBFB 100%); }
+  .pillar-banner-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .pillar-banner h2 { font-size: 16px; color: var(--ink); margin: 0; }
+  .pillar-banner p { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+
+  .pillars-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .pillar-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--teal);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .pillar-card.gold { border-top-color: var(--gold); }
+  .pillar-card.cyan { border-top-color: var(--cyan); }
+  .pillar-card-head { display: flex; align-items: center; gap: 10px; }
+  .pillar-card-head b { font-size: 15px; color: var(--ink); display: block; }
+  .pillar-card-head small { font-size: 11.5px; color: var(--muted); display: block; }
+  .pillar-card-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .card.accent-gold { border-top: 4px solid var(--gold); }
+  .card.accent-teal { border-top: 4px solid var(--teal); }
+  .card.accent-cyan { border-top: 4px solid var(--cyan); }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .card h2 { font-size: 17px; color: var(--teal); }
+  .card h3 { font-size: 14.5px; color: var(--ink); margin-bottom: 6px; }
+  .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+
+  /* ===== SUB-TABS ===== */
+  .subtabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .subtab {
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .subtab.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+  }
+
+  /* ===== FORMS & BUTTONS ===== */
+  label { font-size: 12.5px; font-weight: 700; display: block; margin: 10px 0 4px; color: var(--ink); }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13.5px;
+    background: var(--surface-warm);
+    color: var(--ink);
+    outline: none;
+    font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(62,116,128,.15);
+  }
+  textarea { min-height: 70px; resize: vertical; }
+  .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .btn {
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 13.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+  }
+  .btn-block { width: 100%; }
+  .btn-teal { background: var(--teal); color: #fff; }
+  .btn-gold { background: var(--gold); color: var(--ink); }
+  .btn-cyan { background: var(--cyan); color: #fff; }
+  .btn-dark { background: var(--ink); color: #fff; }
+  .btn-ghost {
+    background: #fff;
+    border: 1px solid var(--border);
+    color: var(--ink);
+    padding: 7px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 700;
+    min-height: 36px;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-danger {
+    background: var(--err-bg);
+    border: 1px solid var(--err-border);
+    color: var(--err);
+    padding: 7px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 700;
+    min-height: 36px;
+  }
+  .btn-ok {
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    color: var(--ok);
+    padding: 7px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 700;
+    min-height: 36px;
+  }
+
+  .status {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    display: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .status.ok { display: block; background: var(--ok-bg); border: 1px solid var(--ok-border); color: var(--ok); }
+  .status.err { display: block; background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err); }
+
+  /* ===== LIST ITEMS ===== */
+  .item {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: var(--surface-warm);
+    margin-top: 10px;
+  }
+  .item.done-item {
+    background: #F4FAF6;
+    border-color: var(--ok-border);
+  }
+  .item-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+  .badge-done { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+  .badge-pend { background: var(--gold-soft); color: #8A6200; border: 1px solid #F3D17A; }
+  .badge-teal { background: var(--teal-soft); color: var(--teal); }
+  .actions { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+  .vol-row { display: flex; gap: 12px; align-items: center; }
+  .vol-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: var(--teal);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    flex-shrink: 0;
+    font-size: 14px;
+  }
+  .pend-fotos { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .pend-fotos img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+
+  /* ===== BIBLIOTECA & SELETOR VISUAL DE CATEGORIAS ===== */
+  .filter-bar { display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr; gap: 8px; margin-bottom: 10px; }
+  .cat-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0; }
+  .cat-chip {
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .cat-chip.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+  .modelo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modelo-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .modelo-card b { display: block; font-size: 13.5px; margin: 4px 0 2px; }
+  .modelo-card small { display: block; font-size: 12px; color: var(--muted); }
+  .cat-icon-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 8px;
+    margin: 8px 0 12px;
+  }
+  .cat-tile {
+    border: 1.5px solid var(--border);
+    background: #fff;
+    border-radius: 12px;
+    padding: 8px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    transition: border-color .15s ease, background .15s ease, transform .12s ease;
+  }
+  .cat-tile:hover { border-color: var(--teal); background: var(--surface-warm); transform: translateY(-1px); }
+  .cat-tile.active {
+    border-color: var(--teal);
+    background: var(--teal-soft);
+    box-shadow: 0 0 0 2px rgba(62,116,128,.22);
+    color: var(--teal);
+  }
+  .icon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; margin: 6px 0; }
+  .icon-picker button {
+    height: 44px;
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+  }
+  .icon-picker button.sel { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); box-shadow: 0 0 0 2px var(--teal); }
+
+  /* ===== ÍCONES EXPLICATIVOS & SEMI-AUTOMAÇÃO ===== */
+  .task-row { display: flex; gap: 12px; align-items: flex-start; }
+  .task-icon-box {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    border: 1px solid transparent;
+  }
+  .task-icon-box.sm { width: 34px; height: 34px; border-radius: 10px; }
+  .task-area-tag {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 2px;
+  }
+  .auto-preview-card {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .quick-preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 12px;
+  }
+  .quick-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .quick-preset-btn:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .batch-panel {
+    background: linear-gradient(135deg, #F2F8F9 0%, #FFFBF0 100%);
+    border: 1.5px solid #C2DCE2;
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .modelo-card { transition: border-color .15s ease, background .15s ease; }
+  .modelo-card.selected {
+    border-color: var(--teal);
+    background: #F1F8FA;
+    box-shadow: 0 0 0 2px rgba(62,116,128,.22);
+  }
+  .modelo-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+
+  /* ===== IA CRIAR TUDO + FIGURA (ESTILO PLANNING VISUAL) ===== */
+  .ai-panel {
+    background: linear-gradient(135deg, #EFF7F9 0%, #FFFBF2 60%, #FDF2F8 100%);
+    border: 1.5px solid #BBD6DC;
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .ai-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .btn-mic {
+    background: #fff;
+    border: 1.5px solid #3E7480;
+    color: #3E7480;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 40px;
+  }
+  .btn-mic.recording {
+    background: #DC2626;
+    border-color: #DC2626;
+    color: #fff;
+    animation: pulseRec 1.2s infinite;
+  }
+  @keyframes pulseRec {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220,38,38,.35); }
+    50% { box-shadow: 0 0 0 7px rgba(220,38,38,0); }
+  }
+  .ai-summary-bar {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #FFFBF2;
+    border: 1.5px solid #F3D17A;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ai-plans-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 18px;
+    margin-top: 14px;
+  }
+  .plan-card {
+    background: #FFFFFF;
+    border: 1.5px solid #E6DDD6;
+    border-radius: 22px;
+    padding: 18px 16px 16px;
+    box-shadow: 0 6px 22px rgba(30,46,46,.07);
+    display: flex;
+    flex-direction: column;
+  }
+  .plan-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 2px 4px 14px;
+  }
+  .plan-day {
+    font-family: "Segoe Script", "Bradley Hand", Georgia, cursive;
+    font-style: italic;
+    font-size: 22px;
+    font-weight: 700;
+    color: #2B6CB0;
+    line-height: 1.1;
+  }
+  .plan-vol {
+    font-size: 23px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #D81B60;
+    line-height: 1.1;
+    text-align: right;
+  }
+  .plan-flow {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .plan-step {
+    border-radius: 16px;
+    padding: 12px 13px;
+    border: 1.5px solid rgba(0,0,0,.06);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+  }
+  .plan-step-ico {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(255,255,255,.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .plan-step-ico svg { width: 28px; height: 28px; }
+  .plan-step-body { min-width: 0; flex: 1; }
+  .plan-step-time {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 900;
+    color: #1E2E2E;
+    line-height: 1.15;
+    box-shadow: none;
+    margin-bottom: 1px;
+  }
+  .plan-step-time:focus {
+    background: rgba(255,255,255,.85);
+    padding: 1px 6px;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+  .plan-step-title {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #1E2E2E;
+    box-shadow: none;
+  }
+  .ai-vol-tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 6px 0 10px;
+  }
+  .ai-vol-tab {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all .15s ease;
+  }
+  .ai-vol-tab:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .ai-vol-tab.active {
+    background: var(--teal);
+    border-color: var(--teal);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(62,116,128,.22);
+  }
+  .ai-published-wrap {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1.5px dashed var(--border);
+  }
+  .plan-step-title:focus {
+    background: rgba(255,255,255,.85);
+    padding: 2px 6px;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+  .plan-step-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(30,46,46,.72);
+  }
+  .plan-step-del {
+    border: 0;
+    background: rgba(255,255,255,.72);
+    color: #9B2226;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 900;
+    font-size: 14px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .plan-arrow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 22px;
+    color: #94A3B8;
+  }
+  .plan-thanks {
+    background: linear-gradient(135deg, #74C2C2 0%, #5DAFAF 100%);
+    border-radius: 16px;
+    padding: 13px 14px;
+    color: #0F2E2E;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 1.5px solid #4A9A9A;
+  }
+  .plan-thanks-ico {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #1C6B6B;
+  }
+  .plan-thanks h4 {
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: .5px;
+    color: #FFFFFF;
+    text-shadow: 0 1px 0 rgba(15,46,46,.35);
+    margin-bottom: 2px;
+  }
+  .plan-thanks p {
+    font-size: 11px;
+    line-height: 1.3;
+    font-weight: 600;
+    color: #0D3333;
+  }
+  .plan-card-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    flex-wrap: wrap;
+  }
+
+  /* ===== PROGRAMA SEMANAL ===== */
+  .prog-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+  table.prog-table { width: 100%; border-collapse: collapse; min-width: 740px; font-size: 12.5px; }
+  table.prog-table th {
+    background: #555;
+    color: #fff;
+    padding: 8px 6px;
+    text-align: center;
+    border: 1px solid #fff;
+    font-weight: 800;
+  }
+  table.prog-table th small { display: block; font-weight: 600; margin-top: 2px; }
+  table.prog-table td {
+    border: 1px solid #DCDCDC;
+    padding: 7px 6px;
+    text-align: center;
+    vertical-align: middle;
+    white-space: pre-wrap;
+    background: #fff;
+    min-height: 38px;
+  }
+  table.prog-table td[contenteditable]:focus { background: var(--teal-soft); outline: 2px solid var(--teal); }
+  table.prog-table td.prog-comida, table.prog-table td.prog-cena { background: #EAEAEA; font-weight: 700; font-style: italic; }
+  table.prog-table td.prog-dark { background: #666; color: #fff; font-weight: 700; }
+  table.prog-table td.prog-nome { font-weight: 800; }
+
+  /* ===== MOBILE BOTTOM BAR & OVERLAY ===== */
+  .bottom-nav { display: none; }
+  .overlay { display: none; }
+  .hidden { display: none !important; }
+
+  @media (max-width: 960px) {
+    .grid-2, .grid-2-equal, .stats3, .pillars-3, .filter-bar, .modelo-grid, .form-row-2 {
+      grid-template-columns: 1fr;
+    }
+    .pillar-switcher { padding: 8px 12px; }
+    .sidebar {
+      position: fixed;
+      left: -290px;
+      top: 0;
+      bottom: 0;
+      transition: left .22s ease;
+      box-shadow: 0 0 30px rgba(0,0,0,.3);
+    }
+    .sidebar.open { left: 0; }
+    .overlay.show { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 25; }
+    .hamburger { display: inline-flex; align-items: center; gap: 4px; }
+    .search-input { width: 100%; }
+    .content { padding: 14px 12px 90px; }
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 28;
+      background: rgba(255,255,255,.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+    .bottom-nav button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 2px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    .bottom-nav button.active { color: var(--teal); background: var(--teal-soft); }
+  }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="toggleSidebar(false)"></div>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <img class="sidebar-logo" src="/assets/aistudio/image_1b0281c3.png" referrerpolicy="no-referrer" alt="Budisme Kadampa NKT-IKBU Barcelona">
+      <p>NKT-IKBU</p>
+      <h3>BARCELONA</h3>
+    </div>
+
+    <div class="sidebar-menu" id="sidebarMenu">
+      <div class="menu-group-label">Visão Geral</div>
+      <button class="active" data-menu="admin" onclick="menuGo('admin',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></span>
+          <span data-i18n="adminTab">Painel Geral</span>
+        </span>
+        <span class="menu-badge hidden" id="badgePendSide">0</span>
+      </button>
+
+      <div class="menu-group-label">Gestão Principal</div>
+      <button data-menu="voluntarios" onclick="menuGo('voluntarios',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span data-i18n="volNav">Voluntários</span>
+        </span>
+        <span class="menu-badge hidden" id="badgePendVol">0</span>
+      </button>
+      <button data-menu="atividades" onclick="menuGo('atividades',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg></span>
+          <span data-i18n="taskNav">Tarefas</span>
+        </span>
+        <span class="menu-badge" id="badgeTasksSide">0</span>
+      </button>
+      <button data-menu="tarefas-semanais" onclick="menuGo('tarefas-semanais',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg></span>
+          <span data-i18n="progSemNav">Programa Semanal</span>
+        </span>
+      </button>
+      <button data-menu="horarios" onclick="menuGo('horarios',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+          <span data-i18n="horariosNav">Horários</span>
+        </span>
+      </button>
+
+      <div class="menu-group-label">Comunicação &amp; Apoio</div>
+      <button data-menu="mensagens" onclick="menuGo('mensagens',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+          <span data-i18n="msgNav">Mensagens</span>
+        </span>
+      </button>
+      <button data-menu="categorias" onclick="menuGo('categorias',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg></span>
+          <span data-i18n="catTitle">Categorias</span>
+        </span>
+      </button>
+      <button data-menu="conteudos" onclick="menuGo('conteudos',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg></span>
+          <span data-i18n="contentsTitle">Conteúdos</span>
+        </span>
+      </button>
+      <button data-menu="volpanel" onclick="menuGo('volpanel',this)">
+        <span class="menu-left">
+          <span class="menu-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <span data-i18n="volPanelTab">Visão Voluntário</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="sidebar-avatar">A</div>
+      <div>
+        <b style="font-size:13px;display:block">KMC Barcelona</b>
+        <small>Admin • Tempo Real</small>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <header class="main-header">
+      <div class="header-left">
+        <button class="hamburger" onclick="toggleSidebar(true)">☰ Menu</button>
+        <img class="header-logo" src="/assets/aistudio/image_1b0281c3.png" referrerpolicy="no-referrer" alt="Budisme Kadampa NKT-IKBU Barcelona">
+        <div class="header-title-wrap">
+          <h1 id="mainTitle">Painel Geral</h1>
+          <div class="header-sub">
+            <span id="todayTxt"></span>
+            <span class="sync-pill" id="connStatus">Conectando...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-tools">
+        <input class="search-input" id="globalSearch" placeholder="🔍 Buscar voluntário ou tarefa..." oninput="onGlobalSearch()" data-i18n-ph="searchPh">
+
+        <div class="langs" role="group" aria-label="Idioma">
+          <button class="lang-btn active" data-lang="pt" title="Português" onclick="setLang('pt')">
+            <svg width="20" height="14" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#D80027"/><rect width="9" height="16" rx="1" fill="#006600"/><circle cx="9" cy="8" r="3.2" fill="#FFDA44"/></svg>
+          </button>
+          <button class="lang-btn" data-lang="es" title="Español" onclick="setLang('es')">
+            <svg width="20" height="14" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#C60B1E"/><rect y="4" width="24" height="8" fill="#FFC400"/><circle cx="7" cy="8" r="1.8" fill="#C60B1E"/></svg>
+          </button>
+          <button class="lang-btn" data-lang="en" title="English" onclick="setLang('en')">
+            <svg width="20" height="14" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#012169"/><path d="M0 0L24 16M24 0L0 16" stroke="#fff" stroke-width="2.6"/><path d="M0 0L24 16M24 0L0 16" stroke="#C8102E" stroke-width="1.2"/><path d="M12 0V16M0 8H24" stroke="#fff" stroke-width="4.2"/><path d="M12 0V16M0 8H24" stroke="#C8102E" stroke-width="2.4"/></svg>
+          </button>
+          <button class="lang-btn" data-lang="ca" title="Català" onclick="setLang('ca')">
+            <svg width="20" height="14" viewBox="0 0 24 16"><rect width="24" height="16" rx="2" fill="#FCDD09"/><rect y="1.8" width="24" height="1.8" fill="#DA121A"/><rect y="5.4" width="24" height="1.8" fill="#DA121A"/><rect y="9" width="24" height="1.8" fill="#DA121A"/><rect y="12.6" width="24" height="1.8" fill="#DA121A"/></svg>
+          </button>
+        </div>
+
+        <button class="icon-btn on" id="btnSound" onclick="toggleSound()" title="Alerta sonoro ao concluir tarefa">
+          🔔 <span id="soundLabel">Som ativo</span>
+        </button>
+
+        <button class="icon-btn" onclick="loadAll(true)" title="Atualizar agora">↻ Atualizar</button>
+      </div>
+    </header>
+
+    <!-- BARRA DE SEPARAÇÃO DOS 3 PILARES PRINCIPAIS -->
+    <nav class="pillar-switcher" aria-label="Navegação por pilares">
+      <button class="pillar-btn active" data-pillar="admin" onclick="menuGo('admin')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+        <span data-i18n="adminTab">Painel Geral</span>
+      </button>
+      <button class="pillar-btn" data-pillar="voluntarios" onclick="menuGo('voluntarios')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+        <span data-i18n="volNav">Voluntários</span>
+        <span class="p-count" id="pillCountVol">0</span>
+      </button>
+      <button class="pillar-btn" data-pillar="atividades" onclick="menuGo('atividades')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+        <span data-i18n="taskNav">Tarefas</span>
+        <span class="p-count" id="pillCountTask">0</span>
+      </button>
+      <button class="pillar-btn" data-pillar="tarefas-semanais" onclick="menuGo('tarefas-semanais')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+        <span data-i18n="progSemNav">Programa Semanal</span>
+      </button>
+      <button class="pillar-btn" data-pillar="horarios" onclick="menuGo('horarios')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <span data-i18n="horariosNav">Horários</span>
+      </button>
+      <button class="pillar-btn" data-pillar="mensagens" onclick="menuGo('mensagens')">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span data-i18n="msgNav">Mensagens</span>
+      </button>
+    </nav>
+
+    <div class="content">
+      <!-- LIVE UPDATE BANNER -->
+      <div class="live-banner" id="liveBanner">
+        <div>
+          <strong id="liveBannerTitle">Atualização em tempo real</strong>
+          <span id="liveBannerDesc"></span>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn-ghost" onclick="menuGo('atividades',null);fecharBanner()">Ver Tarefas</button>
+          <button class="btn-ghost" onclick="fecharBanner()">✕</button>
+        </div>
+      </div>
+
+      <!-- TAB: PAINEL GERAL -->
+      <section data-tab="admin">
+        <div class="stats3">
+          <div class="stat">
+            <div class="stat-label" data-i18n="volStat">Voluntários Ativos</div>
+            <div class="stat-val" id="stVol">0</div>
+            <div class="stat-sub" id="stVolSub">0 pendentes de aprovação</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Horas este mês</div>
+            <div class="stat-val" id="stHours">0h</div>
+            <div class="stat-sub" id="stHoursSub">0 tarefas × 3h</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Tarefas Pendentes</div>
+            <div class="stat-val" id="stPend">0</div>
+            <div class="stat-sub" id="stPendSub">0 tarefas no total</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label" data-i18n="doneStat">Tarefas Concluídas</div>
+            <div class="stat-val" id="stDone">0</div>
+            <div class="stat-sub" id="stDoneSub">0% concluídas</div>
+            <div class="progress"><div id="doneBar" style="width:0%"></div></div>
+          </div>
+        </div>
+
+        <!-- 3 PILARES SEPARADOS DO PAINEL -->
+        <div class="pillars-3">
+          <div class="pillar-card">
+            <div class="pillar-card-head">
+              <div class="task-icon-box" style="background:#EAF2F4;color:#3E7480;border-color:#BBD6DC">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <div>
+                <b data-i18n="volNav">Voluntários</b>
+                <small id="pillarVolSummary">0 ativos • 0 pendentes</small>
+              </div>
+            </div>
+            <p class="sub" style="margin:0">Cadastros, aprovações, funções e datas de estadia.</p>
+            <div class="pillar-card-actions">
+              <button class="btn btn-teal" style="flex:1" onclick="menuGo('voluntarios')">Gerir Voluntários →</button>
+            </div>
+          </div>
+
+          <div class="pillar-card gold">
+            <div class="pillar-card-head">
+              <div class="task-icon-box" style="background:#FFF8E1;color:#B37E00;border-color:#F3D17A">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+              </div>
+              <div>
+                <b data-i18n="taskNav">Tarefas</b>
+                <small id="pillarTaskSummary">0 concluídas • 0 pendentes</small>
+              </div>
+            </div>
+            <p class="sub" style="margin:0">Atividades organizadas por ícones de categoria, sem horários.</p>
+            <div class="pillar-card-actions">
+              <button class="btn btn-gold" style="flex:1" onclick="abrirNovaTarefa()">+ Nova Tarefa</button>
+              <button class="btn-ghost" onclick="menuGo('atividades')">Lista</button>
+            </div>
+          </div>
+
+          <div class="pillar-card cyan">
+            <div class="pillar-card-head">
+              <div class="task-icon-box" style="background:#EFFBFB;color:#0F766E;border-color:#99F6E4">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              </div>
+              <div>
+                <b data-i18n="progSemNav">Programa Semanal</b>
+                <small id="pillarProgSummary">Tabela semanal</small>
+              </div>
+            </div>
+            <p class="sub" style="margin:0">Calendário semanal público sincronizado com o app.</p>
+            <div class="pillar-card-actions">
+              <button class="btn btn-cyan" style="flex:1" onclick="menuGo('tarefas-semanais')">Editar Programa →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- APROVAÇÕES PENDENTES DIRETO NO PAINEL -->
+        <div class="card accent-gold hidden" id="dashPendentesCard">
+          <div class="card-head">
+            <h2>⏳ Cadastros Aguardando Aprovação (<span id="dashPendCount">0</span>)</h2>
+            <button class="btn-ghost" onclick="menuGo('voluntarios',null)">Gerir em Voluntários →</button>
+          </div>
+          <div id="dashPendentesList"></div>
+        </div>
+
+        <div class="grid-2-equal">
+          <div class="card accent-teal">
+            <div class="card-head">
+              <h2>✅ Concluídas Recentemente</h2>
+              <button class="btn-ghost" onclick="menuGo('atividades',null)">Ver todas →</button>
+            </div>
+            <div id="dashDoneList"></div>
+          </div>
+
+          <div class="card accent-gold">
+            <div class="card-head">
+              <h2>⏳ Aguardando Conclusão</h2>
+              <button class="btn-ghost" onclick="abrirNovaTarefa()">+ Nova Tarefa</button>
+            </div>
+            <div id="dashOpenList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: VOLUNTÁRIOS (PILAR 1) -->
+      <section data-tab="voluntarios" class="hidden">
+        <div class="pillar-banner">
+          <div class="pillar-banner-left">
+            <div class="task-icon-box" style="background:#EAF2F4;color:#3E7480;border-color:#BBD6DC">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <div>
+              <h2>Gestão de Voluntários</h2>
+              <p>Aprovação de cadastros, funções e períodos de estadia — módulo separado das tarefas e do programa semanal.</p>
+            </div>
+          </div>
+          <button class="btn-ghost" onclick="document.getElementById('sec-voluntarios').scrollIntoView({behavior:'smooth'})">+ Cadastrar Voluntário</button>
+        </div>
+
+        <div class="card accent-gold hidden" id="sec-pendentes">
+          <h2>⏳ Cadastros Pendentes (<span id="pendCount">0</span>)</h2>
+          <p class="sub">Novos voluntários que enviaram cadastro pelo app. Aprove para liberar acesso imediato.</p>
+          <div id="pendentesList"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card accent-teal" id="sec-vol-list">
+            <div class="card-head">
+              <h2 data-i18n="volListTitle">📋 Voluntários</h2>
+              <span class="badge badge-teal" id="volTotalBadge">0</span>
+            </div>
+            <input id="searchVol" placeholder="🔍 Pesquisar voluntário..." oninput="renderVolunteers()" data-i18n-ph="searchVolPh">
+            <div id="volList"></div>
+          </div>
+
+          <div class="card" id="sec-voluntarios">
+            <h2 id="volFormTitle" data-i18n="volTitleNew">➕ Novo Voluntário</h2>
+            <label data-i18n="nomeLabel">Nome *</label><input id="vNome" placeholder="Ex: Maria Silva">
+            <label data-i18n="funcaoLabel">Função *</label>
+            <select id="vFuncao">
+              <option>Recepção</option><option>Cozinha</option><option>Limpeza</option>
+              <option>Meditação / Sala</option><option>Loja / Livraria</option><option>Som / Técnica</option>
+              <option>Tradução</option><option>Eventos</option><option>Jardim</option><option>Outro</option>
+            </select>
+            <div class="form-row-2">
+              <div><label data-i18n="telLabel">Telefone / WhatsApp</label><input id="vTel" placeholder="+34 600 123 456"></div>
+              <div><label data-i18n="emailLabel">Email (opcional)</label><input id="vEmail" type="email" placeholder="maria@email.com"></div>
+            </div>
+            <div class="form-row-2">
+              <div><label data-i18n="entradaLabel">Data de Entrada</label><input id="vEntrada" type="date"></div>
+              <div><label data-i18n="saidaLabel">Data de Saída</label><input id="vSaida" type="date"></div>
+            </div>
+            <label data-i18n="fotoLabel">Foto (opcional)</label><input id="vFoto" type="file" accept="image/*">
+            <label data-i18n="notasLabel">Notas</label><input id="vNotas" placeholder="Ex: Só fins de semana">
+            <button class="btn btn-teal btn-block" id="btnSaveVol" style="margin-top:14px" onclick="saveVolunteer()">✅ Salvar Voluntário</button>
+            <button class="btn-ghost btn-block hidden" id="btnCancelVol" style="margin-top:8px" onclick="cancelVolunteerEdit()">Cancelar edição</button>
+            <div id="volStatus" class="status"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: TAREFAS (PILAR 2 — SEM HORÁRIOS, COM ÍCONES DE CATEGORIA) -->
+      <section data-tab="atividades" class="hidden">
+        <div class="pillar-banner gold">
+          <div class="pillar-banner-left">
+            <div class="task-icon-box" style="background:#FFF8E1;color:#B37E00;border-color:#F3D17A">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+            </div>
+            <div>
+              <h2>Gestão de Tarefas</h2>
+              <p>Atribuição por ícones intuitivos de categoria e acompanhamento em tempo real — sem campos de horário.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-cyan" onclick="setTaskSubtab('ia')">✨ Criar com IA</button>
+            <button class="btn btn-teal" onclick="setTaskSubtab('biblio')">⚡ Atribuição Rápida</button>
+            <button class="btn btn-gold" onclick="abrirNovaTarefa()">+ Nova Tarefa</button>
+          </div>
+        </div>
+
+        <div class="card accent-gold" id="sec-atividades">
+          <div class="card-head">
+            <h2 data-i18n="tasksTitle">✅ Lista e Criação de Tarefas</h2>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab active" data-tasktab="lista" onclick="setTaskSubtab('lista')">📋 Lista de Tarefas</button>
+            <button class="subtab" data-tasktab="ia" onclick="setTaskSubtab('ia')">✨ IA Criar Tudo + Figura</button>
+            <button class="subtab" data-tasktab="nova" onclick="setTaskSubtab('nova')">✍️ Criar / Editar Tarefa</button>
+            <button class="subtab" data-tasktab="biblio" onclick="setTaskSubtab('biblio')">⚡ Biblioteca Semi-Automática</button>
+          </div>
+
+          <!-- SUB-ABA 1: LISTA -->
+          <div id="taskSubLista">
+            <div class="filter-bar">
+              <select id="filterTask" onchange="renderTasks()">
+                <option value="">Todas as tarefas</option>
+                <option value="pendente">⏳ Apenas Pendentes</option>
+                <option value="concluida">✅ Apenas Concluídas</option>
+              </select>
+              <select id="filterTaskCat" onchange="renderTasks()">
+                <option value="">Todas as categorias</option>
+              </select>
+              <select id="filterTaskVol" onchange="renderTasks()">
+                <option value="">Todos os voluntários</option>
+              </select>
+              <input id="searchTask" placeholder="🔍 Pesquisar tarefa..." oninput="renderTasks()">
+            </div>
+            <div id="tarList"></div>
+          </div>
+
+          <!-- SUB-ABA 2: NOVA / EDITAR (COM SELETOR VISUAL DE ÍCONES, ZERO HORÁRIO) -->
+          <div id="taskSubNova" class="hidden">
+            <div style="font-size:12px;font-weight:700;color:var(--teal)">⚡ Modelos em 1 clique (escolha um modelo rápido ou selecione a categoria pelo ícone):</div>
+            <div class="quick-preset-row" id="quickPresetRow"></div>
+
+            <label>Escolha a Categoria pelo Ícone *</label>
+            <div class="cat-icon-grid" id="taskCatIconGrid"></div>
+
+            <label data-i18n="tituloLabel">Título da atividade *</label>
+            <input id="tTitulo" placeholder="Ex: Limpiar Templo, Ayudante Cocina, Baños..." oninput="onTaskTitleInput()">
+
+            <div class="auto-preview-card" id="iconeAutoHint"></div>
+
+            <div class="form-row-2">
+              <div>
+                <label data-i18n="categoriaLabel">Categoria selecionada</label>
+                <select id="tCategoria" onchange="onManualCategoryChange()"><option value="">-- Sem categoria --</option></select>
+              </div>
+              <div>
+                <label data-i18n="voluntarioLabel">Voluntário</label>
+                <select id="tVoluntario"><option value="">-- Todos --</option></select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div>
+                <label data-i18n="dataLabel">Data (opcional — padrão hoje)</label>
+                <input id="tData" type="date">
+              </div>
+              <div class="form-row-2" style="margin-top:0">
+                <div>
+                  <label data-i18n="inicioLabel">Hora início (opcional)</label>
+                  <input id="tInicio" type="time">
+                </div>
+                <div>
+                  <label data-i18n="fimLabel">Hora fim (opcional)</label>
+                  <input id="tFim" type="time">
+                </div>
+              </div>
+            </div>
+
+            <label data-i18n="descLabel">Descrição (sugerida automaticamente)</label>
+            <textarea id="tDesc" placeholder="Detalhes da atividade..." oninput="descEditadaManualmente = true"></textarea>
+
+            <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+              <button class="btn btn-gold" id="btnSaveTask" style="flex:1" onclick="saveTask()">✅ Salvar Tarefa</button>
+              <button class="btn-ghost hidden" id="btnCancelTask" onclick="cancelTaskEdit()">Cancelar edição</button>
+            </div>
+            <div id="tarStatus" class="status"></div>
+
+            <div class="batch-panel" style="margin-top:18px">
+              <b style="color:var(--teal);font-size:14px">🏷 Criar Nova Categoria Rápida</b>
+              <p class="sub" style="margin:2px 0 8px">Cria sem sair das Tarefas e fica disponível imediatamente na lista.</p>
+              <div class="form-row-2">
+                <div>
+                  <label>Nome da categoria *</label>
+                  <input id="cNomeRapido" placeholder="Ex: Recepção, Meditação">
+                </div>
+                <div>
+                  <label>Cor</label>
+                  <input id="cCorRapido" type="color" value="#3E7480">
+                </div>
+              </div>
+              <input id="cIconeRapido" type="hidden" value="general">
+              <div class="icon-picker" id="iconPickerRapido" style="margin-top:8px"></div>
+              <button type="button" class="btn btn-teal" style="margin-top:10px" onclick="criarCategoriaRapida()">➕ Criar Categoria Rápida</button>
+              <div id="catRapidoStatus" class="status"></div>
+            </div>
+          </div>
+
+          <!-- SUB-ABA 3: BIBLIOTECA SEMI-AUTOMÁTICA (SEM HORAS) -->
+          <div id="taskSubBiblio" class="hidden">
+            <div class="batch-panel">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <b style="color:var(--teal);font-size:14px">⚡ Painel Semi-Automático — Criar em 1 Clique ou em Lote</b>
+                <button class="btn-ghost" onclick="selecionarRotinaDiaria()">✨ Selecionar Rotina Essencial</button>
+              </div>
+              <div class="form-row-2">
+                <div>
+                  <label style="margin-top:2px">Voluntário de destino</label>
+                  <select id="batchVol"><option value="">-- Todos --</option></select>
+                </div>
+                <div>
+                  <label style="margin-top:2px">Data (padrão hoje)</label>
+                  <input id="batchData" type="date">
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+                <button class="btn btn-gold" id="btnCriarLote" onclick="criarTarefasEmLote()">🚀 Criar Tarefas Selecionadas (0)</button>
+                <button class="btn-ghost" id="btnLimparLote" onclick="limparSelecaoLote()">Limpar seleção</button>
+              </div>
+              <div id="assignStatus" class="status"></div>
+            </div>
+
+            <input id="searchModelo" placeholder="🔍 Pesquisar modelo... ex: cocina, baño, templo, habitación" oninput="renderModelos()">
+            <div class="cat-chips" id="modeloCatChips"></div>
+            <div class="modelo-grid" id="modeloGrid"></div>
+          </div>
+
+          <!-- SUB-ABA 4: IA CRIAR TUDO + FIGURA VISUAL -->
+          <div id="taskSubIA" class="hidden">
+            <div class="ai-panel">
+              <div id="aiOfflineBanner" class="hidden" style="background:#FFF8E1;border:1.5px solid #FAB80E;border-radius:12px;padding:11px 14px;margin-bottom:12px;font-size:12.5px;color:#6E4D00;line-height:1.45">
+                <b>⚠️ Prévia estática detectada (sem conexão com o servidor de IA):</b> você está abrindo este arquivo fora do endereço do app em execução. Para usar a IA, acesse <b>/Kmc-Barcelona-Admin-Organizado.html</b> diretamente no endereço do aplicativo.
+              </div>
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <div>
+                  <b style="color:var(--teal);font-size:15px">✨ Assistente IA — Selecione o Voluntário, Dite/Escreva com Horários e Crie a Figura</b>
+                  <p class="sub" style="margin:3px 0 0">Clique na aba do voluntário cadastrado, informe as tarefas e horários (ex.: "10-14h Ayudante Cocina, 15h Lavar ollas, 19:15h Limpiar cocina") e envie ao app com caixinha de conclusão em tempo real.</p>
+                </div>
+              </div>
+
+              <label style="margin-top:10px">1. Selecione o Voluntário Cadastrado (clique na aba ou na lista):</label>
+              <div class="ai-vol-tabs" id="aiVolTabs"></div>
+              <select id="aiVolunteerSelect" onchange="onAiVolunteerSelectChange(this.value)" style="max-width:360px;background:#fff">
+                <option value="">✨ Detectar automaticamente pelo texto</option>
+              </select>
+
+              <div class="form-row-2" style="margin-top:8px">
+                <div>
+                  <label style="margin-top:2px">Cabeçalho do Dia na Figura (ex: Lunes 16)</label>
+                  <input id="aiDayLabel" placeholder="Ex: Lunes 16" oninput="onAiDayLabelInput(this.value)">
+                </div>
+                <div>
+                  <label style="margin-top:2px">Data no App (padrão hoje)</label>
+                  <input id="aiDate" type="date">
+                </div>
+              </div>
+
+              <label for="aiPromptInput">2. Digite ou fale as Tarefas e Horários *</label>
+              <textarea id="aiPromptInput" style="min-height:110px;background:#fff" placeholder="Ex: 10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina"></textarea>
+
+              <div class="ai-toolbar">
+                <button type="button" class="btn-mic" id="aiMicBtn" onclick="aiToggleVoiceRecording()">🎙️ Falar Tarefas (Voz)</button>
+                <button type="button" class="btn btn-teal" id="aiGenerateBtn" onclick="aiGeneratePlans()">✨ Gerar Tarefas &amp; Figuras com IA</button>
+                <button type="button" class="btn-ghost" onclick="aiUseExample()">💡 Preencher Exemplo</button>
+              </div>
+              <div id="aiStatus" class="status"></div>
+            </div>
+
+            <div id="aiPlansOutput"></div>
+            <div id="aiPublishedList" class="ai-published-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: MENSAGENS -->
+      <section data-tab="mensagens" class="hidden">
+        <div class="grid-2-equal">
+          <div class="card accent-cyan" id="sec-mensagens">
+            <h2 data-i18n="msgTitle">🔔 Enviar Mensagem</h2>
+            <div class="subtabs" style="margin-top:10px">
+              <button class="subtab active" id="msgModeInd" onclick="setMsgMode('ind')">📩 Individual</button>
+              <button class="subtab" id="msgModeGrp" onclick="setMsgMode('grp')">📣 Todo o Grupo</button>
+            </div>
+
+            <div id="msgBoxInd">
+              <label data-i18n="msgVolLabel">Escolher voluntário</label>
+              <select id="msgVolSelect"></select>
+              <label data-i18n="msgIndLabel">Mensagem individual</label>
+              <textarea id="msgIndText" placeholder="Escreva aqui..."></textarea>
+              <button class="btn btn-cyan btn-block" style="margin-top:10px" onclick="sendIndividualMessage()">📩 Enviar Individual</button>
+              <div id="msgIndStatus" class="status"></div>
+            </div>
+
+            <div id="msgBoxGrp" class="hidden">
+              <label data-i18n="msgGroupTitle">Mensagem para todo o grupo</label>
+              <textarea id="msgGroupText" placeholder="Escreva aqui para todos os voluntários..."></textarea>
+              <button class="btn btn-cyan btn-block" style="margin-top:10px" onclick="sendGroupMessage()">📣 Enviar para Todo o Grupo</button>
+              <div id="msgGroupStatus" class="status"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 data-i18n="lastMsgTitle">Últimas Mensagens</h2>
+            <div id="msgList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PROGRAMA SEMANAL (PILAR 3) -->
+      <section data-tab="tarefas-semanais" class="hidden">
+        <div class="pillar-banner cyan">
+          <div class="pillar-banner-left">
+            <div class="task-icon-box" style="background:#EFFBFB;color:#0F766E;border-color:#99F6E4">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+            </div>
+            <div>
+              <h2>Programa Semanal</h2>
+              <p>Calendário oficial semanal exibido aos voluntários — separado do cadastro de tarefas e voluntários.</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-ghost" onclick="resetPrograma()">↺ Repor modelo</button>
+            <button class="btn btn-teal" onclick="savePrograma()">💾 Guardar Programa</button>
+          </div>
+        </div>
+
+        <div class="card accent-teal" id="sec-programa">
+          <div class="card-head">
+            <div>
+              <h2>📅 Tabela Editável da Semana</h2>
+              <p class="sub" style="margin-bottom:0">Clique em qualquer célula para editar diretamente e depois clique em Guardar Programa.</p>
+            </div>
+          </div>
+          <div class="prog-wrap" id="progTableWrap" style="margin-top:12px"></div>
+          <div id="progStatus" class="status"></div>
+        </div>
+      </section>
+
+      <!-- TAB: CATEGORIAS (COM ÍCONES INTUITIVOS SVG) -->
+      <section data-tab="categorias" class="hidden">
+        <div class="grid-2-equal">
+          <div class="card accent-gold">
+            <h2 data-i18n="catTitle">🏷️ Nova Categoria</h2>
+            <label data-i18n="catNomeLabel">Nome da categoria *</label>
+            <input id="cNome" placeholder="Ex: Meditação Jardim">
+            <label data-i18n="catIconeLabel">Ícone representativo</label>
+            <div class="icon-picker" id="iconPickerCat"></div>
+            <input id="cIcone" value="templo" style="display:none">
+            <div class="form-row-2">
+              <div><label data-i18n="catCorLabel">Cor</label><input id="cCor" type="color" value="#3E7480"></div>
+              <div><label data-i18n="catImagemLabel">Imagem de fundo (opcional)</label><input id="cImagem" placeholder="https://..."></div>
+            </div>
+            <button class="btn btn-gold btn-block" style="margin-top:12px" onclick="saveCategory()">➕ Criar Categoria</button>
+            <button class="btn btn-teal btn-block" style="margin-top:8px" onclick="criarCategoriasPadrao()">✨ Criar Categorias Padrão</button>
+            <div id="catStatus" class="status"></div>
+          </div>
+
+          <div class="card">
+            <h2>Categorias Ativas</h2>
+            <div id="catList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: HORÁRIOS -->
+      <section data-tab="horarios" class="hidden">
+        <div class="grid-2-equal">
+          <div class="card accent-teal" id="sec-horarios">
+            <h2 data-i18n="horariosTitle">🕒 Horários</h2>
+            <label data-i18n="horariosSubLabel">Subtítulo dos horários</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="horSubtitulo" placeholder="Horários da semana">
+              <button type="button" class="btn-ghost" onclick="saveHorSubtitle()">💾 Salvar Subtítulo</button>
+            </div>
+            <label data-i18n="horariosTituloLabel">Título *</label>
+            <input id="hTitulo" placeholder="Ex: Meditação da manhã">
+            <label data-i18n="diaLabel">Dia da semana</label>
+            <select id="hDia">
+              <option>Segunda</option><option>Terça</option><option>Quarta</option>
+              <option>Quinta</option><option>Sexta</option><option>Sábado</option><option>Domingo</option>
+            </select>
+            <div class="form-row-2">
+              <div><label data-i18n="inicioLabel">Hora início</label><input id="hInicio" type="time" value="10:00"></div>
+              <div><label data-i18n="fimLabel">Hora fim</label><input id="hFim" type="time" value="11:00"></div>
+            </div>
+            <label data-i18n="respLabel">Responsável</label>
+            <select id="hResp"><option value="">-- Sem responsável --</option></select>
+            <button type="button" class="btn btn-teal btn-block" style="margin-top:12px" onclick="saveHorario()">✅ Salvar Horário</button>
+            <div id="horStatus" class="status"></div>
+          </div>
+
+          <div class="card">
+            <h2>Lista de Horários</h2>
+            <div id="horList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: CONTEÚDOS -->
+      <section data-tab="conteudos" class="hidden">
+        <div class="card accent-teal">
+          <h2 data-i18n="contentsTitle">📝 Conteúdos para Voluntários</h2>
+          <label data-i18n="bienvenidaLabel">Bienvenida / Boas-vindas</label>
+          <textarea id="ctBienvenida"></textarea>
+          <label data-i18n="recomendacoesLabel">Recomendações durante a estadia</label>
+          <textarea id="ctRecomendacoes" style="min-height:110px"></textarea>
+          <label data-i18n="notaLabel">Nota</label>
+          <textarea id="ctNota"></textarea>
+          <textarea id="ctPrograma" style="display:none"></textarea>
+          <button class="btn btn-teal" style="margin-top:14px" onclick="saveContents()">💾 Guardar e Publicar</button>
+          <div id="ctStatus" class="status"></div>
+        </div>
+      </section>
+
+      <!-- TAB: VISÃO DO VOLUNTÁRIO -->
+      <section data-tab="volpanel" class="hidden">
+        <div class="card accent-teal">
+          <h2 data-i18n="volPanelTitle">🙋 Pré-visualizar como Voluntário</h2>
+          <p class="sub" data-i18n="volPanelSub">Veja exatamente as tarefas e conteúdos exibidos para um voluntário.</p>
+          <label data-i18n="selectNameLabel">Selecionar voluntário</label>
+          <select id="volPanelSelect" onchange="renderVolunteerPanel()"><option value="">-- Escolher --</option></select>
+          <div id="volPanelContent" style="margin-top:14px"></div>
+          <div id="conteudosVol" style="margin-top:12px"></div>
+          <div id="horariosVol" style="margin-top:12px"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- MOBILE BOTTOM NAV (CLEAN 5 BUTTONS: PAINEL, VOLUNTÁRIOS, TAREFAS, PROGRAMA, MAIS) -->
+<nav class="bottom-nav">
+  <button class="active" data-bnav="admin" onclick="menuGo('admin',null)"><span>🏠</span><span>Painel</span></button>
+  <button data-bnav="voluntarios" onclick="menuGo('voluntarios',null)"><span>👥</span><span>Voluntários</span></button>
+  <button data-bnav="atividades" onclick="menuGo('atividades',null)"><span>✅</span><span>Tarefas</span></button>
+  <button data-bnav="tarefas-semanais" onclick="menuGo('tarefas-semanais',null)"><span>📅</span><span>Programa</span></button>
+  <button onclick="toggleSidebar(true)"><span>☰</span><span>Mais</span></button>
+</nav>
+
+<script>
+const SUPABASE_URL = "https://olxjethiofxiqsdlaoij.supabase.co";
+const SUPABASE_KEY = "sb_publishable_idDGIXx_oeNNrVQqOD7pbA_R77fVuCc";
+
+const sbClient = (window.supabase && typeof window.supabase.createClient === "function")
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { realtime: { params: { eventsPerSecond: 10 } } })
+  : null;
+
+function supabaseHeaders() {
+  return {
+    "apikey": SUPABASE_KEY,
+    "Authorization": "Bearer " + SUPABASE_KEY,
+    "Content-Type": "application/json",
+    "Prefer": "return=representation",
+    "Cache-Control": "no-cache"
+  };
+}
+
+/* ===== SAFE HELPERS ===== */
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+function norm(s) { return String(s || "").trim().toLowerCase(); }
+function isTaskDone(x) { return Boolean(x && (x.status === "concluida" || x.concluida === true)); }
+function taskMatchesVolunteer(task, volName) {
+  const resp = norm(task.responsavel);
+  return resp === "" || resp === "todos" || resp === norm(volName);
+}
+function hojeISO() { return new Date().toISOString().slice(0, 10); }
+function diasRestantes(d) {
+  if (!d) return null;
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const fim = new Date(d + "T00:00:00");
+  return Math.ceil((fim - hoje) / 86400000);
+}
+function initials(nome) {
+  return (nome || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+}
+function showStatus(id, msg, ok) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "status " + (ok ? "ok" : "err");
+}
+
+/* ===== SOUND ALERT FOR ADMIN ===== */
+let soundOn = localStorage.getItem("kmc_admin_sound") !== "false";
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+}
+window.addEventListener("pointerdown", ensureAudio, { passive: true });
+function playChime() {
+  if (!soundOn) return;
+  try {
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    [[587.33, 0], [880, 0.14]].forEach(([freq, delay]) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + delay);
+      gain.gain.setValueAtTime(0.001, now + delay);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + delay + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + 0.55);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + delay); osc.stop(now + delay + 0.6);
+    });
+  } catch (e) {}
+}
+function toggleSound() {
+  soundOn = !soundOn;
+  localStorage.setItem("kmc_admin_sound", String(soundOn));
+  const btn = document.getElementById("btnSound");
+  const lbl = document.getElementById("soundLabel");
+  if (btn) btn.classList.toggle("on", soundOn);
+  if (lbl) lbl.textContent = soundOn ? "Som ativo" : "Som mudo";
+  if (soundOn) playChime();
+}
+
+/* ===== SUPABASE CRUD (NO-STORE + UPDATED_AT) ===== */
+async function getTable(table) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
+    headers: supabaseHeaders(),
+    cache: "no-store"
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return await res.json();
+}
+
+async function postSeguro(table, payload) {
+  let atual = { ...payload };
+  for (let tentativa = 0; tentativa < 8; tentativa++) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+      method: "POST",
+      headers: supabaseHeaders(),
+      cache: "no-store",
+      body: JSON.stringify(atual)
+    });
+    if (res.ok) return await res.json();
+    const txt = await res.text();
+    if (txt.includes('null value in column "id"') || txt.includes("23502")) {
+      let maxId = 1;
+      try { const all = await getTable(table); if (all.length) maxId = Math.max(...all.map(x => Number(x.id) || 0)) + 1; } catch (e) {}
+      atual = { ...atual, id: maxId };
+      continue;
+    }
+    const m = txt.match(/Could not find the '([^']+)' column/) || txt.match(/column[^"]*?"([^"]+)"/i);
+    if (m && atual[m[1]] !== undefined) {
+      const col = m[1];
+      const val = atual[col];
+      delete atual[col];
+      if (val !== null && val !== undefined && val !== "" && col !== "notas" && Object.prototype.hasOwnProperty.call(atual, "notas")) {
+        atual.notas = (atual.notas ? `${atual.notas} | ` : "") + `${col}:${val}`;
+      }
+      if (Object.keys(atual).length === 0) throw new Error("Tabela " + table + " sem colunas compatíveis");
+      continue;
+    }
+    throw new Error(txt);
+  }
+  throw new Error("Não foi possível salvar em " + table);
+}
+
+async function patchSeguro(table, id, payload) {
+  let atual = { ...payload, updated_at: new Date().toISOString() };
+  for (let t = 0; t < 12; t++) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: supabaseHeaders(),
+      cache: "no-store",
+      body: JSON.stringify(atual)
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (!Array.isArray(rows) || !rows.length) throw new Error("Registro não atualizado.");
+      return rows[0];
+    }
+    const txt = await res.text();
+    const m = txt.match(/Could not find the '([^']+)' column/) || txt.match(/column[^"]*?"([^"]+)"/i);
+    if (m && atual[m[1]] !== undefined) {
+      const col = m[1];
+      const val = atual[col];
+      delete atual[col];
+      if (val !== null && val !== undefined && val !== "" && col !== "notas" && Object.prototype.hasOwnProperty.call(atual, "notas")) {
+        atual.notas = (atual.notas ? `${atual.notas} | ` : "") + `${col}:${val}`;
+      }
+      if (!Object.keys(atual).length) return null;
+      continue;
+    }
+    throw new Error(txt);
+  }
+  throw new Error("Não foi possível atualizar " + table);
+}
+
+async function removeRow(table, id) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: supabaseHeaders(),
+    cache: "no-store"
+  });
+  if (!res.ok) throw new Error(await res.text());
+  if (table === "tarefas") {
+    try {
+      const list = getPublishedAiPlannings();
+      let changed = false;
+      const updated = list
+        .map(plan => {
+          const steps = Array.isArray(plan.steps) ? plan.steps : [];
+          const kept = steps.filter(st => String(st.taskId ?? "") !== String(id));
+          if (kept.length !== steps.length) changed = true;
+          return { ...plan, steps: kept };
+        })
+        .filter(plan => plan.steps.length > 0);
+      if (changed) {
+        await savePublishedAiPlannings(updated);
+      }
+    } catch (e) {}
+  }
+  await loadAll(false);
+}
+
+async function uploadFoto(file) {
+  const nomeArquivo = Date.now() + "-" + file.name.replace(/\s/g, "_");
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos/${nomeArquivo}`, {
+    method: "POST",
+    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": file.type || "image/jpeg", "x-upsert": "true" },
+    body: file
+  });
+  if (!res.ok) throw new Error(await res.text());
+  const url = `${SUPABASE_URL}/storage/v1/object/public/fotos/${nomeArquivo}`;
+  try {
+    await postSeguro("arquivos", {
+      nome_original: file.name,
+      nome_arquivo: nomeArquivo,
+      tipo: "foto",
+      bucket: "fotos",
+      caminho: nomeArquivo,
+      url_publica: url,
+      tamanho_bytes: file.size
+    });
+  } catch (e) {}
+  return url;
+}
+
+/* ===== STATE ===== */
+let vols = [], tasks = [], cats = [], msgs = [], horariosList = [], conteudos = {};
+let editVolId = null, editTaskId = null;
+let confirmDeleteKey = null;
+let knownDoneIds = null;
+let knownPendVolIds = null;
+let langAtual = localStorage.getItem("kmc_lang") || "pt";
+let abaAtual = "admin";
+let isSyncing = false;
+
+const TRAD = {
+  pt: {
+    adminTab: "Painel Geral", volNav: "Voluntários", taskNav: "Tarefas", msgNav: "Mensagens",
+    progSemNav: "Programa Semanal", horariosNav: "Horários", horariosTitle: "🕒 Horários",
+    horariosSubLabel: "Subtítulo dos horários", horariosTituloLabel: "Título *", diaLabel: "Dia da semana",
+    inicioLabel: "Hora início", fimLabel: "Hora fim", respLabel: "Responsável", catTitle: "Categorias",
+    contentsTitle: "Conteúdos", volPanelTab: "Visão Voluntário",
+    volStat: "Voluntários Ativos", doneStat: "Tarefas Concluídas",
+    volTitleNew: "➕ Novo Voluntário", volListTitle: "📋 Voluntários",
+    searchPh: "🔍 Buscar voluntário ou tarefa...", searchVolPh: "🔍 Pesquisar voluntário...",
+    tasksTitle: "✅ Lista e Criação de Tarefas", tituloLabel: "Título da tarefa *",
+    categoriaLabel: "Categoria selecionada", voluntarioLabel: "Voluntário", dataLabel: "Data",
+    descLabel: "Descrição",
+    nomeLabel: "Nome *", funcaoLabel: "Função *", telLabel: "Telefone / WhatsApp",
+    emailLabel: "Email (opcional)", entradaLabel: "Data de Entrada", saidaLabel: "Data de Saída",
+    fotoLabel: "Foto (opcional)", notasLabel: "Notas",
+    msgTitle: "🔔 Enviar Mensagem", msgVolLabel: "Escolher voluntário",
+    msgIndLabel: "Mensagem individual", msgGroupTitle: "Mensagem para todo o grupo",
+    lastMsgTitle: "Últimas Mensagens",
+    catNomeLabel: "Nome da categoria *", catIconeLabel: "Ícone representativo", catCorLabel: "Cor",
+    catImagemLabel: "Imagem de fundo (opcional)", bienvenidaLabel: "Bienvenida / Boas-vindas",
+    recomendacoesLabel: "Recomendações durante a estadia", notaLabel: "Nota",
+    volPanelTitle: "🙋 Pré-visualizar como Voluntário",
+    volPanelSub: "Veja exatamente as tarefas e conteúdos exibidos para um voluntário.",
+    selectNameLabel: "Selecionar voluntário",
+    noVol: "Nenhum voluntário encontrado.", noTasks: "Nenhuma tarefa encontrada.",
+    noMsg: "Nenhuma mensagem enviada ainda.", noCat: "Nenhuma categoria criada."
+  },
+  es: {
+    adminTab: "Panel General", volNav: "Voluntarios", taskNav: "Tareas", msgNav: "Mensajes",
+    progSemNav: "Programa Semanal", horariosNav: "Horarios", horariosTitle: "🕒 Horarios",
+    horariosSubLabel: "Subtítulo de los horarios", horariosTituloLabel: "Título *", diaLabel: "Día de la semana",
+    inicioLabel: "Hora inicio", fimLabel: "Hora fin", respLabel: "Responsable", catTitle: "Categorías",
+    contentsTitle: "Contenidos", volPanelTab: "Vista Voluntario",
+    volStat: "Voluntarios Activos", doneStat: "Tareas Completadas",
+    volTitleNew: "➕ Nuevo Voluntario", volListTitle: "📋 Voluntarios",
+    searchPh: "🔍 Buscar voluntario o tarea...", searchVolPh: "🔍 Buscar voluntario...",
+    tasksTitle: "✅ Lista y Creación de Tareas", tituloLabel: "Título de la tarea *",
+    categoriaLabel: "Categoría seleccionada", voluntarioLabel: "Voluntario", dataLabel: "Fecha",
+    descLabel: "Descripción",
+    nomeLabel: "Nombre *", funcaoLabel: "Función *", telLabel: "Teléfono / WhatsApp",
+    emailLabel: "Email (opcional)", entradaLabel: "Fecha de Entrada", saidaLabel: "Fecha de Salida",
+    fotoLabel: "Foto (opcional)", notasLabel: "Notas",
+    msgTitle: "🔔 Enviar Mensaje", msgVolLabel: "Elegir voluntario",
+    msgIndLabel: "Mensaje individual", msgGroupTitle: "Mensaje para todo el grupo",
+    lastMsgTitle: "Últimos Mensajes",
+    catNomeLabel: "Nombre de la categoría *", catIconeLabel: "Icono representativo", catCorLabel: "Color",
+    catImagemLabel: "Imagen de fondo (opcional)", bienvenidaLabel: "Bienvenida",
+    recomendacoesLabel: "Recomendaciones durante la estancia", notaLabel: "Nota",
+    volPanelTitle: "🙋 Vista previa como Voluntario",
+    volPanelSub: "Mira exactamente las tareas y contenidos de un voluntario.",
+    selectNameLabel: "Seleccionar voluntario",
+    noVol: "Sin voluntarios.", noTasks: "Sin tareas.", noMsg: "Sin mensajes.", noCat: "Sin categorías."
+  },
+  en: {
+    adminTab: "Overview", volNav: "Volunteers", taskNav: "Tasks", msgNav: "Messages",
+    progSemNav: "Weekly Programme", horariosNav: "Timetables", horariosTitle: "🕒 Timetables",
+    horariosSubLabel: "Timetable subtitle", horariosTituloLabel: "Title *", diaLabel: "Day of week",
+    inicioLabel: "Start time", fimLabel: "End time", respLabel: "Responsible", catTitle: "Categories",
+    contentsTitle: "Contents", volPanelTab: "Volunteer View",
+    volStat: "Active Volunteers", doneStat: "Completed Tasks",
+    volTitleNew: "➕ New Volunteer", volListTitle: "📋 Volunteers",
+    searchPh: "🔍 Search volunteer or task...", searchVolPh: "🔍 Search volunteer...",
+    tasksTitle: "✅ Task List & Creation", tituloLabel: "Task title *",
+    categoriaLabel: "Selected category", voluntarioLabel: "Volunteer", dataLabel: "Date",
+    descLabel: "Description",
+    nomeLabel: "Name *", funcaoLabel: "Role *", telLabel: "Phone / WhatsApp",
+    emailLabel: "Email (optional)", entradaLabel: "Entry Date", saidaLabel: "Exit Date",
+    fotoLabel: "Photo (optional)", notasLabel: "Notes",
+    msgTitle: "🔔 Send Message", msgVolLabel: "Choose volunteer",
+    msgIndLabel: "Individual message", msgGroupTitle: "Message for whole group",
+    lastMsgTitle: "Latest Messages",
+    catNomeLabel: "Category name *", catIconeLabel: "Representative icon", catCorLabel: "Colour",
+    catImagemLabel: "Background image (optional)", bienvenidaLabel: "Welcome",
+    recomendacoesLabel: "Recommendations during stay", notaLabel: "Note",
+    volPanelTitle: "🙋 Preview as Volunteer",
+    volPanelSub: "See the exact tasks and contents shown to a volunteer.",
+    selectNameLabel: "Select volunteer",
+    noVol: "No volunteers.", noTasks: "No tasks.", noMsg: "No messages.", noCat: "No categories."
+  },
+  ca: {
+    adminTab: "Panell General", volNav: "Voluntaris", taskNav: "Tasques", msgNav: "Missatges",
+    progSemNav: "Programa Setmanal", horariosNav: "Horaris", horariosTitle: "🕒 Horaris",
+    horariosSubLabel: "Subtítol dels horaris", horariosTituloLabel: "Títol *", diaLabel: "Dia de la setmana",
+    inicioLabel: "Hora inici", fimLabel: "Hora fi", respLabel: "Responsable", catTitle: "Categories",
+    contentsTitle: "Continguts", volPanelTab: "Vista Voluntari",
+    volStat: "Voluntaris Actius", doneStat: "Tasques Completades",
+    volTitleNew: "➕ Nou Voluntari", volListTitle: "📋 Voluntaris",
+    searchPh: "🔍 Cercar voluntari o tasca...", searchVolPh: "🔍 Cercar voluntari...",
+    tasksTitle: "✅ Llista i Creació de Tasques", tituloLabel: "Títol de la tasca *",
+    categoriaLabel: "Categoria seleccionada", voluntarioLabel: "Voluntari", dataLabel: "Data",
+    descLabel: "Descripció",
+    nomeLabel: "Nom *", funcaoLabel: "Funció *", telLabel: "Telèfon / WhatsApp",
+    emailLabel: "Email (opcional)", entradaLabel: "Data d'Entrada", saidaLabel: "Data de Sortida",
+    fotoLabel: "Foto (opcional)", notasLabel: "Notes",
+    msgTitle: "🔔 Enviar Missatge", msgVolLabel: "Triar voluntari",
+    msgIndLabel: "Missatge individual", msgGroupTitle: "Missatge per a tot el grup",
+    lastMsgTitle: "Últims Missatges",
+    catNomeLabel: "Nom de la categoria *", catIconeLabel: "Icona representativa", catCorLabel: "Color",
+    catImagemLabel: "Imatge de fons (opcional)", bienvenidaLabel: "Benvinguda",
+    recomendacoesLabel: "Recomanacions durant l'estada", notaLabel: "Nota",
+    volPanelTitle: "🙋 Previsualitzar com a Voluntari",
+    volPanelSub: "Mira exactament les tasques i continguts d'un voluntari.",
+    selectNameLabel: "Seleccionar voluntari",
+    noVol: "Sense voluntaris.", noTasks: "Sense tasques.", noMsg: "Sense missatges.", noCat: "Sense categories."
+  }
+};
+
+function t(k) { return (TRAD[langAtual] && TRAD[langAtual][k]) || TRAD.pt[k] || k; }
+
+function setLang(l) {
+  langAtual = l;
+  localStorage.setItem("kmc_lang", l);
+  document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === l));
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.getAttribute("data-i18n")); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.getAttribute("data-i18n-ph")); });
+  const titleMap = {
+    admin: t("adminTab"), voluntarios: t("volNav"), atividades: t("taskNav"),
+    mensagens: t("msgNav"), "tarefas-semanais": t("progSemNav"), horarios: t("horariosNav"),
+    categorias: t("catTitle"), conteudos: t("contentsTitle"), volpanel: t("volPanelTab")
+  };
+  document.getElementById("mainTitle").textContent = titleMap[abaAtual] || t("adminTab");
+  renderAll();
+}
+
+function toggleSidebar(open) {
+  document.getElementById("sidebar").classList.toggle("open", open);
+  document.getElementById("overlay").classList.toggle("show", open);
+}
+
+function menuGo(sec) {
+  abaAtual = sec;
+  document.querySelectorAll("[data-tab]").forEach(el => {
+    el.classList.toggle("hidden", el.getAttribute("data-tab") !== sec);
+  });
+  document.querySelectorAll(".sidebar-menu button").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-menu") === sec);
+  });
+  document.querySelectorAll(".pillar-btn[data-pillar]").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-pillar") === sec);
+  });
+  document.querySelectorAll(".bottom-nav button[data-bnav]").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-bnav") === sec);
+  });
+  const titleMap = {
+    admin: t("adminTab"), voluntarios: t("volNav"), atividades: t("taskNav"),
+    mensagens: t("msgNav"), "tarefas-semanais": t("progSemNav"), horarios: t("horariosNav"),
+    categorias: t("catTitle"), conteudos: t("contentsTitle"), volpanel: t("volPanelTab")
+  };
+  document.getElementById("mainTitle").textContent = titleMap[sec] || t("adminTab");
+  toggleSidebar(false);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function setTaskSubtab(sub) {
+  document.querySelectorAll("[data-tasktab]").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-tasktab") === sub);
+  });
+  document.getElementById("taskSubLista").classList.toggle("hidden", sub !== "lista");
+  document.getElementById("taskSubIA").classList.toggle("hidden", sub !== "ia");
+  document.getElementById("taskSubNova").classList.toggle("hidden", sub !== "nova");
+  document.getElementById("taskSubBiblio").classList.toggle("hidden", sub !== "biblio");
+}
+
+function abrirNovaTarefa() {
+  cancelTaskEdit();
+  menuGo("atividades");
+  setTaskSubtab("nova");
+}
+
+function setMsgMode(mode) {
+  document.getElementById("msgModeInd").classList.toggle("active", mode === "ind");
+  document.getElementById("msgModeGrp").classList.toggle("active", mode === "grp");
+  document.getElementById("msgBoxInd").classList.toggle("hidden", mode !== "ind");
+  document.getElementById("msgBoxGrp").classList.toggle("hidden", mode !== "grp");
+}
+
+function showBanner(title, desc) {
+  document.getElementById("liveBannerTitle").textContent = title;
+  document.getElementById("liveBannerDesc").textContent = desc;
+  document.getElementById("liveBanner").classList.add("show");
+}
+function fecharBanner() {
+  document.getElementById("liveBanner").classList.remove("show");
+}
+
+function onGlobalSearch() {
+  const q = document.getElementById("globalSearch").value;
+  document.getElementById("searchVol").value = q;
+  document.getElementById("searchTask").value = q;
+  renderVolunteers();
+  renderTasks();
+}
+
+/* ===== LOAD & REALTIME ===== */
+async function loadAll(forceNotify) {
+  if (isSyncing) return;
+  isSyncing = true;
+  const pill = document.getElementById("connStatus");
+  try {
+    const [v, ta, c, m, h, cfg] = await Promise.all([
+      getTable("voluntarios").catch(() => []),
+      getTable("tarefas").catch(() => []),
+      getTable("categoria").catch(() => []),
+      getTable("mensagens").catch(() => []),
+      getTable("horarios").catch(() => []),
+      getTable("configuracoes").catch(() => [])
+    ]);
+
+    vols = v; tasks = ta; cats = c; msgs = m; horariosList = h;
+
+    const doneIds = new Set(tasks.filter(isTaskDone).map(x => String(x.id)));
+    if (knownDoneIds === null) {
+      knownDoneIds = doneIds;
+    } else {
+      const newlyDone = tasks.filter(x => isTaskDone(x) && !knownDoneIds.has(String(x.id)));
+      knownDoneIds = doneIds;
+      if (newlyDone.length > 0) {
+        const first = newlyDone[0];
+        showBanner("✅ Tarefa concluída em tempo real!", `${first.titulo}${first.responsavel ? " — por " + first.responsavel : ""}`);
+        playChime();
+      }
+    }
+
+    const pendIds = new Set(vols.filter(isPendente).map(x => String(x.id)));
+    if (knownPendVolIds === null) {
+      knownPendVolIds = pendIds;
+    } else {
+      const newlyPend = vols.filter(x => isPendente(x) && !knownPendVolIds.has(String(x.id)));
+      knownPendVolIds = pendIds;
+      if (newlyPend.length > 0) {
+        showBanner("⏳ Novo cadastro pendente!", newlyPend[0].nome || newlyPend[0].name || "Novo voluntário");
+        playChime();
+      }
+    }
+
+    conteudos = {};
+    cfg.forEach(r => { if (r.chave) conteudos[r.chave] = r.valor; });
+    if (document.activeElement?.id !== "ctBienvenida") document.getElementById("ctBienvenida").value = conteudos.bienvenida || "Bem-vindo ao KMC Barcelona";
+    if (document.activeElement?.id !== "ctRecomendacoes") document.getElementById("ctRecomendacoes").value = conteudos.recomendacoes || "";
+    if (document.activeElement?.id !== "ctNota") document.getElementById("ctNota").value = conteudos.nota || "";
+    if (document.activeElement?.id !== "horSubtitulo") {
+      const hs = document.getElementById("horSubtitulo");
+      if (hs) hs.value = conteudos.horarios_subtitle || "";
+    }
+    document.getElementById("ctPrograma").value = conteudos.programa || "";
+
+    carregarProgDeConteudos();
+    populateSelects();
+    renderAll();
+
+    const hora = new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    pill.textContent = `● Tempo real (${hora})`;
+    pill.classList.remove("err");
+    if (forceNotify) pill.textContent = `● Atualizado (${hora})`;
+  } catch (e) {
+    pill.textContent = "Erro de ligação";
+    pill.classList.add("err");
+  } finally {
+    isSyncing = false;
+  }
+}
+
+function populateSelects() {
+  const activeVols = vols.filter(v => !isPendente(v));
+  const volOpts = activeVols.map(v => `<option value="${esc(v.nome || v.name)}">${esc(v.nome || v.name)}</option>`).join("");
+
+  const prevTVol = document.getElementById("tVoluntario").value;
+  document.getElementById("tVoluntario").innerHTML = '<option value="">-- Todos --</option>' + volOpts;
+  document.getElementById("tVoluntario").value = prevTVol;
+
+  const batchVolEl = document.getElementById("batchVol");
+  if (batchVolEl) {
+    const prevBatchVol = batchVolEl.value;
+    batchVolEl.innerHTML = '<option value="">-- Todos --</option>' + volOpts;
+    batchVolEl.value = prevBatchVol;
+  }
+
+  const prevFilterVol = document.getElementById("filterTaskVol").value;
+  document.getElementById("filterTaskVol").innerHTML = '<option value="">Todos os voluntários</option>' + volOpts;
+  document.getElementById("filterTaskVol").value = prevFilterVol;
+
+  const prevMsgVol = document.getElementById("msgVolSelect").value;
+  document.getElementById("msgVolSelect").innerHTML = activeVols.map(v => `<option value="${v.id}">${esc(v.nome || v.name)} — ${esc(v.funcao || "")}</option>`).join("");
+  if (prevMsgVol) document.getElementById("msgVolSelect").value = prevMsgVol;
+
+  const prevHResp = document.getElementById("hResp")?.value || "";
+  const hRespEl = document.getElementById("hResp");
+  if (hRespEl) {
+    hRespEl.innerHTML = '<option value="">-- Sem responsável --</option>' + volOpts;
+    if (prevHResp) hRespEl.value = prevHResp;
+  }
+
+  const prevPanelVol = document.getElementById("volPanelSelect").value;
+  document.getElementById("volPanelSelect").innerHTML = '<option value="">-- Escolher --</option>' + activeVols.map(v => `<option value="${v.id}">${esc(v.nome || v.name)}</option>`).join("");
+  if (prevPanelVol) document.getElementById("volPanelSelect").value = prevPanelVol;
+
+  const aiVolSel = document.getElementById("aiVolunteerSelect");
+  if (aiVolSel) {
+    const prevAiVol = aiVolSel.value || selectedAiVolunteer || "";
+    aiVolSel.innerHTML = '<option value="">✨ Detectar automaticamente pelo texto</option>' + volOpts;
+    if (prevAiVol && [...aiVolSel.options].some(o => o.value === prevAiVol)) {
+      aiVolSel.value = prevAiVol;
+      selectedAiVolunteer = prevAiVol;
+    } else {
+      selectedAiVolunteer = "";
+    }
+    renderAiVolunteerTabs();
+  }
+
+  const allCatNames = [];
+  const seenCats = new Set();
+  [...cats.map(c => c.nome), ...TASK_CATEGORY_CARDS.map(c => c.categoria), ...MODELOS_TAREFAS.map(m => m.categoria)].forEach(name => {
+    const clean = String(name || "").trim();
+    if (clean && !seenCats.has(norm(clean))) {
+      seenCats.add(norm(clean));
+      allCatNames.push(clean);
+    }
+  });
+
+  const prevCat = document.getElementById("tCategoria").value;
+  document.getElementById("tCategoria").innerHTML = '<option value="">-- Sem categoria --</option>' + allCatNames.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  if (prevCat) document.getElementById("tCategoria").value = prevCat;
+
+  const filterCatEl = document.getElementById("filterTaskCat");
+  if (filterCatEl) {
+    const prevFilterCat = filterCatEl.value;
+    filterCatEl.innerHTML = '<option value="">Todas as categorias</option>' + allCatNames.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    if (prevFilterCat) filterCatEl.value = prevFilterCat;
+  }
+}
+
+function renderAll() {
+  renderDashboard();
+  renderPendentes();
+  renderVolunteers();
+  renderTaskCatIconGrid();
+  renderTasks();
+  renderCategories();
+  renderMessages();
+  renderHorarios();
+  renderVolunteerPanel();
+  renderConteudosVol();
+  renderModelos();
+  renderProgTableAdmin();
+  renderPublishedAiPlans();
+}
+
+/* ===== DASHBOARD ===== */
+function renderDashboard() {
+  const pendVols = vols.filter(isPendente);
+  const activeVols = vols.filter(v => !isPendente(v));
+  const doneList = tasks.filter(isTaskDone);
+  const openList = tasks.filter(x => !isTaskDone(x));
+  const total = tasks.length;
+  const perc = total ? Math.round((doneList.length / total) * 100) : 0;
+
+  document.getElementById("stVol").textContent = activeVols.length;
+  document.getElementById("stVolSub").textContent = pendVols.length ? `${pendVols.length} pendente(s) de aprovação` : "Todos aprovados";
+  const stHours = document.getElementById("stHours");
+  const stHoursSub = document.getElementById("stHoursSub");
+  if (stHours) stHours.textContent = (doneList.length * 3) + "h";
+  if (stHoursSub) stHoursSub.textContent = `${doneList.length} tarefa(s) × 3h`;
+  document.getElementById("stPend").textContent = openList.length;
+  document.getElementById("stPendSub").textContent = `${total} tarefa(s) no total`;
+  document.getElementById("stDone").textContent = doneList.length;
+  document.getElementById("stDoneSub").textContent = `${perc}% concluídas`;
+  document.getElementById("doneBar").style.width = perc + "%";
+  document.getElementById("todayTxt").textContent = new Date().toLocaleDateString("pt-PT", { day: "numeric", month: "short", year: "numeric" });
+
+  // Pillar summary counters
+  const pillVol = document.getElementById("pillCountVol");
+  const pillTask = document.getElementById("pillCountTask");
+  if (pillVol) pillVol.textContent = activeVols.length;
+  if (pillTask) pillTask.textContent = openList.length;
+
+  const pVolSum = document.getElementById("pillarVolSummary");
+  const pTaskSum = document.getElementById("pillarTaskSummary");
+  const pProgSum = document.getElementById("pillarProgSummary");
+  if (pVolSum) pVolSum.textContent = `${activeVols.length} ativos • ${pendVols.length} pendente(s)`;
+  if (pTaskSum) pTaskSum.textContent = `${doneList.length} concluídas • ${openList.length} pendentes`;
+  if (pProgSum && progData && progData.headers) {
+    const d1 = progData.headers[0]?.data || "";
+    const d7 = progData.headers[progData.headers.length - 1]?.data || "";
+    const blocos = (progData.rows || []).flat().filter(c => String(c || "").trim() !== "").length;
+    pProgSum.textContent = d1 && d7 ? `${d1} – ${d7} • ${blocos} blocos` : `${blocos} blocos na semana`;
+  }
+
+  // Badges sidebar
+  const bpSide = document.getElementById("badgePendSide");
+  const bpVol = document.getElementById("badgePendVol");
+  [bpSide, bpVol].forEach(el => {
+    el.textContent = pendVols.length;
+    el.classList.toggle("hidden", pendVols.length === 0);
+  });
+  document.getElementById("badgeTasksSide").textContent = `${doneList.length}/${total}`;
+
+  // Dash Pendentes
+  const dashPendCard = document.getElementById("dashPendentesCard");
+  dashPendCard.classList.toggle("hidden", pendVols.length === 0);
+  document.getElementById("dashPendCount").textContent = pendVols.length;
+  document.getElementById("dashPendentesList").innerHTML = pendVols.slice(0, 5).map(v => `
+    <div class="item">
+      <div class="item-top">
+        <div>
+          <b>⏳ ${esc(v.nome || v.name || "—")}</b>
+          <div style="font-size:12px;color:var(--muted)">${esc(v.funcao || "Voluntário")} ${v.telefone ? "• " + esc(v.telefone) : ""}</div>
+        </div>
+        <button class="btn-ok" onclick="aprovarVoluntario(${v.id})">✅ Aprovar</button>
+      </div>
+    </div>
+  `).join("");
+
+  // Dash Done (sem horas/tempo, com ícones explicativos)
+  const dashDone = document.getElementById("dashDoneList");
+  if (!doneList.length) {
+    dashDone.innerHTML = `<p class="sub">Nenhuma tarefa concluída ainda.</p>`;
+  } else {
+    dashDone.innerHTML = doneList.slice(0, 6).map(x => {
+      const vis = getTaskVisual(x.titulo, x.categoria);
+      return `
+      <div class="item done-item">
+        <div class="item-top">
+          <div class="task-row" style="min-width:0;flex:1">
+            ${renderTaskIconBox(vis, true)}
+            <div style="min-width:0">
+              <span class="task-area-tag">${esc(vis.label)}</span>
+              <b style="display:block">${esc(x.titulo)}</b>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">
+                👤 ${esc(x.responsavel || "Todos")} ${x.updated_at ? "• Concluída em " + new Date(x.updated_at).toLocaleDateString("pt-PT") : ""}
+              </div>
+            </div>
+          </div>
+          <button class="btn-ghost" onclick="toggleTask(${x.id},true)">↩ Reabrir</button>
+        </div>
+      </div>
+    `;
+    }).join("");
+  }
+
+  // Dash Open (sem horas/tempo, com ícones explicativos)
+  const dashOpen = document.getElementById("dashOpenList");
+  if (!openList.length) {
+    dashOpen.innerHTML = `<p class="sub">Todas as tarefas estão concluídas! 🎉</p>`;
+  } else {
+    dashOpen.innerHTML = openList.slice(0, 6).map(x => {
+      const vis = getTaskVisual(x.titulo, x.categoria);
+      return `
+      <div class="item">
+        <div class="item-top">
+          <div class="task-row" style="min-width:0;flex:1">
+            ${renderTaskIconBox(vis, true)}
+            <div style="min-width:0">
+              <span class="task-area-tag">${esc(vis.label)}</span>
+              <b style="display:block">${esc(x.titulo)}</b>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">
+                👤 ${esc(x.responsavel || "Todos")} ${x.data_limite || x.data ? "• 📅 " + esc(x.data_limite || x.data) : ""}
+              </div>
+            </div>
+          </div>
+          <button class="btn-ok" onclick="toggleTask(${x.id},false)">✅ Concluir</button>
+        </div>
+      </div>
+    `;
+    }).join("");
+  }
+}
+
+/* ===== VOLUNTÁRIOS ===== */
+function isPendente(v) {
+  if (!v) return false;
+  if (v.status_aprovacao === "pendente") return true;
+  if (v.aprovado === false) return true;
+  return String(v.notas || "").includes("PENDENTE_APROVACAO");
+}
+function extrairFoto(notas, chave) {
+  if (!notas) return "";
+  for (const p of String(notas).split("|")) {
+    const s = p.trim();
+    if (s.startsWith(chave + ":")) return s.slice(chave.length + 1).trim();
+  }
+  return "";
+}
+
+function renderPendentes() {
+  const card = document.getElementById("sec-pendentes");
+  const box = document.getElementById("pendentesList");
+  const pend = vols.filter(isPendente);
+  document.getElementById("pendCount").textContent = pend.length;
+  card.classList.toggle("hidden", pend.length === 0);
+  if (!pend.length) { box.innerHTML = ""; return; }
+
+  box.innerHTML = pend.map(v => {
+    const nome = v.nome || v.name || "—";
+    const tel = v.telefone || v.whatsapp || "";
+    const fotoPerfil = extrairFoto(v.notas, "foto_perfil") || extrairFoto(v.notas, "foto");
+    const fotoDoc = extrairFoto(v.notas, "foto_documento") || extrairFoto(v.notas, "documento");
+    const fotosHtml = (fotoPerfil || fotoDoc) ? `<div class="pend-fotos">${fotoPerfil ? `<img src="${esc(fotoPerfil)}" alt="Perfil">` : ""}${fotoDoc ? `<img src="${esc(fotoDoc)}" alt="Documento">` : ""}</div>` : "";
+    const delKey = "vol-" + v.id;
+    return `
+      <div class="item">
+        <b>⏳ ${esc(nome)}</b>
+        <div style="font-size:12.5px;color:var(--muted);margin-top:4px">${esc(tel)} ${v.email ? "• " + esc(v.email) : ""}</div>
+        <div style="font-size:12px;color:var(--muted)">Entrada: ${esc(v.data_entrada || "—")} • Função: ${esc(v.funcao || "Voluntário")}</div>
+        ${fotosHtml}
+        <div class="actions">
+          <button class="btn-ok" onclick="aprovarVoluntario(${v.id})">✅ Aprovar Acesso</button>
+          ${confirmDeleteKey === delKey
+            ? `<button class="btn-danger" onclick="execDelete('voluntarios',${v.id})">Confirmar rejeição</button><button class="btn-ghost" onclick="cancelConfirmDelete()">Cancelar</button>`
+            : `<button class="btn-danger" onclick="askConfirmDelete('${delKey}')">✕ Rejeitar</button>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function aprovarVoluntario(id) {
+  const v = vols.find(x => x.id === id);
+  if (!v) return;
+  try {
+    const notas = (v.notas || "").replace("PENDENTE_APROVACAO", "APROVADO");
+    await patchSeguro("voluntarios", id, { ativo: true, aprovado: true, status_aprovacao: "aprovado", notas });
+    showStatus("volStatus", `✅ ${(v.nome || "")} aprovado(a) com sucesso!`, true);
+    await loadAll(false);
+  } catch (e) { showStatus("volStatus", "❌ " + e.message, false); }
+}
+
+function renderVolunteers() {
+  const q = norm(document.getElementById("searchVol").value);
+  const list = document.getElementById("volList");
+  const f = vols.filter(v => !isPendente(v)).filter(v => norm((v.nome || v.name || "") + " " + (v.funcao || "")).includes(q));
+  document.getElementById("volTotalBadge").textContent = f.length;
+
+  if (!f.length) { list.innerHTML = `<p class="sub" style="margin-top:10px">${t("noVol")}</p>`; return; }
+
+  list.innerHTML = f.map(v => {
+    const nome = v.nome || v.name || "—";
+    const fun = v.funcao || "Voluntário";
+    const tel = v.telefone || v.whatsapp || "";
+    const minhas = tasks.filter(x => taskMatchesVolunteer(x, nome));
+    const feitas = minhas.filter(isTaskDone).length;
+    const perc = minhas.length ? Math.round((feitas / minhas.length) * 100) : 0;
+    const dias = diasRestantes(v.data_saida);
+    const wa = tel ? `https://wa.me/${tel.replace(/[^0-9]/g, "")}` : "";
+    const delKey = "vol-" + v.id;
+
+    return `
+      <div class="item">
+        <div class="vol-row">
+          <div class="vol-avatar">${initials(nome)}</div>
+          <div style="flex:1;min-width:0">
+            <b>${esc(nome)}</b>
+            <div style="font-size:12px;color:var(--muted)">${esc(fun)}${tel ? " • " + esc(tel) : ""}${v.email ? " • " + esc(v.email) : ""}</div>
+            <div class="progress"><div style="width:${perc}%"></div></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">${feitas}/${minhas.length} tarefas (${perc}%)${dias !== null ? " • ⏳ " + dias + " dias restantes" : ""}</div>
+          </div>
+        </div>
+        <div class="actions">
+          ${wa ? `<a class="btn-ghost" href="${wa}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ""}
+          <button class="btn-ghost" onclick="editVolunteer(${v.id})">✏️ Editar</button>
+          <button class="btn-ghost" onclick="renewVolunteer(${v.id})">🔄 +30 dias</button>
+          ${confirmDeleteKey === delKey
+            ? `<button class="btn-danger" onclick="execDelete('voluntarios',${v.id})">Confirmar apagar</button><button class="btn-ghost" onclick="cancelConfirmDelete()">Cancelar</button>`
+            : `<button class="btn-danger" onclick="askConfirmDelete('${delKey}')">🗑️</button>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function editVolunteer(id) {
+  const v = vols.find(x => x.id === id);
+  if (!v) return;
+  editVolId = id;
+  document.getElementById("vNome").value = v.nome || v.name || "";
+  document.getElementById("vFuncao").value = v.funcao || "Outro";
+  document.getElementById("vTel").value = v.telefone || v.whatsapp || "";
+  document.getElementById("vEmail").value = v.email || "";
+  document.getElementById("vEntrada").value = v.data_entrada || "";
+  document.getElementById("vSaida").value = v.data_saida || "";
+  document.getElementById("vNotas").value = v.notas || "";
+  document.getElementById("volFormTitle").textContent = "✏️ Editar Voluntário";
+  document.getElementById("btnSaveVol").textContent = "💾 Guardar Alterações";
+  document.getElementById("btnCancelVol").classList.remove("hidden");
+  document.getElementById("sec-voluntarios").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelVolunteerEdit() {
+  editVolId = null;
+  ["vNome", "vTel", "vEmail", "vSaida", "vNotas"].forEach(i => document.getElementById(i).value = "");
+  document.getElementById("vEntrada").value = hojeISO();
+  document.getElementById("volFormTitle").textContent = t("volTitleNew");
+  document.getElementById("btnSaveVol").textContent = "✅ Salvar Voluntário";
+  document.getElementById("btnCancelVol").classList.add("hidden");
+}
+
+async function saveVolunteer() {
+  const nome = document.getElementById("vNome").value.trim();
+  if (!nome) { showStatus("volStatus", "⚠️ Preencha o nome.", false); return; }
+  const btn = document.getElementById("btnSaveVol");
+  btn.disabled = true;
+  try {
+    const fotoFile = document.getElementById("vFoto").files[0];
+    let notasFinal = document.getElementById("vNotas").value.trim();
+    if (fotoFile) {
+      const fotoUrl = await uploadFoto(fotoFile);
+      notasFinal = (notasFinal ? notasFinal + " | " : "") + "foto:" + fotoUrl;
+    }
+    const tel = document.getElementById("vTel").value.trim() || null;
+    const payload = {
+      nome,
+      funcao: document.getElementById("vFuncao").value,
+      telefone: tel,
+      whatsapp: tel,
+      email: document.getElementById("vEmail").value.trim() || null,
+      data_entrada: document.getElementById("vEntrada").value || null,
+      data_saida: document.getElementById("vSaida").value || null,
+      notas: notasFinal || null,
+      ativo: true,
+      aprovado: true,
+      status_aprovacao: "aprovado"
+    };
+    if (editVolId) {
+      await patchSeguro("voluntarios", editVolId, payload);
+      showStatus("volStatus", "✅ Voluntário atualizado!", true);
+    } else {
+      await postSeguro("voluntarios", payload);
+      showStatus("volStatus", "✅ Voluntário salvo!", true);
+    }
+    cancelVolunteerEdit();
+    document.getElementById("vFoto").value = "";
+    await loadAll(false);
+  } catch (e) { showStatus("volStatus", "❌ " + e.message, false); }
+  finally { btn.disabled = false; }
+}
+
+async function renewVolunteer(id) {
+  const v = vols.find(x => x.id === id);
+  if (!v) return;
+  const base = v.data_saida ? new Date(v.data_saida + "T00:00:00") : new Date();
+  base.setDate(base.getDate() + 30);
+  const nova = base.toISOString().slice(0, 10);
+  try {
+    await patchSeguro("voluntarios", id, { data_saida: nova });
+    showStatus("volStatus", `✅ Renovado até ${nova}`, true);
+    await loadAll(false);
+  } catch (e) { showStatus("volStatus", "❌ " + e.message, false); }
+}
+
+/* ===== ÍCONES SVG EXPLICATIVOS & TAREFAS SEMI-AUTOMÁTICAS (SEM HORAS) ===== */
+const ICONES_TAREFAS = ["🍳","🫕","🧹","🧑‍🍳","🌳","🌿","💻","🛕","⛩️","🧘","🚽","🗄️","🍽️","🛏️","👕","⛪","🧺","📚","🏕️","🪑","🥫","🪜","☕","🧴"];
+
+const SVG_ICONS = {
+  pots: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18"/><path d="M5 10v7a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4v-7"/><path d="M8 6c0-1 .5-2 1.5-2S11 5 11 6"/><path d="M13 6c0-1 .5-2 1.5-2S16 5 16 6"/><path d="M2 10h2"/><path d="M20 10h2"/></svg>`,
+  kitchen: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg>`,
+  dining: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>`,
+  temple: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10l10-6 10 6"/><path d="M4 10h16"/><path d="M6 10v9"/><path d="M10 10v9"/><path d="M14 10v9"/><path d="M18 10v9"/><path d="M3 19h18"/><circle cx="12" cy="7" r="1"/></svg>`,
+  mats: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2.5 3 4 5.5 4 8a4 4 0 1 1-8 0c0-2.5 1.5-5 4-8Z"/><path d="M5 12c2 0 3.5 1 4.5 2.5"/><path d="M19 12c-2 0-3.5 1-4.5 2.5"/><path d="M4 19h16"/></svg>`,
+  shrine: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c1.8 2.2 3 4 3 6a3 3 0 1 1-6 0c0-2 1.2-3.8 3-6Z"/><path d="M9 14h6v7H9z"/><path d="M5 21h14"/></svg>`,
+  bath: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/><path d="M9.5 14.5a3 3 0 0 0 4 2.8"/></svg>`,
+  rooms: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>`,
+  laundry: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>`,
+  garden: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M7 15h10l-3-6h2l-4-6-4 6h2l-3 6Z"/><path d="M5 22h14"/></svg>`,
+  office: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
+  library: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+  cafe: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>`,
+  stairs: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h4v-4h4v-4h4V8h6"/><path d="M3 20v-4h4v-4h4V8h4V4h6"/></svg>`,
+  tech: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/></svg>`,
+  general: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>`,
+  lotus: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4c2.4 3 3.4 5.8 3.4 8.5A3.4 3.4 0 0 1 12 16a3.4 3.4 0 0 1-3.4-3.5C8.6 9.8 9.6 7 12 4Z"/><path d="M8.7 13.8C6 12.6 4.2 10.6 3.5 8c2.7.2 5 1.5 6.3 3.7"/><path d="M15.3 13.8C18 12.6 19.8 10.6 20.5 8c-2.7.2-5 1.5-6.3 3.7"/><path d="M6.8 17c-2.3-.5-4-1.8-4.8-3.5 2-.5 4-.1 5.6 1"/><path d="M17.2 17c2.3-.5 4-1.8 4.8-3.5-2-.5-4-.1-5.6 1"/><path d="M5 19.5c2.2-1 4.5-1.5 7-1.5s4.8.5 7 1.5"/></svg>`
+};
+
+function getTaskVisual(titulo, categoria) {
+  const s = norm(titulo) + " " + norm(categoria);
+  if (s.includes("olla") || s.includes("panela")) {
+    return { key: "pots", svg: SVG_ICONS.pots, label: "Cozinha · Panelas", catAuto: "Cozinha", descAuto: "Lavar, secar e guardar as panelas grandes.", bg: "#FFF7ED", color: "#C2410C", border: "#FED7AA" };
+  }
+  if (s.includes("cocina") || s.includes("cozinha") || s.includes("cuina") || s.includes("despensa")) {
+    return { key: "kitchen", svg: SVG_ICONS.kitchen, label: "Cozinha · Preparo & Limpeza", catAuto: "Cozinha", descAuto: "Apoio na cozinha, bancadas e organização dos alimentos.", bg: "#FFF8E1", color: "#B37E00", border: "#F3D17A" };
+  }
+  if (s.includes("comedor") || s.includes("refeit")) {
+    return { key: "dining", svg: SVG_ICONS.dining, label: "Refeitório / Comedor", catAuto: "Comedor", descAuto: "Preparar, limpar e recolher mesas do refeitório.", bg: "#FFF1F2", color: "#BE123C", border: "#FECDD3" };
+  }
+  if (s.includes("esterilla") || s.includes("tapete")) {
+    return { key: "mats", svg: SVG_ICONS.mats, label: "Templo · Tapetes & Almofadas", catAuto: "Templo", descAuto: "Alinhar, limpar e organizar esterillas e almofadas.", bg: "#EAF2F4", color: "#3E7480", border: "#BBD6DC" };
+  }
+  if (s.includes("templo") || s.includes("medit") || s.includes("entrada templo")) {
+    return { key: "temple", svg: SVG_ICONS.temple, label: "Templo · Sala de Meditação", catAuto: "Templo", descAuto: "Limpeza cuidadosa do templo, entrada e sala de meditação.", bg: "#EAF2F4", color: "#3E7480", border: "#BBD6DC" };
+  }
+  if (s.includes("escalera") || s.includes("escada") || s.includes("potala")) {
+    return { key: "stairs", svg: SVG_ICONS.stairs, label: "Escadas & Corredores", catAuto: "Limpeza Geral", descAuto: "Varrer e limpar escadas, degraus e corredores.", bg: "#ECFDF5", color: "#15803D", border: "#BBF7D0" };
+  }
+  if (s.includes("capilla") || s.includes("capela") || s.includes("altar")) {
+    return { key: "shrine", svg: SVG_ICONS.shrine, label: "Capela · Altar & Oferendas", catAuto: "Capela", descAuto: "Limpar e organizar a capela e o altar.", bg: "#F5F3FF", color: "#6D28D9", border: "#DDD6FE" };
+  }
+  if (s.includes("baño") || s.includes("bano") || s.includes("banheiro") || s.includes("banho") || s.includes("camping")) {
+    return { key: "bath", svg: SVG_ICONS.bath, label: "Banheiros · Higienização", catAuto: "Banheiros", descAuto: "Higienizar pias, sanitas, espelhos e repor papel.", bg: "#F0F9FF", color: "#0369A1", border: "#BAE6FD" };
+  }
+  if (s.includes("habitaci") || s.includes("quarto") || s.includes("cama")) {
+    return { key: "rooms", svg: SVG_ICONS.rooms, label: "Quartos · Troca & Arrumação", catAuto: "Quartos", descAuto: "Limpar quarto, ventilar e preparar camas.", bg: "#EEF2FF", color: "#4338CA", border: "#C7D2FE" };
+  }
+  if (s.includes("lavander") || s.includes("ropa") || s.includes("roupa") || s.includes("tushita")) {
+    return { key: "laundry", svg: SVG_ICONS.laundry, label: "Lavanderia · Roupas", catAuto: "Lavandería", descAuto: "Lavar, estender, recolher e dobrar roupas.", bg: "#F0FDFA", color: "#0F766E", border: "#99F6E4" };
+  }
+  if (s.includes("exterior") || s.includes("patio") || s.includes("jardim") || s.includes("jardin") || s.includes("terraza")) {
+    return { key: "garden", svg: SVG_ICONS.garden, label: "Exteriores · Jardim & Pátio", catAuto: "Exteriores", descAuto: "Varrer folhas, regar plantas e ordenar áreas externas.", bg: "#ECFDF5", color: "#15803D", border: "#BBF7D0" };
+  }
+  if (s.includes("oficina") || s.includes("recep")) {
+    return { key: "office", svg: SVG_ICONS.office, label: "Oficina · Organização", catAuto: "Oficina", descAuto: "Limpar e organizar a oficina e materiais.", bg: "#F8FAFC", color: "#334155", border: "#CBD5E1" };
+  }
+  if (s.includes("biblioteca") || s.includes("pasillo") || s.includes("livraria")) {
+    return { key: "library", svg: SVG_ICONS.library, label: "Biblioteca & Corredores", catAuto: "Limpeza Geral", descAuto: "Limpar terraço, corredores e organizar biblioteca.", bg: "#FEFCE8", color: "#A16207", border: "#FEF08A" };
+  }
+  if (s.includes("café") || s.includes("cafe")) {
+    return { key: "cafe", svg: SVG_ICONS.cafe, label: "Café de la Paz", catAuto: "Café de la Paz", descAuto: "Limpar balcão, mesas e organizar o Café de la Paz.", bg: "#FFFBEB", color: "#92400E", border: "#FDE68A" };
+  }
+  if (s.includes("programar") || s.includes("tecnic") || s.includes("técnic") || s.includes("som")) {
+    return { key: "tech", svg: SVG_ICONS.tech, label: "Suporte Técnico", catAuto: "Técnica", descAuto: "Apoio técnico, sistema ou som.", bg: "#EFF6FF", color: "#1D4ED8", border: "#BFDBFE" };
+  }
+  return { key: "general", svg: SVG_ICONS.general, label: categoria || "Atividade Geral", catAuto: categoria || "", descAuto: "Realizar a atividade atribuída e marcar como feita ao terminar.", bg: "#EAF2F4", color: "#3E7480", border: "#CBE0E5" };
+}
+
+function renderTaskIconBox(vis, small) {
+  return `<div class="task-icon-box${small ? " sm" : ""}" style="background:${vis.bg};color:${vis.color};border-color:${vis.border}">${vis.svg}</div>`;
+}
+
+const MODELOS_TAREFAS = [
+  { titulo:"Ayudante Cocina", categoria:"Cozinha", cor:"#FAB80E", desc:"Ajudar no preparo dos alimentos na cozinha.", rotina:true },
+  { titulo:"Lavar y secar ollas", categoria:"Cozinha", cor:"#F97316", desc:"Lavar, secar e guardar as panelas.", rotina:true },
+  { titulo:"Limpiar cocina", categoria:"Cozinha", cor:"#FAB80E", desc:"Limpar bancadas, fogão e chão da cozinha.", rotina:false },
+  { titulo:"Limpiar Templo A FONDO", categoria:"Templo", cor:"#3E7480", desc:"Limpeza profunda do templo e sala de meditação.", rotina:true },
+  { titulo:"Entrada Templo + escaleras", categoria:"Templo", cor:"#3E7480", desc:"Varrer e limpar entrada do templo e escadas.", rotina:false },
+  { titulo:"Limpiar esterillas", categoria:"Templo", cor:"#31B9B0", desc:"Limpar e alinhar tapetes de meditação.", rotina:false },
+  { titulo:"Baños Templo", categoria:"Banheiros", cor:"#0284C7", desc:"Higienizar os banheiros do templo.", rotina:true },
+  { titulo:"Baños", categoria:"Banheiros", cor:"#0284C7", desc:"Higienizar banheiros gerais e repor insumos.", rotina:false },
+  { titulo:"Baños camping", categoria:"Banheiros", cor:"#0EA5E9", desc:"Limpar e higienizar banheiros do camping.", rotina:false },
+  { titulo:"Limpieza comedor A FONDO", categoria:"Comedor", cor:"#E11D48", desc:"Limpeza profunda de mesas, cadeiras e chão.", rotina:false },
+  { titulo:"Montar comedor", categoria:"Comedor", cor:"#FB7185", desc:"Montar mesas e cadeiras para a refeição.", rotina:true },
+  { titulo:"Recoger comedor y despensa", categoria:"Comedor", cor:"#F43F5E", desc:"Recolher comedor, limpar mesas e organizar despensa.", rotina:false },
+  { titulo:"Limpiar Habitación", categoria:"Quartos", cor:"#4F46E5", desc:"Limpar quarto e organizar camas (indicar número).", rotina:false },
+  { titulo:"Colgar ropa en Tushita", categoria:"Lavandería", cor:"#0D9488", desc:"Estender roupa lavada em Tushita.", rotina:false },
+  { titulo:"Recoger ropa en Tushita y guardar", categoria:"Lavandería", cor:"#0D9488", desc:"Recolher, dobrar e guardar roupas secas.", rotina:false },
+  { titulo:"Exteriores", categoria:"Exteriores", cor:"#16A34A", desc:"Varrer e ordenar áreas externas e jardim.", rotina:false },
+  { titulo:"Limpiar y ordenar Patio exterior", categoria:"Exteriores", cor:"#16A34A", desc:"Limpar e organizar o pátio exterior.", rotina:false },
+  { titulo:"Capilla", categoria:"Capela", cor:"#7C3AED", desc:"Limpar e organizar a capela e o altar.", rotina:false },
+  { titulo:"Limpiar oficina", categoria:"Oficina", cor:"#475569", desc:"Limpar e organizar a oficina.", rotina:false },
+  { titulo:"Terraza, pasillo, biblioteca", categoria:"Limpeza Geral", cor:"#CA8A04", desc:"Limpar terraço, corredor e biblioteca.", rotina:false },
+  { titulo:"Limpiar Café de la Paz", categoria:"Café de la Paz", cor:"#B45309", desc:"Limpar e organizar o Café de la Paz.", rotina:false },
+  { titulo:"Programar", categoria:"Técnica", cor:"#2563EB", desc:"Trabalho técnico / suporte de sistema.", rotina:false }
+];
+
+let modeloFiltroCategoria = "Todas";
+let selectedBatchIndices = new Set();
+let catEditadaManualmente = false;
+let descEditadaManualmente = false;
+
+const TASK_CATEGORY_CARDS = [
+  { categoria: "Cozinha", key: "kitchen", label: "Cozinha" },
+  { categoria: "Panelas", key: "pots", label: "Panelas" },
+  { categoria: "Templo", key: "temple", label: "Templo" },
+  { categoria: "Tapetes", key: "mats", label: "Tapetes" },
+  { categoria: "Banheiros", key: "bath", label: "Banheiros" },
+  { categoria: "Quartos", key: "rooms", label: "Quartos" },
+  { categoria: "Lavandería", key: "laundry", label: "Lavanderia" },
+  { categoria: "Comedor", key: "dining", label: "Comedor" },
+  { categoria: "Exteriores", key: "garden", label: "Exteriores" },
+  { categoria: "Capela", key: "shrine", label: "Capela" },
+  { categoria: "Oficina", key: "office", label: "Oficina" },
+  { categoria: "Limpeza Geral", key: "library", label: "Limpeza Geral" },
+  { categoria: "Café de la Paz", key: "cafe", label: "Café de la Paz" },
+  { categoria: "Técnica", key: "tech", label: "Técnica" }
+];
+
+function renderTaskCatIconGrid() {
+  const grid = document.getElementById("taskCatIconGrid");
+  if (!grid) return;
+  const currentCat = document.getElementById("tCategoria")?.value || "";
+  const cards = [...TASK_CATEGORY_CARDS];
+  cats.forEach(c => {
+    const clean = String(c.nome || "").trim();
+    if (clean && !cards.some(x => norm(x.categoria) === norm(clean))) {
+      cards.push({ categoria: clean, key: "general", label: clean });
+    }
+  });
+  grid.innerHTML = cards.map(c => {
+    const vis = getTaskVisual(c.categoria, c.categoria);
+    const active = norm(currentCat) === norm(c.categoria);
+    return `
+      <button type="button" class="cat-tile ${active ? "active" : ""}" onclick="selecionarCategoriaVisual('${esc(c.categoria)}')">
+        ${renderTaskIconBox(vis, true)}
+        <span>${esc(c.label)}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+function selecionarCategoriaVisual(catName) {
+  catEditadaManualmente = true;
+  const sel = document.getElementById("tCategoria");
+  if (sel) {
+    let opt = [...sel.options].find(o => norm(o.value) === norm(catName));
+    if (!opt) {
+      opt = new Option(catName, catName);
+      sel.add(opt);
+    }
+    sel.value = opt.value;
+  }
+  const vis = getTaskVisual(catName, catName);
+  const titEl = document.getElementById("tTitulo");
+  const descEl = document.getElementById("tDesc");
+  if (titEl && !titEl.value.trim()) titEl.value = catName;
+  if (descEl && !descEditadaManualmente) descEl.value = vis.descAuto;
+  renderTaskCatIconGrid();
+  atualizarIconeAuto();
+}
+
+function renderQuickPresets() {
+  const row = document.getElementById("quickPresetRow");
+  if (!row) return;
+  const destaques = [0, 1, 3, 6, 10, 12, 13, 15, 20];
+  row.innerHTML = destaques.map(idx => {
+    const m = MODELOS_TAREFAS[idx];
+    if (!m) return "";
+    const vis = getTaskVisual(m.titulo, m.categoria);
+    return `<button type="button" class="quick-preset-btn" onclick="usarModelo(${idx})">
+      <span style="display:inline-flex;color:${vis.color};width:18px;height:18px;align-items:center;justify-content:center">${vis.svg}</span>
+      <span>${esc(m.titulo)}</span>
+    </button>`;
+  }).join("");
+}
+
+function atualizarIconeAuto() {
+  const titulo = document.getElementById("tTitulo").value;
+  const cat = document.getElementById("tCategoria").value;
+  const vis = getTaskVisual(titulo, cat);
+  const box = document.getElementById("iconeAutoHint");
+  if (!box) return;
+  box.innerHTML = `
+    ${renderTaskIconBox(vis, false)}
+    <div style="min-width:0;flex:1">
+      <span class="task-area-tag">✨ Categoria visual</span>
+      <b style="display:block;font-size:13.5px;color:var(--ink)">${esc(vis.label)}</b>
+      <div style="font-size:12px;color:var(--muted)">${esc((titulo.trim() || cat) ? vis.descAuto : "Selecione um ícone de categoria acima ou escolha um modelo rápido.")}</div>
+    </div>
+  `;
+}
+
+function onTaskTitleInput() {
+  const titulo = document.getElementById("tTitulo").value;
+  const vis = getTaskVisual(titulo, "");
+  if (!catEditadaManualmente && vis.catAuto) {
+    const sel = document.getElementById("tCategoria");
+    const opt = [...sel.options].find(o => norm(o.value) === norm(vis.catAuto));
+    if (opt) sel.value = opt.value;
+    renderTaskCatIconGrid();
+  }
+  const descEl = document.getElementById("tDesc");
+  if (!descEditadaManualmente && titulo.trim().length >= 3) {
+    descEl.value = vis.descAuto;
+  }
+  atualizarIconeAuto();
+}
+
+function onManualCategoryChange() {
+  catEditadaManualmente = true;
+  renderTaskCatIconGrid();
+  atualizarIconeAuto();
+}
+
+function renderTasks() {
+  const q = norm(document.getElementById("searchTask").value);
+  const fS = document.getElementById("filterTask").value;
+  const fCat = norm(document.getElementById("filterTaskCat")?.value || "");
+  const fVol = norm(document.getElementById("filterTaskVol").value);
+  const list = document.getElementById("tarList");
+
+  const filtered = tasks.filter(x => {
+    const done = isTaskDone(x);
+    if (fS === "pendente" && done) return false;
+    if (fS === "concluida" && !done) return false;
+    if (fCat) {
+      const vis = getTaskVisual(x.titulo, x.categoria);
+      if (norm(x.categoria) !== fCat && norm(vis.catAuto) !== fCat) return false;
+    }
+    if (fVol && norm(x.responsavel) !== fVol) return false;
+    return norm((x.titulo || "") + " " + (x.descricao || "") + " " + (x.responsavel || "") + " " + (x.categoria || "")).includes(q);
+  });
+
+  if (!filtered.length) { list.innerHTML = `<p class="sub">${t("noTasks")}</p>`; return; }
+
+  list.innerHTML = filtered.map(x => {
+    const done = isTaskDone(x);
+    const delKey = "task-" + x.id;
+    const vis = getTaskVisual(x.titulo, x.categoria);
+    return `
+      <div class="item ${done ? "done-item" : ""}">
+        <div class="item-top">
+          <div class="task-row" style="min-width:0;flex:1">
+            ${renderTaskIconBox(vis, false)}
+            <div style="min-width:0;flex:1">
+              <span class="task-area-tag">${esc(vis.label)}</span>
+              <b style="display:block">${esc(x.titulo)}</b>
+              <div style="font-size:12px;color:var(--muted);margin-top:3px">
+                👤 ${esc(x.responsavel || "Todos")}
+                ${x.data_limite || x.data ? " • 📅 " + esc(x.data_limite || x.data) : ""}
+                ${x.hora_inicio ? " • 🕒 " + esc(x.hora_inicio) + (x.hora_fim ? " - " + esc(x.hora_fim) : "") : ""}
+              </div>
+              ${x.descricao ? `<div style="font-size:12.5px;color:var(--ink);margin-top:4px">${esc(x.descricao)}</div>` : ""}
+            </div>
+          </div>
+          <span class="badge ${done ? "badge-done" : "badge-pend"}">
+            ${done ? "✅ Concluída" : "⏳ Pendente"}
+          </span>
+        </div>
+        <div class="actions">
+          <button class="${done ? "btn-ghost" : "btn-ok"}" onclick="toggleTask(${x.id},${done})">
+            ${done ? "↩️ Reabrir" : "✅ Concluir"}
+          </button>
+          <button class="btn-ghost" onclick="editTask(${x.id})">✏️ Editar</button>
+          ${confirmDeleteKey === delKey
+            ? `<button class="btn-danger" onclick="execDelete('tarefas',${x.id})">Confirmar apagar</button><button class="btn-ghost" onclick="cancelConfirmDelete()">Cancelar</button>`
+            : `<button class="btn-danger" onclick="askConfirmDelete('${delKey}')">🗑️</button>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function toggleTask(id, wasDone) {
+  const ns = wasDone ? "pendente" : "concluida";
+  try {
+    await patchSeguro("tarefas", id, { status: ns, concluida: !wasDone });
+    await loadAll(false);
+  } catch (e) { showStatus("tarStatus", "❌ " + e.message, false); }
+}
+
+function editTask(id) {
+  const x = tasks.find(v => v.id === id);
+  if (!x) return;
+  editTaskId = id;
+  catEditadaManualmente = Boolean(x.categoria);
+  descEditadaManualmente = Boolean(x.descricao);
+  document.getElementById("tTitulo").value = x.titulo || "";
+  document.getElementById("tCategoria").value = x.categoria || "";
+  document.getElementById("tVoluntario").value = x.responsavel || "";
+  document.getElementById("tData").value = x.data_limite || x.data || hojeISO();
+  if (document.getElementById("tInicio")) document.getElementById("tInicio").value = x.hora_inicio || "";
+  if (document.getElementById("tFim")) document.getElementById("tFim").value = x.hora_fim || "";
+  document.getElementById("tDesc").value = x.descricao || "";
+  document.getElementById("btnSaveTask").textContent = "💾 Guardar Alterações";
+  document.getElementById("btnCancelTask").classList.remove("hidden");
+  menuGo("atividades");
+  setTaskSubtab("nova");
+  renderTaskCatIconGrid();
+  atualizarIconeAuto();
+}
+
+function cancelTaskEdit() {
+  editTaskId = null;
+  catEditadaManualmente = false;
+  descEditadaManualmente = false;
+  ["tTitulo", "tDesc"].forEach(i => document.getElementById(i).value = "");
+  if (document.getElementById("tInicio")) document.getElementById("tInicio").value = "";
+  if (document.getElementById("tFim")) document.getElementById("tFim").value = "";
+  document.getElementById("tData").value = hojeISO();
+  document.getElementById("tVoluntario").value = "";
+  document.getElementById("tCategoria").value = "";
+  document.getElementById("btnSaveTask").textContent = "✅ Salvar Tarefa";
+  document.getElementById("btnCancelTask").classList.add("hidden");
+  renderTaskCatIconGrid();
+  atualizarIconeAuto();
+}
+
+async function saveTask() {
+  const titulo = document.getElementById("tTitulo").value.trim();
+  if (!titulo) { showStatus("tarStatus", "⚠️ Preencha o título.", false); return; }
+  const existing = editTaskId ? tasks.find(x => x.id === editTaskId) : null;
+  const doneNow = existing ? isTaskDone(existing) : false;
+  const vis = getTaskVisual(titulo, document.getElementById("tCategoria").value);
+  const categoriaFinal = document.getElementById("tCategoria").value || vis.catAuto || null;
+  const descFinal = document.getElementById("tDesc").value.trim() || vis.descAuto || null;
+  const horaInicio = document.getElementById("tInicio")?.value || null;
+  const horaFim = document.getElementById("tFim")?.value || null;
+
+  const payload = {
+    titulo,
+    categoria: categoriaFinal,
+    responsavel: document.getElementById("tVoluntario").value || null,
+    data_limite: document.getElementById("tData").value || null,
+    data: document.getElementById("tData").value || null,
+    hora_inicio: horaInicio,
+    hora_fim: horaFim,
+    descricao: descFinal,
+    status: doneNow ? "concluida" : "pendente",
+    concluida: doneNow
+  };
+  try {
+    if (editTaskId) {
+      await patchSeguro("tarefas", editTaskId, payload);
+      showStatus("tarStatus", "✅ Atividade atualizada!", true);
+    } else {
+      await postSeguro("tarefas", payload);
+      showStatus("tarStatus", "✅ Atividade salva!", true);
+    }
+    cancelTaskEdit();
+    await loadAll(false);
+    setTaskSubtab("lista");
+  } catch (e) { showStatus("tarStatus", "❌ " + e.message, false); }
+}
+
+function atualizarBotaoLote() {
+  const btn = document.getElementById("btnCriarLote");
+  if (!btn) return;
+  const n = selectedBatchIndices.size;
+  btn.textContent = `🚀 Criar Tarefas Selecionadas (${n})`;
+  btn.disabled = n === 0;
+  btn.style.opacity = n === 0 ? ".55" : "1";
+}
+
+function toggleBatchModelo(idx) {
+  if (selectedBatchIndices.has(idx)) selectedBatchIndices.delete(idx);
+  else selectedBatchIndices.add(idx);
+  renderModelos();
+}
+
+function selecionarRotinaDiaria() {
+  selectedBatchIndices.clear();
+  MODELOS_TAREFAS.forEach((m, idx) => {
+    if (m.rotina) selectedBatchIndices.add(idx);
+  });
+  renderModelos();
+  showStatus("assignStatus", `✨ ${selectedBatchIndices.size} tarefas da rotina diária selecionadas. Clique em "Criar Tarefas Selecionadas" para publicar.`, true);
+}
+
+function limparSelecaoLote() {
+  selectedBatchIndices.clear();
+  renderModelos();
+}
+
+function renderModelos() {
+  const grid = document.getElementById("modeloGrid");
+  if (!grid) return;
+  const q = norm(document.getElementById("searchModelo").value);
+  const catsUnicas = ["Todas", ...new Set(MODELOS_TAREFAS.map(m => m.categoria))];
+  document.getElementById("modeloCatChips").innerHTML = catsUnicas.map(c =>
+    `<button class="cat-chip ${modeloFiltroCategoria === c ? "active" : ""}" onclick="filtrarModeloCategoria('${esc(c)}')">${esc(c)}</button>`
+  ).join("");
+
+  const lista = MODELOS_TAREFAS.filter(m =>
+    (modeloFiltroCategoria === "Todas" || m.categoria === modeloFiltroCategoria) &&
+    norm(m.titulo + " " + m.categoria + " " + m.desc).includes(q)
+  );
+  if (!lista.length) { grid.innerHTML = `<p class="sub">Sem modelos com esse filtro.</p>`; atualizarBotaoLote(); return; }
+
+  grid.innerHTML = lista.map(m => {
+    const idx = MODELOS_TAREFAS.indexOf(m);
+    const vis = getTaskVisual(m.titulo, m.categoria);
+    const isSel = selectedBatchIndices.has(idx);
+    return `
+      <div class="modelo-card ${isSel ? "selected" : ""}" style="border-top:4px solid ${m.cor}">
+        <div class="modelo-head">
+          ${renderTaskIconBox(vis, false)}
+          <div style="min-width:0;flex:1">
+            <span class="task-area-tag">${esc(vis.label)}</span>
+            <b style="margin:0">${esc(m.titulo)}</b>
+          </div>
+          <input type="checkbox" ${isSel ? "checked" : ""} onchange="toggleBatchModelo(${idx})" title="Selecionar para criação em lote" style="width:20px;height:20px;accent-color:var(--teal);cursor:pointer;flex-shrink:0">
+        </div>
+        <small>${esc(m.desc)}</small>
+        <div class="actions">
+          <button class="btn-ghost" onclick="usarModelo(${idx})">✏️ Personalizar</button>
+          <button class="btn btn-gold" style="min-height:36px;padding:6px 12px;flex:1" onclick="atribuirModelo(${idx})">⚡ Enviar Agora</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+  atualizarBotaoLote();
+}
+
+function filtrarModeloCategoria(c) { modeloFiltroCategoria = c; renderModelos(); }
+
+function usarModelo(idx) {
+  const m = MODELOS_TAREFAS[idx];
+  if (!m) return;
+  cancelTaskEdit();
+  catEditadaManualmente = true;
+  descEditadaManualmente = true;
+  document.getElementById("tTitulo").value = m.titulo;
+  document.getElementById("tDesc").value = m.desc;
+  document.getElementById("tData").value = hojeISO();
+  const sel = document.getElementById("tCategoria");
+  const opt = [...sel.options].find(o => norm(o.value) === norm(m.categoria));
+  if (opt) sel.value = opt.value;
+  setTaskSubtab("nova");
+  renderTaskCatIconGrid();
+  atualizarIconeAuto();
+}
+
+async function atribuirModelo(idx) {
+  const m = MODELOS_TAREFAS[idx];
+  if (!m) return;
+  const vol = document.getElementById("batchVol").value || null;
+  const data = document.getElementById("batchData").value || hojeISO();
+  try {
+    await postSeguro("tarefas", {
+      titulo: m.titulo,
+      categoria: m.categoria,
+      responsavel: vol,
+      data_limite: data,
+      data: data,
+      hora_inicio: null,
+      hora_fim: null,
+      descricao: m.desc,
+      status: "pendente",
+      concluida: false
+    });
+    showStatus("assignStatus", `✅ "${m.titulo}" enviada para ${vol || "Todos"}!`, true);
+    await loadAll(false);
+  } catch (e) { showStatus("assignStatus", "❌ " + e.message, false); }
+}
+
+async function criarTarefasEmLote() {
+  if (selectedBatchIndices.size === 0) return;
+  const vol = document.getElementById("batchVol").value || null;
+  const data = document.getElementById("batchData").value || hojeISO();
+  const btn = document.getElementById("btnCriarLote");
+  btn.disabled = true;
+  try {
+    let criadas = 0;
+    for (const idx of selectedBatchIndices) {
+      const m = MODELOS_TAREFAS[idx];
+      if (!m) continue;
+      await postSeguro("tarefas", {
+        titulo: m.titulo,
+        categoria: m.categoria,
+        responsavel: vol,
+        data_limite: data,
+        data: data,
+        hora_inicio: null,
+        hora_fim: null,
+        descricao: m.desc,
+        status: "pendente",
+        concluida: false
+      });
+      criadas++;
+    }
+    selectedBatchIndices.clear();
+    renderModelos();
+    showStatus("assignStatus", `🚀 ${criadas} tarefa(s) criada(s) e sincronizada(s) em tempo real!`, true);
+    await loadAll(false);
+    setTaskSubtab("lista");
+  } catch (e) {
+    showStatus("assignStatus", "❌ " + e.message, false);
+  } finally {
+    atualizarBotaoLote();
+  }
+}
+
+/* ===== CATEGORIAS COM ÍCONES SVG INTUITIVOS ===== */
+const CAT_SVG_OPTIONS = [
+  { key: "temple", label: "Templo" },
+  { key: "mats", label: "Tapetes" },
+  { key: "shrine", label: "Capela" },
+  { key: "kitchen", label: "Cozinha" },
+  { key: "pots", label: "Panelas" },
+  { key: "dining", label: "Comedor" },
+  { key: "bath", label: "Banheiros" },
+  { key: "rooms", label: "Quartos" },
+  { key: "laundry", label: "Lavanderia" },
+  { key: "garden", label: "Exteriores" },
+  { key: "office", label: "Oficina" },
+  { key: "library", label: "Biblioteca" },
+  { key: "cafe", label: "Café" },
+  { key: "tech", label: "Técnica" },
+  { key: "general", label: "Geral" }
+];
+
+function initIconPickers() {
+  const make = (elId, inputId) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.innerHTML = CAT_SVG_OPTIONS.map((ic, idx) =>
+      `<button type="button" class="${idx === 0 ? "sel" : ""}" title="${esc(ic.label)}" onclick="selecionarIcone('${inputId}','${ic.key}',this)">${SVG_ICONS[ic.key] || SVG_ICONS.general}</button>`
+    ).join("");
+  };
+  make("iconPickerCat", "cIcone");
+  make("iconPickerRapido", "cIconeRapido");
+}
+
+async function criarCategoriaRapida() {
+  const nome = (document.getElementById("cNomeRapido")?.value || "").trim();
+  const icone = document.getElementById("cIconeRapido")?.value || "general";
+  const cor = document.getElementById("cCorRapido")?.value || "#3E7480";
+  if (!nome) { showStatus("catRapidoStatus", "⚠️ Preencha o nome da categoria.", false); return; }
+  try {
+    await postSeguro("categoria", { nome, icone, cor, tipo: "tarefa", descricao: "", imagem_fundo: null });
+    showStatus("catRapidoStatus", `✅ Categoria "${nome}" criada!`, true);
+    if (document.getElementById("cNomeRapido")) document.getElementById("cNomeRapido").value = "";
+    await loadAll(false);
+  } catch (e) { showStatus("catRapidoStatus", "❌ " + e.message, false); }
+}
+function selecionarIcone(inputId, icone, btn) {
+  document.getElementById(inputId).value = icone;
+  btn.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("sel"));
+  btn.classList.add("sel");
+}
+function renderCategories() {
+  const list = document.getElementById("catList");
+  if (!cats.length) { list.innerHTML = `<p class="sub">${t("noCat")}</p>`; return; }
+  list.innerHTML = cats.map(c => {
+    const delKey = "cat-" + c.id;
+    const vis = getTaskVisual(c.nome, c.nome);
+    const svgIcon = SVG_ICONS[c.icone] ? SVG_ICONS[c.icone] : vis.svg;
+    return `
+      <div class="item" style="border-left:4px solid ${esc(c.cor || vis.color || "#3E7480")}">
+        <div class="item-top">
+          <div class="task-row" style="align-items:center">
+            <div class="task-icon-box sm" style="background:${vis.bg};color:${esc(c.cor || vis.color)};border-color:${vis.border}">${svgIcon}</div>
+            <div>
+              <b style="display:block">${esc(c.nome)}</b>
+              <span style="font-size:11.5px;color:var(--muted)">${esc(vis.label)}</span>
+            </div>
+          </div>
+          ${confirmDeleteKey === delKey
+            ? `<div style="display:flex;gap:4px"><button class="btn-danger" onclick="execDelete('categoria',${c.id})">Confirmar</button><button class="btn-ghost" onclick="cancelConfirmDelete()">Não</button></div>`
+            : `<button class="btn-danger" onclick="askConfirmDelete('${delKey}')">🗑️</button>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+async function saveCategory() {
+  const nome = document.getElementById("cNome").value.trim();
+  if (!nome) { showStatus("catStatus", "⚠️ Preencha o nome.", false); return; }
+  try {
+    await postSeguro("categoria", {
+      nome,
+      icone: document.getElementById("cIcone").value || "general",
+      cor: document.getElementById("cCor").value,
+      tipo: "tarefa",
+      descricao: "",
+      imagem_fundo: document.getElementById("cImagem").value.trim() || null
+    });
+    showStatus("catStatus", "✅ Categoria criada!", true);
+    document.getElementById("cNome").value = "";
+    await loadAll(false);
+  } catch (e) { showStatus("catStatus", "❌ " + e.message, false); }
+}
+const CATEGORIAS_PADRAO = [
+  {nome:"Cozinha",icone:"kitchen",cor:"#B37E00"},{nome:"Templo",icone:"temple",cor:"#3E7480"},
+  {nome:"Quartos",icone:"rooms",cor:"#4338CA"},{nome:"Banheiros",icone:"bath",cor:"#0369A1"},
+  {nome:"Comedor",icone:"dining",cor:"#BE123C"},{nome:"Lavandería",icone:"laundry",cor:"#0F766E"},
+  {nome:"Exteriores",icone:"garden",cor:"#15803D"},{nome:"Limpeza Geral",icone:"library",cor:"#A16207"},
+  {nome:"Oficina",icone:"office",cor:"#334155"},{nome:"Café de la Paz",icone:"cafe",cor:"#92400E"},
+  {nome:"Capela",icone:"shrine",cor:"#6D28D9"},{nome:"Técnica",icone:"tech",cor:"#1D4ED8"}
+];
+async function criarCategoriasPadrao() {
+  try {
+    let criadas = 0;
+    for (const c of CATEGORIAS_PADRAO) {
+      if (!cats.some(x => norm(x.nome) === norm(c.nome))) {
+        await postSeguro("categoria", { nome: c.nome, icone: c.icone, cor: c.cor, tipo: "tarefa", descricao: "", imagem_fundo: null });
+        criadas++;
+      }
+    }
+    showStatus("catStatus", `✅ ${criadas} categoria(s) criada(s)!`, true);
+    await loadAll(false);
+  } catch (e) { showStatus("catStatus", "❌ " + e.message, false); }
+}
+
+/* ===== MENSAGENS ===== */
+function renderMessages() {
+  const list = document.getElementById("msgList");
+  if (!msgs.length) { list.innerHTML = `<p class="sub">${t("noMsg")}</p>`; return; }
+  list.innerHTML = msgs.slice(0, 15).map(m => {
+    const delKey = "msg-" + m.id;
+    return `
+      <div class="item">
+        <div class="item-top">
+          <div style="min-width:0">
+            <b>🔔 ${esc(m.recipient_name || "Todos")}</b>
+            <small style="color:var(--muted)"> • ${m.created_at ? new Date(m.created_at).toLocaleString("pt-PT") : ""}</small>
+            <div style="font-size:13px;margin-top:4px">${esc(m.message || m.content || "")}</div>
+          </div>
+          ${confirmDeleteKey === delKey
+            ? `<div style="display:flex;gap:4px"><button class="btn-danger" onclick="execDelete('mensagens',${m.id})">Confirmar</button><button class="btn-ghost" onclick="cancelConfirmDelete()">Não</button></div>`
+            : `<button class="btn-danger" onclick="askConfirmDelete('${delKey}')">🗑️</button>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function sendIndividualMessage() {
+  const id = document.getElementById("msgVolSelect").value;
+  const txt = document.getElementById("msgIndText").value.trim();
+  if (!id || !txt) { showStatus("msgIndStatus", "⚠️ Escolha o voluntário e escreva a mensagem.", false); return; }
+  const v = vols.find(x => String(x.id) === String(id));
+  try {
+    await postSeguro("mensagens", { volunteer_id: Number(id), message: txt, content: txt, is_group: false, type: "individual", recipient_name: v ? (v.nome || v.name) : "" });
+    showStatus("msgIndStatus", "✅ Mensagem enviada!", true);
+    document.getElementById("msgIndText").value = "";
+    await loadAll(false);
+  } catch (e) { showStatus("msgIndStatus", "❌ " + e.message, false); }
+}
+
+async function sendGroupMessage() {
+  const txt = document.getElementById("msgGroupText").value.trim();
+  if (!txt) { showStatus("msgGroupStatus", "⚠️ Escreva a mensagem.", false); return; }
+  try {
+    await postSeguro("mensagens", { message: txt, content: txt, is_group: true, type: "group", recipient_name: "Todos - Grupo" });
+    showStatus("msgGroupStatus", "✅ Mensagem enviada para todo o grupo!", true);
+    document.getElementById("msgGroupText").value = "";
+    await loadAll(false);
+  } catch (e) { showStatus("msgGroupStatus", "❌ " + e.message, false); }
+}
+
+/* ===== PROGRAMA SEMANAL ===== */
+const PROGRAMA_PADRAO = {
+  headers: [
+    {dia:"LUNES",data:"2.11.26"},{dia:"MARTES",data:"3.11.26"},{dia:"MIÉRCOLES",data:"4.11.26"},
+    {dia:"JUEVES",data:"5.11.26"},{dia:"VIERNES",data:"6.11.26"},{dia:"SÁBADO",data:"7.11.26"},{dia:"DOMINGO",data:"8.11.26"}
+  ],
+  rows: [
+    ["7.30 a 7.55h\nPOSTRACIONES","7.30 a 7.55h\nPOSTRACIONES","7.30 a 7.55h\nPOSTRACIONES","7.30 a 7.55h\nPOSTRACIONES","7.30 a 7.55h\nPOSTRACIONES","",""],
+    ["8 a 9.15h\nGEMA","8 a 9.15h\nGEMA","8 a 9.15h\nGEMA","8 a 9.15h\nGEMA","8 a 9.15h\nGEMA","PUERTAS\nABIERTAS\nBERLIN","8 a 9.00h\nGEMA"],
+    ["","","","","","","10.30h\nEXCURSIÓN Y\nMEDITACIÓN"],
+    ["","","","","","","12.15h VISITA G."],
+    ["","","","","","","13.00h\nOPM"],
+    ["comida 14h","comida 14h","comida 14h","comida 14h","comida 14h","comida 14h","comida 14h"],
+    ["ESTEVE","JOAQUIN","NACHO","","","",""],
+    ["17.30h M 30'","17.30h M 30'","17.30h M 30'","18.00h\nVIDEO ITP","","","17.00h\nPFM"],
+    ["","","","18:30 a 19:30h\nPG ONLINE\nGKG","","",""],
+    ["cena 18.30h","cena 18.30h","cena 18.30h","cena 18.30h","cena 18.30h","cena 18.30h",""],
+    ["","19.30h\nPF","20.00h\nCAMINO RÁPIDO\nal GG\nsólo con\niniciación HYT","19.30h\nPF","20 a 21.00h\nBUDISMO Y\nMEDITACIÓN","8 a 9.00h\nGEMA","19.30h\nPFM"],
+    ["20.00h\nTARA","","","","","",""]
+  ]
+};
+let progData = JSON.parse(JSON.stringify(PROGRAMA_PADRAO));
+
+function progCellClass(txt) {
+  const s = norm(txt);
+  if (s.startsWith("comida")) return "prog-comida";
+  if (s.startsWith("cena")) return "prog-cena";
+  if (s.includes("pfm") || (s.includes("19.30h") && s.includes("pf"))) return "prog-dark";
+  if (s === "esteve" || s === "joaquin" || s === "nacho") return "prog-nome";
+  return "";
+}
+function renderProgTableAdmin() {
+  const wrap = document.getElementById("progTableWrap");
+  if (!wrap) return;
+  let html = '<table class="prog-table"><thead><tr>' +
+    progData.headers.map((h, i) => `<th contenteditable="true" data-prog-head="${i}">${esc(h.dia)}<small>${esc(h.data)}</small></th>`).join("") +
+    '</tr></thead><tbody>';
+  progData.rows.forEach((row, ri) => {
+    html += '<tr>' + row.map((cell, ci) => `<td contenteditable="true" data-prog-r="${ri}" data-prog-c="${ci}" class="${progCellClass(cell)}">${esc(cell)}</td>`).join("") + '</tr>';
+  });
+  wrap.innerHTML = html + '</tbody></table>';
+}
+function coletarProgDaTabela() {
+  const heads = [...document.querySelectorAll("[data-prog-head]")];
+  const newHeaders = heads.map(th => {
+    const parts = (th.innerText || "").split("\n").map(s => s.trim()).filter(Boolean);
+    return { dia: parts[0] || "", data: parts[1] || "" };
+  });
+  const newRows = progData.rows.map((_, ri) =>
+    [...document.querySelectorAll(`[data-prog-r="${ri}"]`)].map(td => td.innerText || "")
+  );
+  if (newHeaders.length === 7) progData.headers = newHeaders;
+  if (newRows.length) progData.rows = newRows;
+  return progData;
+}
+function progParaTexto() {
+  return progData.headers.map(h => `${h.dia} ${h.data}`).join(" | ") + "\n" + progData.rows.map(r => r.join(" | ")).join("\n");
+}
+async function savePrograma() {
+  try {
+    coletarProgDaTabela();
+    const json = JSON.stringify(progData);
+    const ex = await getTable("configuracoes").catch(() => []);
+    const up = async (chave, valor) => {
+      const f = ex.find(r => r.chave === chave);
+      if (f) await patchSeguro("configuracoes", f.id, { valor });
+      else await postSeguro("configuracoes", { chave, valor, descricao: chave });
+    };
+    await up("programa_semanal", json);
+    await up("programa", progParaTexto());
+    showStatus("progStatus", "✅ Programa Semanal publicado para os voluntários!", true);
+    await loadAll(false);
+  } catch (e) { showStatus("progStatus", "❌ " + e.message, false); }
+}
+function resetPrograma() {
+  progData = JSON.parse(JSON.stringify(PROGRAMA_PADRAO));
+  renderProgTableAdmin();
+  showStatus("progStatus", "Modelo padrão reposto. Clique em Guardar Programa para publicar.", true);
+}
+function carregarProgDeConteudos() {
+  try {
+    if (conteudos.programa_semanal) {
+      const parsed = JSON.parse(conteudos.programa_semanal);
+      if (parsed && parsed.headers && parsed.rows) { progData = parsed; return; }
+    }
+  } catch (e) {}
+  progData = JSON.parse(JSON.stringify(PROGRAMA_PADRAO));
+}
+
+/* ===== CONTEÚDOS & VISÃO VOLUNTÁRIO ===== */
+async function saveContents() {
+  const itens = [
+    { chave: "bienvenida", valor: document.getElementById("ctBienvenida").value },
+    { chave: "recomendacoes", valor: document.getElementById("ctRecomendacoes").value },
+    { chave: "nota", valor: document.getElementById("ctNota").value }
+  ];
+  try {
+    const ex = await getTable("configuracoes").catch(() => []);
+    for (const it of itens) {
+      const found = ex.find(r => r.chave === it.chave);
+      if (found) await patchSeguro("configuracoes", found.id, { valor: it.valor });
+      else await postSeguro("configuracoes", { chave: it.chave, valor: it.valor, descricao: it.chave });
+    }
+    showStatus("ctStatus", "✅ Conteúdos publicados!", true);
+    await loadAll(false);
+  } catch (e) { showStatus("ctStatus", "❌ " + e.message, false); }
+}
+
+function renderConteudosVol() {
+  document.getElementById("conteudosVol").innerHTML = `
+    <div class="item">
+      <b>${esc(conteudos.bienvenida || "Bem-vindo")}</b>
+      ${conteudos.recomendacoes ? `<p style="font-size:13px;margin-top:6px;white-space:pre-line">${esc(conteudos.recomendacoes)}</p>` : ""}
+      ${conteudos.nota ? `<p style="font-size:12.5px;color:var(--muted);margin-top:6px">${esc(conteudos.nota)}</p>` : ""}
+    </div>
+  `;
+}
+
+function renderHorarios() {
+  const list = document.getElementById("horList");
+  const volDiv = document.getElementById("horariosVol");
+  const sub = conteudos.horarios_subtitle || "";
+  if (!horariosList.length) {
+    if (list) list.innerHTML = `<p class="sub">${sub ? esc(sub) + " — " : ""}Sem horários cadastrados.</p>`;
+    if (volDiv) volDiv.innerHTML = `<p class="sub">Sem horários cadastrados.</p>`;
+    return;
+  }
+  const html = (sub ? `<p class="sub" style="margin-bottom:8px">${esc(sub)}</p>` : "") + horariosList.map(h => {
+    const delKey = "hor-" + h.id;
+    return `
+      <div class="item">
+        <div class="item-top">
+          <div>
+            <b>🕒 ${esc(h.titulo)}</b>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:3px">
+              ${esc(h.dia_semana || "")} • ${esc(h.hora_inicio || "")}${h.hora_fim ? " - " + esc(h.hora_fim) : ""}
+              ${h.responsavel ? " • 👤 " + esc(h.responsavel) : ""}
+            </div>
+          </div>
+          ${confirmDeleteKey === delKey
+            ? `<div style="display:flex;gap:4px"><button class="btn-danger" onclick="execDelete('horarios',${h.id})">Confirmar</button><button class="btn-ghost" onclick="cancelConfirmDelete()">Não</button></div>`
+            : `<button class="btn-danger" onclick="askConfirmDelete('${delKey}')">🗑️</button>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+  if (list) list.innerHTML = html;
+  if (volDiv) volDiv.innerHTML = html;
+}
+
+async function saveHorSubtitle() {
+  const valor = (document.getElementById("horSubtitulo")?.value || "").trim();
+  try {
+    const ex = await getTable("configuracoes").catch(() => []);
+    const found = ex.find(r => r.chave === "horarios_subtitle");
+    if (found) await patchSeguro("configuracoes", found.id, { valor });
+    else await postSeguro("configuracoes", { chave: "horarios_subtitle", valor, descricao: "horarios_subtitle" });
+    showStatus("horStatus", "✅ Subtítulo dos horários salvo!", true);
+    await loadAll(false);
+  } catch (e) { showStatus("horStatus", "❌ " + e.message, false); }
+}
+
+async function saveHorario() {
+  const titulo = (document.getElementById("hTitulo")?.value || "").trim();
+  if (!titulo) { showStatus("horStatus", "⚠️ Preencha o título.", false); return; }
+  const payload = {
+    titulo,
+    dia_semana: document.getElementById("hDia")?.value || "Segunda",
+    data: null,
+    hora_inicio: document.getElementById("hInicio")?.value || "10:00",
+    hora_fim: document.getElementById("hFim")?.value || "11:00",
+    responsavel: document.getElementById("hResp")?.value || null,
+    local: "KMC Barcelona"
+  };
+  try {
+    await postSeguro("horarios", payload);
+    showStatus("horStatus", "✅ Horário salvo!", true);
+    document.getElementById("hTitulo").value = "";
+    await loadAll(false);
+  } catch (e) { showStatus("horStatus", "❌ " + e.message, false); }
+}
+
+function renderVolunteerPanel() {
+  const id = document.getElementById("volPanelSelect").value;
+  const div = document.getElementById("volPanelContent");
+  if (!id) { div.innerHTML = `<p class="sub">Escolha um voluntário para pré-visualizar.</p>`; return; }
+  const v = vols.find(x => String(x.id) === String(id));
+  if (!v) return;
+  const nome = v.nome || v.name || "";
+  const minhas = tasks.filter(x => taskMatchesVolunteer(x, nome));
+  const feitas = minhas.filter(isTaskDone).length;
+  const perc = minhas.length ? Math.round((feitas / minhas.length) * 100) : 0;
+  const dias = diasRestantes(v.data_saida);
+  div.innerHTML = `
+    <div class="item">
+      <b>Olá, ${esc(nome)}</b>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px">${dias !== null ? "Dias restantes: " + dias + " • " : ""}${feitas}/${minhas.length} tarefas (${perc}%)</div>
+      <div class="progress"><div style="width:${perc}%"></div></div>
+      ${minhas.map(x => {
+        const vis = getTaskVisual(x.titulo, x.categoria);
+        const done = isTaskDone(x);
+        return `<div class="item ${done ? "done-item" : ""}" style="margin-top:8px">
+          <div class="task-row" style="align-items:center">
+            ${renderTaskIconBox(vis, true)}
+            <div style="flex:1;min-width:0">
+              <span class="task-area-tag">${esc(vis.label)}</span>
+              <b style="display:block">${esc(x.titulo)}</b>
+            </div>
+            <span class="badge ${done ? "badge-done" : "badge-pend"}">${done ? "✅ Feita" : "⏳ Pendente"}</span>
+          </div>
+        </div>`;
+      }).join("")}
+    </div>
+  `;
+}
+
+/* ===== INLINE DELETE CONFIRMATION ===== */
+function askConfirmDelete(key) { confirmDeleteKey = key; renderAll(); }
+function cancelConfirmDelete() { confirmDeleteKey = null; renderAll(); }
+async function execDelete(table, id) {
+  confirmDeleteKey = null;
+  try { await removeRow(table, id); }
+  catch (e) { showStatus("volStatus", "❌ " + e.message, false); }
+}
+
+/* ===== ASSISTENTE IA & FIGURA VISUAL DE PLANNING ===== */
+const PLAN_STEP_PALETTE = [
+  { bg: "#FAD6CB", border: "#F3B9A8", iconColor: "#BA5A3C" },
+  { bg: "#CBE0F4", border: "#A7C8E8", iconColor: "#3D6C99" },
+  { bg: "#CBE2BD", border: "#A7CE91", iconColor: "#4C7D38" },
+  { bg: "#FAECA6", border: "#EBD573", iconColor: "#9A7417" },
+  { bg: "#E5D3EF", border: "#CEB0E0", iconColor: "#6E4A8C" },
+  { bg: "#FADCC1", border: "#F1BE93", iconColor: "#AD6329" }
+];
+
+let aiGeneratedDayLabel = "";
+let aiGeneratedPlans = [];
+let selectedAiVolunteer = "";
+let aiMediaRecorder = null;
+let aiAudioChunks = [];
+let aiMediaStream = null;
+let aiIsRecording = false;
+
+function getDefaultAiDayLabel() {
+  const days = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+  const d = new Date();
+  return `${days[d.getDay()]} ${d.getDate()}`;
+}
+
+function renderAiVolunteerTabs() {
+  const wrap = document.getElementById("aiVolTabs");
+  if (!wrap) return;
+  const activeVols = vols.filter(v => !isPendente(v));
+  const tabs = [
+    `<button type="button" class="ai-vol-tab ${selectedAiVolunteer === "" ? "active" : ""}" onclick="selectAiVolunteerTab('')">✨ Detectar no texto</button>`,
+    ...activeVols.map(v => {
+      const n = String(v.nome || v.name || "").trim();
+      const active = norm(selectedAiVolunteer) === norm(n);
+      return `<button type="button" class="ai-vol-tab ${active ? "active" : ""}" onclick="selectAiVolunteerTab('${esc(n)}')">👤 ${esc(n)}</button>`;
+    })
+  ];
+  wrap.innerHTML = tabs.join("");
+}
+
+function selectAiVolunteerTab(volName) {
+  selectedAiVolunteer = volName || "";
+  const sel = document.getElementById("aiVolunteerSelect");
+  if (sel) sel.value = selectedAiVolunteer;
+  const box = document.getElementById("aiPromptInput");
+  if (box) {
+    box.placeholder = selectedAiVolunteer
+      ? `Ex para ${selectedAiVolunteer}: 10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina`
+      : "Ex: Diego 10-14h Ayudante Cocina, 15h Lavar panelas. Junior 10-13h Exteriores, 15-17h Programar.";
+  }
+  renderAiVolunteerTabs();
+}
+
+function onAiVolunteerSelectChange(val) {
+  selectAiVolunteerTab(val || "");
+}
+
+function aiUseExample() {
+  const el = document.getElementById("aiPromptInput");
+  if (!el) return;
+  if (selectedAiVolunteer) {
+    el.value = `10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina`;
+  } else {
+    el.value = "Diego 10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina. Junior 10-13h Exteriores, 13h Lavar y secar ollas, 15-17h Programar.";
+  }
+  el.focus();
+}
+
+async function aiToggleVoiceRecording() {
+  const btn = document.getElementById("aiMicBtn");
+  if (aiIsRecording && aiMediaRecorder) {
+    aiMediaRecorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showStatus("aiStatus", "❌ Gravação de voz não suportada neste navegador. Escreva no campo acima.", false);
+    return;
+  }
+  try {
+    aiMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    aiAudioChunks = [];
+    const mimePref = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+    aiMediaRecorder = mimePref ? new MediaRecorder(aiMediaStream, { mimeType: mimePref }) : new MediaRecorder(aiMediaStream);
+    aiIsRecording = true;
+    if (btn) {
+      btn.classList.add("recording");
+      btn.textContent = "⏹️ Parar & Transcrever";
+    }
+    showStatus("aiStatus", "🎙️ Ouvindo... fale os horários e tarefas.", true);
+
+    aiMediaRecorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) aiAudioChunks.push(ev.data);
+    };
+
+    aiMediaRecorder.onstop = async () => {
+      aiIsRecording = false;
+      if (btn) {
+        btn.classList.remove("recording");
+        btn.textContent = "🎙️ Falar Tarefas (Voz)";
+      }
+      if (aiMediaStream) {
+        aiMediaStream.getTracks().forEach(tr => tr.stop());
+        aiMediaStream = null;
+      }
+      const blob = new Blob(aiAudioChunks, { type: aiMediaRecorder?.mimeType || "audio/webm" });
+      if (blob.size < 400) {
+        showStatus("aiStatus", "⚠️ Áudio muito curto. Tente falar novamente.", false);
+        return;
+      }
+      showStatus("aiStatus", "⏳ Transcrevendo voz com IA...", true);
+      try {
+        const base64 = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => {
+            const res = String(fr.result || "");
+            resolve(res.includes(",") ? res.split(",")[1] : res);
+          };
+          fr.onerror = reject;
+          fr.readAsDataURL(blob);
+        });
+        const data = await safeFetchApiJson("/api/ai/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audioBase64: base64, mimeType: blob.type || "audio/webm" })
+        });
+        const box = document.getElementById("aiPromptInput");
+        if (box) {
+          box.value = box.value.trim() ? `${box.value.trim()}\n${data.text}` : data.text;
+        }
+        showStatus("aiStatus", "✅ Voz transcrita! Clique em \"Gerar Tarefas & Figuras com IA\".", true);
+      } catch (err) {
+        showStatus("aiStatus", "❌ " + (err.message || "Falha na transcrição."), false);
+      }
+    };
+
+    aiMediaRecorder.start();
+  } catch (err) {
+    aiIsRecording = false;
+    if (btn) {
+      btn.classList.remove("recording");
+      btn.textContent = "🎙️ Falar Tarefas (Voz)";
+    }
+    showStatus("aiStatus", "❌ Permita o uso do microfone ou escreva as tarefas diretamente.", false);
+  }
+}
+
+async function safeFetchApiJson(url, options) {
+  if (window.location.protocol === "file:") {
+    throw new Error("Você abriu o arquivo HTML diretamente do computador. Para usar a IA, abra o endereço do app seguido de /Kmc-Barcelona-Admin-Organizado.html.");
+  }
+  const resp = await fetch(url, options);
+  const raw = await resp.text();
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith("<")) {
+    throw new Error("A rota de IA respondeu com HTML em vez de JSON. Certifique-se de abrir o Painel Admin pela URL do servidor em /Kmc-Barcelona-Admin-Organizado.html (não pelo visualizador de arquivo estático).");
+  }
+  let data;
+  try {
+    data = JSON.parse(trimmed);
+  } catch {
+    throw new Error("Resposta inválida do servidor de IA. Tente novamente em alguns segundos.");
+  }
+  if (!resp.ok) {
+    throw new Error((data && data.error) || ("Erro HTTP " + resp.status));
+  }
+  return data;
+}
+
+async function checkAiBackendConnection() {
+  const banner = document.getElementById("aiOfflineBanner");
+  if (!banner) return;
+  if (window.location.protocol === "file:") {
+    banner.classList.remove("hidden");
+    return;
+  }
+  try {
+    const resp = await fetch("/api/health", { cache: "no-store" });
+    const raw = await resp.text();
+    const parsed = JSON.parse(raw);
+    banner.classList.toggle("hidden", !(resp.ok && parsed && parsed.ok));
+    if (resp.ok && parsed && parsed.ok) banner.classList.add("hidden");
+    else banner.classList.remove("hidden");
+  } catch {
+    banner.classList.remove("hidden");
+  }
+}
+
+async function aiGeneratePlans() {
+  const txt = (document.getElementById("aiPromptInput")?.value || "").trim();
+  if (!txt) {
+    showStatus("aiStatus", "⚠️ Escreva ou fale as tarefas primeiro.", false);
+    return;
+  }
+  const dayLabel = (document.getElementById("aiDayLabel")?.value || "").trim() || getDefaultAiDayLabel();
+  const btn = document.getElementById("aiGenerateBtn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ Gerando com IA...";
+  }
+  showStatus("aiStatus", "✨ A IA está organizando os horários, ícones e figuras...", true);
+
+  try {
+    const volNames = vols.map(v => v.nome || v.name).filter(Boolean);
+    const data = await safeFetchApiJson("/api/ai/parse-tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: txt,
+        volunteers: volNames,
+        dayLabel,
+        selectedVolunteer: selectedAiVolunteer || ""
+      })
+    });
+
+    aiGeneratedDayLabel = data.dayLabel || dayLabel;
+    aiGeneratedPlans = Array.isArray(data.plans) ? data.plans : [];
+    renderAiPlans();
+    const total = aiGeneratedPlans.reduce((acc, p) => acc + p.tasks.length, 0);
+    showStatus("aiStatus", `✅ ${aiGeneratedPlans.length} figura(s) e ${total} tarefa(s) geradas! Confira os horários e envie para o app.`, true);
+  } catch (err) {
+    showStatus("aiStatus", "❌ " + (err.message || "Falha ao gerar tarefas."), false);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "✨ Gerar Tarefas & Figuras com IA";
+    }
+  }
+}
+
+function getAiStepVisual(task) {
+  const iconKey = task.iconKey && SVG_ICONS[task.iconKey] ? task.iconKey : null;
+  const vis = getTaskVisual(task.titulo, task.categoria);
+  if (iconKey) {
+    return { ...vis, key: iconKey, svg: SVG_ICONS[iconKey] };
+  }
+  return vis;
+}
+
+function onAiDayLabelInput(val) {
+  aiGeneratedDayLabel = String(val || "").trim();
+  document.querySelectorAll("#aiPlansOutput .plan-day").forEach(el => {
+    el.textContent = aiGeneratedDayLabel || getDefaultAiDayLabel();
+  });
+}
+
+function aiUpdateTaskHorario(planIdx, taskIdx, val) {
+  if (!aiGeneratedPlans[planIdx] || !aiGeneratedPlans[planIdx].tasks[taskIdx]) return;
+  aiGeneratedPlans[planIdx].tasks[taskIdx].horario = val;
+}
+
+function aiUpdateTaskTitle(planIdx, taskIdx, val) {
+  if (!aiGeneratedPlans[planIdx] || !aiGeneratedPlans[planIdx].tasks[taskIdx]) return;
+  aiGeneratedPlans[planIdx].tasks[taskIdx].titulo = val;
+}
+
+function aiRemoveTask(planIdx, taskIdx) {
+  if (!aiGeneratedPlans[planIdx]) return;
+  aiGeneratedPlans[planIdx].tasks.splice(taskIdx, 1);
+  if (aiGeneratedPlans[planIdx].tasks.length === 0) {
+    aiGeneratedPlans.splice(planIdx, 1);
+  }
+  renderAiPlans();
+}
+
+function aiClearPlans() {
+  aiGeneratedPlans = [];
+  renderAiPlans();
+}
+
+function renderAiPlans() {
+  const out = document.getElementById("aiPlansOutput");
+  if (!out) return;
+  if (!aiGeneratedPlans.length) {
+    out.innerHTML = "";
+    return;
+  }
+
+  const totalTasks = aiGeneratedPlans.reduce((acc, p) => acc + p.tasks.length, 0);
+  const arrowSvg = `<svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="2" x2="8" y2="15"/><polyline points="3,10 8,15 13,10"/></svg>`;
+
+  out.innerHTML = `
+    <div class="ai-summary-bar">
+      <div>
+        <b style="font-size:14px;color:var(--ink)">🖼️ ${aiGeneratedPlans.length} Figura(s) Pronta(s) • ${totalTasks} Tarefa(s)</b>
+        <div style="font-size:12px;color:var(--muted)">Edite o horário ou título se quiser antes de enviar ao aplicativo do voluntário ou baixar em PNG.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-ghost" onclick="aiClearPlans()">🗑️ Limpar Prévia</button>
+        <button type="button" class="btn btn-gold" id="aiPublishAllBtn" onclick="aiPublishAll()">🚀 Enviar Tudo ao Voluntário (${totalTasks})</button>
+      </div>
+    </div>
+
+    <div class="ai-plans-grid">
+      ${aiGeneratedPlans.map((plan, pIdx) => `
+        <div class="plan-card">
+          <div class="plan-header">
+            <span class="plan-day">${esc((document.getElementById("aiDayLabel")?.value || "").trim() || aiGeneratedDayLabel || getDefaultAiDayLabel())}</span>
+            <span class="plan-vol">${esc(plan.volunteer)}</span>
+          </div>
+
+          <div class="plan-flow">
+            ${plan.tasks.map((task, tIdx) => {
+              const pal = PLAN_STEP_PALETTE[tIdx % PLAN_STEP_PALETTE.length];
+              const vis = getAiStepVisual(task);
+              return `
+                <div class="plan-step" style="background:${pal.bg};border-color:${pal.border}">
+                  <div class="plan-step-ico" style="color:${pal.iconColor}">${vis.svg}</div>
+                  <div class="plan-step-body">
+                    <input class="plan-step-time" placeholder="Horário (opcional, ex: 10-14h)" value="${esc(task.horario || "")}" onchange="aiUpdateTaskHorario(${pIdx},${tIdx},this.value)" oninput="aiUpdateTaskHorario(${pIdx},${tIdx},this.value)">
+                    <input class="plan-step-title" value="${esc(task.titulo)}" onchange="aiUpdateTaskTitle(${pIdx},${tIdx},this.value)" oninput="aiUpdateTaskTitle(${pIdx},${tIdx},this.value)">
+                    <div class="plan-step-meta">
+                      <span>${esc(task.categoria || vis.catAuto || "Geral")}</span>
+                    </div>
+                  </div>
+                  <button type="button" class="plan-step-del" title="Remover tarefa" onclick="aiRemoveTask(${pIdx},${tIdx})">×</button>
+                </div>
+                <div class="plan-arrow">${arrowSvg}</div>
+              `;
+            }).join("")}
+
+            <div class="plan-thanks">
+              <div class="plan-thanks-ico">${SVG_ICONS.lotus}</div>
+              <div>
+                <h4>GRACIAS!</h4>
+                <p>Dedica los méritos de haber trabajado por el beneficio de los demás, para cumplir un deseo virtuoso.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="plan-card-actions">
+            <button type="button" class="btn-ghost" style="flex:1" onclick="aiDownloadPlanPng(${pIdx})">🖼️ Baixar Figura (PNG)</button>
+            <button type="button" class="btn btn-teal" style="flex:1;min-height:36px;padding:6px 10px" onclick="aiPublishSingle(${pIdx})">🚀 Enviar ao Voluntário</button>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function escapeXml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function wrapTextLines(str, maxChars) {
+  const words = String(str || "").trim().split(/\s+/);
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    if (!cur) cur = w;
+    else if ((cur + " " + w).length <= maxChars) cur += " " + w;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines.slice(0, 3);
+}
+
+function extractSvgInner(svgHtml) {
+  const m = String(svgHtml || "").match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+  return m ? m[1] : "";
+}
+
+async function aiDownloadPlanPng(planIdx, customPlan, customDay) {
+  const plan = customPlan || aiGeneratedPlans[planIdx];
+  if (!plan) return;
+  const steps = plan.tasks || plan.steps || [];
+
+  const dayText = customDay || plan.dayLabel || aiGeneratedDayLabel || getDefaultAiDayLabel();
+  const W = 720;
+  const padX = 56;
+  const boxW = W - padX * 2;
+  const headerH = 128;
+  const stepH = 112;
+  const arrowH = 38;
+  const thanksH = 124;
+  const footerPad = 40;
+  const totalH = headerH + steps.length * (stepH + arrowH) + thanksH + footerPad;
+
+  let y = headerH;
+  const stepsSvg = steps.map((task, idx) => {
+    const pal = PLAN_STEP_PALETTE[idx % PLAN_STEP_PALETTE.length];
+    const vis = getAiStepVisual(task);
+    const innerIcon = extractSvgInner(vis.svg);
+    const horarioTxt = String(task.horario || "").trim();
+    const lines = wrapTextLines(task.titulo, 26);
+
+    let textSvg = "";
+    if (horarioTxt) {
+      const horY = lines.length > 1 ? y + 40 : y + 48;
+      textSvg += `<text x="${padX + 128}" y="${horY}" font-family="Inter, Arial, sans-serif" font-size="29" font-weight="900" fill="#1E2E2E">${escapeXml(horarioTxt)}</text>`;
+      textSvg += lines.map((ln, li) =>
+        `<text x="${padX + 128}" y="${horY + 28 + li * 23}" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#1E2E2E">${escapeXml(ln)}</text>`
+      ).join("");
+    } else {
+      const lineStartY = lines.length === 1 ? y + 63 : lines.length === 2 ? y + 50 : y + 38;
+      textSvg = lines.map((ln, li) =>
+        `<text x="${padX + 128}" y="${lineStartY + li * 26}" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#1E2E2E">${escapeXml(ln)}</text>`
+      ).join("");
+    }
+
+    const arrowY = y + stepH;
+    const stepBlock = `
+      <rect x="${padX}" y="${y}" width="${boxW}" height="${stepH}" rx="22" fill="${pal.bg}" stroke="${pal.border}" stroke-width="2"/>
+      <g transform="translate(${padX + 34}, ${y + 28}) scale(2.3)" color="${pal.iconColor}" stroke="${pal.iconColor}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${innerIcon}</g>
+      ${textSvg}
+      <line x1="${W / 2}" y1="${arrowY + 6}" x2="${W / 2}" y2="${arrowY + 30}" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>
+      <polyline points="${W / 2 - 8},${arrowY + 23} ${W / 2},${arrowY + 31} ${W / 2 + 8},${arrowY + 23}" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    `;
+    y += stepH + arrowH;
+    return stepBlock;
+  }).join("");
+
+  const lotusInner = extractSvgInner(SVG_ICONS.lotus);
+  const svgDoc = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${totalH}" viewBox="0 0 ${W} ${totalH}">
+    <rect width="${W}" height="${totalH}" fill="#FFFFFF"/>
+    <text x="${padX}" y="76" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="42" font-weight="700" fill="#2B6CB0">${escapeXml(dayText)}</text>
+    <text x="${W - padX}" y="78" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="900" letter-spacing="1.5" fill="#D81B60">${escapeXml(String(plan.volunteer || "").toUpperCase())}</text>
+    ${stepsSvg}
+    <rect x="${padX}" y="${y}" width="${boxW}" height="${thanksH}" rx="22" fill="#74C2C2" stroke="#5DAFAF" stroke-width="2"/>
+    <g transform="translate(${padX + 28}, ${y + 24}) scale(3.1)" color="#1F6F6F" stroke="#1F6F6F" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${lotusInner}</g>
+    <text x="${padX + 132}" y="${y + 46}" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">GRACIAS!</text>
+    <text x="${padX + 132}" y="${y + 72}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">Dedica los méritos de haber trabajado</text>
+    <text x="${padX + 132}" y="${y + 90}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">por el beneficio de los demás,</text>
+    <text x="${padX + 132}" y="${y + 108}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">para cumplir un deseo virtuoso.</text>
+  </svg>`;
+
+  const svgBlob = new Blob([svgDoc], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(svgBlob);
+  try {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, W, totalH);
+    ctx.drawImage(img, 0, 0);
+    const pngUrl = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    const safeName = String(plan.volunteer || "voluntario").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const safeDay = String(dayText).replace(/[^a-zA-Z0-9_-]/g, "_");
+    a.href = pngUrl;
+    a.download = `Planning_${safeDay}_${safeName}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function resolveVolunteerExactName(aiVolName) {
+  const n = norm(aiVolName);
+  if (!n || n === "todos") return null;
+  const match = vols.find(v => norm(v.nome || v.name) === n);
+  if (match) return match.nome || match.name;
+  return aiVolName;
+}
+
+function getPublishedAiPlannings() {
+  try {
+    if (!conteudos.ai_plannings) return [];
+    const arr = JSON.parse(conteudos.ai_plannings);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+async function savePublishedAiPlannings(list) {
+  const trimmed = list.slice(0, 40);
+  const valor = JSON.stringify(trimmed);
+  const ex = await getTable("configuracoes").catch(() => []);
+  const found = ex.find(r => r.chave === "ai_plannings");
+  if (found) await patchSeguro("configuracoes", found.id, { valor });
+  else await postSeguro("configuracoes", { chave: "ai_plannings", valor, descricao: "ai_plannings" });
+  conteudos.ai_plannings = valor;
+}
+
+async function aiPublishPlansList(plansToPublish) {
+  const dataISO = document.getElementById("aiDate")?.value || hojeISO();
+  const dayLabel = (document.getElementById("aiDayLabel")?.value || "").trim() || aiGeneratedDayLabel || getDefaultAiDayLabel();
+  let count = 0;
+  const newCards = [];
+
+  for (const plan of plansToPublish) {
+    const respName = resolveVolunteerExactName(plan.volunteer);
+    const validTasks = plan.tasks.filter(task => String(task.titulo || "").trim().length > 0);
+    const steps = await Promise.all(
+      validTasks.map(async (task, i) => {
+        const baseTitle = String(task.titulo || "").trim();
+        const horario = String(task.horario || "").trim();
+        const tituloSaved = horario ? `${horario} · ${baseTitle}` : baseTitle;
+        const vis = getAiStepVisual(task);
+
+        const createdRows = await postSeguro("tarefas", {
+          titulo: tituloSaved,
+          categoria: task.categoria || vis.catAuto || null,
+          responsavel: respName,
+          data_limite: dataISO,
+          data: dataISO,
+          hora_inicio: null,
+          hora_fim: null,
+          descricao: task.descricao || vis.descAuto || null,
+          status: "pendente",
+          concluida: false
+        });
+        const createdId = Array.isArray(createdRows) && createdRows[0] ? createdRows[0].id : null;
+        return {
+          taskId: createdId,
+          horario,
+          titulo: baseTitle,
+          categoria: task.categoria || vis.catAuto || "Geral",
+          iconKey: vis.key || task.iconKey || "general",
+          descricao: task.descricao || vis.descAuto || "",
+          paletteIdx: i % PLAN_STEP_PALETTE.length
+        };
+      })
+    );
+    count += steps.length;
+    if (steps.length > 0) {
+      newCards.push({
+        id: "plan-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
+        dayLabel,
+        date: dataISO,
+        volunteer: respName || "Todos",
+        createdAt: new Date().toISOString(),
+        steps
+      });
+    }
+  }
+
+  if (newCards.length > 0) {
+    const existing = getPublishedAiPlannings();
+    await savePublishedAiPlannings([...newCards, ...existing]);
+  }
+  return count;
+}
+
+async function aiPublishSingle(planIdx) {
+  const plan = aiGeneratedPlans[planIdx];
+  if (!plan) return;
+  try {
+    const n = await aiPublishPlansList([plan]);
+    showStatus("aiStatus", `🚀 Figura + ${n} tarefa(s) de ${plan.volunteer} enviadas para o app! Quando o voluntário marcar a caixinha, você verá aqui em tempo real.`, true);
+    await loadAll(false);
+  } catch (err) {
+    showStatus("aiStatus", "❌ " + (err.message || "Erro ao publicar."), false);
+  }
+}
+
+async function aiPublishAll() {
+  if (!aiGeneratedPlans.length) return;
+  const btn = document.getElementById("aiPublishAllBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const n = await aiPublishPlansList(aiGeneratedPlans);
+    showStatus("aiStatus", `🚀 Figuras + ${n} tarefa(s) enviadas! Quando cada voluntário marcar a caixinha no app, você acompanha em tempo real abaixo.`, true);
+    await loadAll(false);
+  } catch (err) {
+    showStatus("aiStatus", "❌ " + (err.message || "Erro ao publicar."), false);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function aiDeletePublishedPlan(planId) {
+  try {
+    const currentList = getPublishedAiPlannings();
+    const targetPlan = currentList.find(p => p.id === planId);
+    if (targetPlan && Array.isArray(targetPlan.steps)) {
+      const taskIds = targetPlan.steps
+        .map(st => st.taskId)
+        .filter(id => id !== null && id !== undefined && String(id).trim() !== "");
+      await Promise.all(
+        taskIds.map(async (tid) => {
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/tarefas?id=eq.${encodeURIComponent(tid)}`, {
+            method: "DELETE",
+            headers: supabaseHeaders(),
+            cache: "no-store"
+          });
+          if (!res.ok) throw new Error(await res.text());
+        })
+      );
+    }
+    const list = currentList.filter(p => p.id !== planId);
+    await savePublishedAiPlannings(list);
+    showStatus("aiStatus", "🗑️ Cartaz e tarefas removidos também do aplicativo do voluntário.", true);
+    await loadAll(false);
+  } catch (err) {
+    showStatus("aiStatus", "❌ " + (err.message || "Erro ao remover figura."), false);
+  }
+}
+
+function aiDownloadPublishedPng(planId) {
+  const p = getPublishedAiPlannings().find(x => x.id === planId);
+  if (!p) return;
+  aiDownloadPlanPng(-1, p, p.dayLabel);
+}
+
+function renderPublishedAiPlans() {
+  const wrap = document.getElementById("aiPublishedList");
+  if (!wrap) return;
+  const list = getPublishedAiPlannings();
+  if (!list.length) {
+    wrap.innerHTML = "";
+    return;
+  }
+
+  wrap.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div>
+        <b style="font-size:14.5px;color:var(--teal)">📡 Figuras Enviadas aos Voluntários (Acompanhamento em Tempo Real)</b>
+        <div style="font-size:12px;color:var(--muted)">Assim que o voluntário marcar a caixinha na figura do app dele, o status muda para ✅ Feita aqui automaticamente.</div>
+      </div>
+    </div>
+    <div class="ai-plans-grid">
+      ${list.slice(0, 12).map(p => {
+        const steps = Array.isArray(p.steps) ? p.steps : [];
+        let doneCount = 0;
+        const rowsHtml = steps.map((st, idx) => {
+          const pal = PLAN_STEP_PALETTE[idx % PLAN_STEP_PALETTE.length];
+          const vis = getAiStepVisual(st);
+          const liveTask = st.taskId != null ? tasks.find(t => String(t.id) === String(st.taskId)) : null;
+          const isDone = liveTask ? isTaskDone(liveTask) : false;
+          if (isDone) doneCount++;
+          return `
+            <div class="plan-step" style="background:${isDone ? "#E9F7EE" : pal.bg};border-color:${isDone ? "#86EFAC" : pal.border};margin-bottom:6px">
+              <div class="plan-step-ico" style="color:${isDone ? "#1E6B3A" : pal.iconColor}">${vis.svg}</div>
+              <div class="plan-step-body">
+                ${st.horario ? `<div style="font-size:13.5px;font-weight:900;color:#1E2E2E">${esc(st.horario)}</div>` : ""}
+                <div style="font-size:13px;font-weight:700;color:#1E2E2E;${isDone ? "text-decoration:line-through;opacity:.75" : ""}">${esc(st.titulo)}</div>
+              </div>
+              <span class="badge ${isDone ? "badge-done" : "badge-pend"}">${isDone ? "✅ Feita" : "⏳ Pendente"}</span>
+            </div>
+          `;
+        }).join("");
+        const perc = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
+        return `
+          <div class="plan-card">
+            <div class="plan-header">
+              <span class="plan-day">${esc(p.dayLabel || "")}</span>
+              <span class="plan-vol">${esc(p.volunteer || "Todos")}</span>
+            </div>
+            <div style="font-size:12px;font-weight:700;color:var(--muted);margin:-6px 4px 10px">
+              Progresso em tempo real: ${doneCount}/${steps.length} (${perc}%)
+            </div>
+            <div class="plan-flow">${rowsHtml}</div>
+            <div class="plan-card-actions">
+              <button type="button" class="btn-ghost" style="flex:1" onclick="aiDownloadPublishedPng('${esc(p.id)}')">🖼️ Baixar PNG</button>
+              <button type="button" class="btn-danger" onclick="aiDeletePublishedPlan('${esc(p.id)}')">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+}
+
+/* ===== INIT ===== */
+document.getElementById("vEntrada").value = hojeISO();
+document.getElementById("tData").value = hojeISO();
+const batchDataEl = document.getElementById("batchData");
+if (batchDataEl) batchDataEl.value = hojeISO();
+const aiDateEl = document.getElementById("aiDate");
+if (aiDateEl) aiDateEl.value = hojeISO();
+const aiDayLabelEl = document.getElementById("aiDayLabel");
+if (aiDayLabelEl && !aiDayLabelEl.value) aiDayLabelEl.value = getDefaultAiDayLabel();
+initIconPickers();
+renderQuickPresets();
+renderTaskCatIconGrid();
+atualizarIconeAuto();
+setLang(langAtual);
+menuGo("admin");
+checkAiBackendConnection();
+loadAll(false);
+
+if (sbClient) {
+  sbClient
+    .channel("kmc-admin-realtime")
+    .on("postgres_changes", { event: "*", schema: "public", table: "tarefas" }, () => loadAll(false))
+    .on("postgres_changes", { event: "*", schema: "public", table: "voluntarios" }, () => loadAll(false))
+    .on("postgres_changes", { event: "*", schema: "public", table: "mensagens" }, () => loadAll(false))
+    .on("postgres_changes", { event: "*", schema: "public", table: "categoria" }, () => loadAll(false))
+    .on("postgres_changes", { event: "*", schema: "public", table: "horarios" }, () => loadAll(false))
+    .on("postgres_changes", { event: "*", schema: "public", table: "configuracoes" }, () => loadAll(false))
+    .subscribe();
+}
+
+window.addEventListener("focus", () => loadAll(false));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll(false); });
+setInterval(() => { if (!document.hidden) loadAll(false); }, 5000);
+</script>
+</body>
+</html>

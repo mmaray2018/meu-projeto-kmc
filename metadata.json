@@ -1,0 +1,6 @@
+{
+  "name": "KMC Barcelona — Voluntário",
+  "description": "Aplicação de gestão de atividades, programa semanal, horários, mensagens e registo para voluntários do KMC Barcelona.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
