@@ -134,11 +134,24 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     ok: boolean;
     msg: string;
     waUrl?: string;
+    previewUrl?: string;
+    filename?: string;
   } | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const pngCacheRef = useRef<
+    Map<string, { signature: string; blob: Blob; filename: string; previewUrl: string }>
+  >(new Map());
+
+  useEffect(() => {
+    const cache = pngCacheRef.current;
+    return () => {
+      cache.forEach((entry) => URL.revokeObjectURL(entry.previewUrl));
+      cache.clear();
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -605,6 +618,40 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     document.body.removeChild(link);
   };
 
+  const getPlanSignature = (plan: ExportablePlan, customDay?: string): string => {
+    const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
+    const steps = plan.tasks || plan.steps || [];
+    return JSON.stringify({
+      v: plan.volunteer || '',
+      d: dayText,
+      s: steps.map((st) => [st.horario || '', st.titulo || '', st.iconKey || '']),
+    });
+  };
+
+  const getOrCreatePlanPng = async (
+    cardKey: string,
+    plan: ExportablePlan,
+    customDay?: string
+  ): Promise<{ blob: Blob; filename: string; previewUrl: string }> => {
+    const signature = getPlanSignature(plan, customDay);
+    const cached = pngCacheRef.current.get(cardKey);
+    if (cached && cached.signature === signature) {
+      return cached;
+    }
+    const { blob, filename } = await renderAiPlanPngBlob(plan, customDay);
+    const previewUrl = URL.createObjectURL(blob);
+    if (cached) {
+      URL.revokeObjectURL(cached.previewUrl);
+    }
+    const entry = { signature, blob, filename, previewUrl };
+    pngCacheRef.current.set(cardKey, entry);
+    return entry;
+  };
+
+  const prewarmPlanPng = (cardKey: string, plan: ExportablePlan, customDay?: string) => {
+    void getOrCreatePlanPng(cardKey, plan, customDay).catch(() => {});
+  };
+
   const handleSendPlanWhatsApp = async (
     cardKey: string,
     plan: ExportablePlan,
@@ -615,15 +662,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
     const volLabel = (plan.volunteer || '').trim();
     const phone = findVolunteerPhone(volLabel);
-    const greeting =
-      volLabel && normalizeText(volLabel) !== 'todos'
-        ? `Olá ${volLabel}!`
-        : 'Olá!';
-    const caption = `${greeting} Segue a figura com as atividades de ${dayText} (KMC Barcelona).`;
-    const waUrl = buildWhatsAppShareUrl(phone, caption);
+    const waUrl = buildWhatsAppShareUrl(phone);
 
     try {
-      const { blob, filename } = await renderAiPlanPngBlob(plan, dayText);
+      const signature = getPlanSignature(plan, dayText);
+      const cached = pngCacheRef.current.get(cardKey);
+      const { blob, filename, previewUrl } =
+        cached && cached.signature === signature
+          ? cached
+          : await getOrCreatePlanPng(cardKey, plan, dayText);
       const imageFile = new File([blob], filename, { type: 'image/png' });
 
       if (
@@ -636,20 +683,21 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           await navigator.share({
             files: [imageFile],
             title: `${volLabel || 'Voluntários'} · ${dayText}`,
-            text: caption,
           });
           setWaShareNotice({
             key: cardKey,
             ok: true,
-            msg: '✅ Figura compartilhada! Selecione o WhatsApp para enviar a imagem.',
+            msg: '✅ Imagem enviada para o compartilhamento! Selecione o WhatsApp.',
             waUrl,
+            previewUrl,
+            filename,
           });
           return;
         } catch (shareErr) {
           if (shareErr instanceof Error && shareErr.name === 'AbortError') {
             return;
           }
-          // Fall through to clipboard / download + WhatsApp link when native share is blocked (e.g. iframe)
+          // Fall through to clipboard / PNG preview fallback
         }
       }
 
@@ -666,29 +714,32 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             key: cardKey,
             ok: true,
             msg: phone
-              ? `✅ Imagem copiada! Na conversa de ${volLabel} no WhatsApp, cole com Ctrl+V (ou ⌘+V) e envie.`
-              : '✅ Imagem copiada! Escolha o contato no WhatsApp, cole com Ctrl+V (ou ⌘+V) e envie.',
+              ? `✅ Imagem PNG copiada! Na conversa de ${volLabel} no WhatsApp, aperte Ctrl+V (ou ⌘+V) para enviar a figura.`
+              : '✅ Imagem PNG copiada! Escolha o contato no WhatsApp, aperte Ctrl+V (ou ⌘+V) para enviar a figura.',
             waUrl,
+            previewUrl,
+            filename,
           });
           return;
         } catch {
-          // Fall through to PNG download + WhatsApp chat
+          // Fall through to PNG download + inline image preview
         }
       }
 
       triggerBlobDownload(blob, filename);
-      openExternalWhatsAppTab(waUrl);
       setWaShareNotice({
         key: cardKey,
         ok: true,
-        msg: `✅ Figura baixada (${filename}) e WhatsApp aberto! Anexe a imagem na conversa.`,
+        msg: `📥 Figura PNG baixada (${filename})! Em conexões HTTP sem HTTPS o navegador bloqueia o envio automático da imagem: clique com o botão direito na figura abaixo → "Copiar imagem" e cole no WhatsApp, ou anexe o PNG baixado.`,
         waUrl,
+        previewUrl,
+        filename,
       });
     } catch (err) {
       setWaShareNotice({
         key: cardKey,
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Não foi possível preparar a figura para o WhatsApp.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : 'Não foi possível gerar a imagem PNG da figura.'}`,
         waUrl,
       });
     } finally {
@@ -1033,23 +1084,38 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
                 {waShareNotice?.key === `preview-${pIdx}` && (
                   <div
-                    className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                    className={`mt-3 space-y-2 rounded-xl border p-3 text-xs font-medium ${
                       waShareNotice.ok
                         ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                         : 'border-red-200 bg-red-50 text-red-900'
                     }`}
                   >
-                    <span>{waShareNotice.msg}</span>
-                    {waShareNotice.waUrl && (
-                      <a
-                        href={waShareNotice.waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#15803D]"
-                      >
-                        <MessageCircle className="h-3 w-3" />
-                        <span>Abrir WhatsApp</span>
-                      </a>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex-1">{waShareNotice.msg}</span>
+                      {waShareNotice.waUrl && (
+                        <a
+                          href={waShareNotice.waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          <span>Abrir WhatsApp</span>
+                        </a>
+                      )}
+                    </div>
+                    {waShareNotice.previewUrl && (
+                      <div className="flex items-center gap-3 rounded-lg border border-emerald-200/80 bg-white p-2">
+                        <img
+                          src={waShareNotice.previewUrl}
+                          alt={`Figura PNG ${plan.volunteer}`}
+                          className="h-24 w-auto rounded border border-[#E6DDD6] object-contain"
+                        />
+                        <div className="text-[11px] text-[#5A6E71]">
+                          Imagem PNG pronta para enviar no WhatsApp (arraste, copie com botão direito
+                          ou anexe o arquivo baixado).
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
@@ -1066,6 +1132,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   <button
                     type="button"
                     disabled={sharingWaKey === `preview-${pIdx}`}
+                    onMouseEnter={() => prewarmPlanPng(`preview-${pIdx}`, plan, dayLabel)}
+                    onTouchStart={() => prewarmPlanPng(`preview-${pIdx}`, plan, dayLabel)}
                     onClick={() => void handleSendPlanWhatsApp(`preview-${pIdx}`, plan, dayLabel)}
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
                   >
@@ -1274,23 +1342,38 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
                   {waShareNotice?.key === p.id && (
                     <div
-                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                      className={`mt-3 space-y-2 rounded-xl border p-3 text-xs font-medium ${
                         waShareNotice.ok
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                           : 'border-red-200 bg-red-50 text-red-900'
                       }`}
                     >
-                      <span>{waShareNotice.msg}</span>
-                      {waShareNotice.waUrl && (
-                        <a
-                          href={waShareNotice.waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#15803D]"
-                        >
-                          <MessageCircle className="h-3 w-3" />
-                          <span>Abrir WhatsApp</span>
-                        </a>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="flex-1">{waShareNotice.msg}</span>
+                        {waShareNotice.waUrl && (
+                          <a
+                            href={waShareNotice.waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            <span>Abrir WhatsApp</span>
+                          </a>
+                        )}
+                      </div>
+                      {waShareNotice.previewUrl && (
+                        <div className="flex items-center gap-3 rounded-lg border border-emerald-200/80 bg-white p-2">
+                          <img
+                            src={waShareNotice.previewUrl}
+                            alt={`Figura PNG ${p.volunteer}`}
+                            className="h-24 w-auto rounded border border-[#E6DDD6] object-contain"
+                          />
+                          <div className="text-[11px] text-[#5A6E71]">
+                            Imagem PNG pronta para enviar no WhatsApp (arraste, copie com botão
+                            direito ou anexe o arquivo baixado).
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}
@@ -1299,6 +1382,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     <button
                       type="button"
                       disabled={sharingWaKey === p.id}
+                      onMouseEnter={() => prewarmPlanPng(p.id, p, p.dayLabel)}
+                      onTouchStart={() => prewarmPlanPng(p.id, p, p.dayLabel)}
                       onClick={() => void handleSendPlanWhatsApp(p.id, p, p.dayLabel)}
                       title="Enviar figura direto para o WhatsApp"
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
