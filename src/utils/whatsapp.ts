@@ -10,3 +10,12 @@ export function buildWhatsAppUrl(phone?: string | null, message?: string): strin
   }
   return `https://wa.me/${digits}?text=${encodeURIComponent(message.trim())}`;
 }
+
+export function buildWhatsAppShareUrl(phone?: string | null, message?: string): string {
+  const digits = formatWhatsAppPhone(phone);
+  const textParam = message && message.trim() ? `?text=${encodeURIComponent(message.trim())}` : '';
+  if (digits) {
+    return `https://wa.me/${digits}${textParam}`;
+  }
+  return `https://wa.me/${textParam}`;
+}

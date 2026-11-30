@@ -50,10 +50,21 @@ export function getDefaultAiDayLabel(): string {
   return `${days[d.getDay()]} ${d.getDate()}`;
 }
 
-export async function downloadAiPlanPng(
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+}
+
+export async function renderAiPlanPngBlob(
   plan: ExportablePlan,
   customDay?: string
-): Promise<void> {
+): Promise<{ blob: Blob; filename: string }> {
   const steps = plan.tasks || plan.steps || [];
   const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
   const W = 720;
@@ -123,6 +134,10 @@ export async function downloadAiPlanPng(
     <text x="${padX + 132}" y="${y + 108}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">para cumplir un deseo virtuoso.</text>
   </svg>`;
 
+  const safeName = String(plan.volunteer || 'voluntario').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const safeDay = String(dayText).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const filename = `Planning_${safeDay}_${safeName}.png`;
+
   const svgBlob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
   try {
@@ -136,21 +151,30 @@ export async function downloadAiPlanPng(
     canvas.width = W;
     canvas.height = totalH;
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, W, totalH);
-      ctx.drawImage(img, 0, 0);
-      const pngUrl = canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      const safeName = String(plan.volunteer || 'voluntario').replace(/[^a-zA-Z0-9_-]/g, '_');
-      const safeDay = String(dayText).replace(/[^a-zA-Z0-9_-]/g, '_');
-      a.href = pngUrl;
-      a.download = `Planning_${safeDay}_${safeName}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+    if (!ctx) {
+      throw new Error('Não foi possível inicializar o canvas para gerar a imagem.');
     }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, W, totalH);
+    ctx.drawImage(img, 0, 0);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((out) => {
+        if (out) resolve(out);
+        else reject(new Error('Falha ao converter a figura para PNG.'));
+      }, 'image/png');
+    });
+
+    return { blob, filename };
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function downloadAiPlanPng(
+  plan: ExportablePlan,
+  customDay?: string
+): Promise<void> {
+  const { blob, filename } = await renderAiPlanPngBlob(plan, customDay);
+  triggerBlobDownload(blob, filename);
 }

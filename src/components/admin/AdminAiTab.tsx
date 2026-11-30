@@ -13,13 +13,21 @@ import {
   AlertTriangle,
   Copy,
   BookmarkPlus,
+  MessageCircle,
 } from 'lucide-react';
 import type { AiPlanTemplate, AiPlanningCardData, Task, Volunteer } from '../../types';
 import { deleteRow, getTable, postSeguro, upsertConfigKey } from '../../services/supabase';
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
-import { downloadAiPlanPng, getDefaultAiDayLabel } from '../../utils/planPngExport';
+import {
+  downloadAiPlanPng,
+  getDefaultAiDayLabel,
+  renderAiPlanPngBlob,
+  triggerBlobDownload,
+  type ExportablePlan,
+} from '../../utils/planPngExport';
 import { sendPushNotification } from '../../utils/pushNotifications';
+import { buildWhatsAppShareUrl } from '../../utils/whatsapp';
 
 interface GeneratedPlanTask {
   horario: string;
@@ -120,6 +128,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const [cloneDayLabel, setCloneDayLabel] = useState<string>(() => getDefaultAiDayLabel());
   const [saveTplPlanId, setSaveTplPlanId] = useState<string | null>(null);
   const [tplNameInput, setTplNameInput] = useState<string>('');
+  const [sharingWaKey, setSharingWaKey] = useState<string | null>(null);
+  const [waShareNotice, setWaShareNotice] = useState<{
+    key: string;
+    ok: boolean;
+    msg: string;
+    waUrl?: string;
+  } | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -573,6 +588,114 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     );
   };
 
+  const findVolunteerPhone = (volunteerName: string): string => {
+    const norm = normalizeText(volunteerName);
+    if (!norm || norm === 'todos') return '';
+    const match = volunteers.find((v) => normalizeText(v.nome || v.name) === norm);
+    return (match?.telefone || match?.whatsapp || '').trim();
+  };
+
+  const openExternalWhatsAppTab = (url: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleSendPlanWhatsApp = async (
+    cardKey: string,
+    plan: ExportablePlan,
+    customDay?: string
+  ) => {
+    setSharingWaKey(cardKey);
+    setWaShareNotice(null);
+    const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
+    const volLabel = (plan.volunteer || '').trim();
+    const phone = findVolunteerPhone(volLabel);
+    const greeting =
+      volLabel && normalizeText(volLabel) !== 'todos'
+        ? `Olá ${volLabel}!`
+        : 'Olá!';
+    const caption = `${greeting} Segue a figura com as atividades de ${dayText} (KMC Barcelona).`;
+    const waUrl = buildWhatsAppShareUrl(phone, caption);
+
+    try {
+      const { blob, filename } = await renderAiPlanPngBlob(plan, dayText);
+      const imageFile = new File([blob], filename, { type: 'image/png' });
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [imageFile] })
+      ) {
+        try {
+          await navigator.share({
+            files: [imageFile],
+            title: `${volLabel || 'Voluntários'} · ${dayText}`,
+            text: caption,
+          });
+          setWaShareNotice({
+            key: cardKey,
+            ok: true,
+            msg: '✅ Figura compartilhada! Selecione o WhatsApp para enviar a imagem.',
+            waUrl,
+          });
+          return;
+        } catch (shareErr) {
+          if (shareErr instanceof Error && shareErr.name === 'AbortError') {
+            return;
+          }
+          // Fall through to clipboard / download + WhatsApp link when native share is blocked (e.g. iframe)
+        }
+      }
+
+      if (
+        typeof navigator !== 'undefined' &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.write === 'function' &&
+        typeof ClipboardItem !== 'undefined'
+      ) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          openExternalWhatsAppTab(waUrl);
+          setWaShareNotice({
+            key: cardKey,
+            ok: true,
+            msg: phone
+              ? `✅ Imagem copiada! Na conversa de ${volLabel} no WhatsApp, cole com Ctrl+V (ou ⌘+V) e envie.`
+              : '✅ Imagem copiada! Escolha o contato no WhatsApp, cole com Ctrl+V (ou ⌘+V) e envie.',
+            waUrl,
+          });
+          return;
+        } catch {
+          // Fall through to PNG download + WhatsApp chat
+        }
+      }
+
+      triggerBlobDownload(blob, filename);
+      openExternalWhatsAppTab(waUrl);
+      setWaShareNotice({
+        key: cardKey,
+        ok: true,
+        msg: `✅ Figura baixada (${filename}) e WhatsApp aberto! Anexe a imagem na conversa.`,
+        waUrl,
+      });
+    } catch (err) {
+      setWaShareNotice({
+        key: cardKey,
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : 'Não foi possível preparar a figura para o WhatsApp.'}`,
+        waUrl,
+      });
+    } finally {
+      setSharingWaKey(null);
+    }
+  };
+
   const totalGeneratedTasks = generatedPlans.reduce((acc, p) => acc + p.tasks.length, 0);
 
   return (
@@ -908,20 +1031,54 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </div>
                 </div>
 
+                {waShareNotice?.key === `preview-${pIdx}` && (
+                  <div
+                    className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                      waShareNotice.ok
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-red-200 bg-red-50 text-red-900'
+                    }`}
+                  >
+                    <span>{waShareNotice.msg}</span>
+                    {waShareNotice.waUrl && (
+                      <a
+                        href={waShareNotice.waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        <span>Abrir WhatsApp</span>
+                      </a>
+                    )}
+                  </div>
+                )}
+
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
                   <button
                     type="button"
                     onClick={() => void downloadAiPlanPng(plan, dayLabel)}
-                    className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Baixar PNG</span>
                   </button>
                   <button
                     type="button"
+                    disabled={sharingWaKey === `preview-${pIdx}`}
+                    onClick={() => void handleSendPlanWhatsApp(`preview-${pIdx}`, plan, dayLabel)}
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>
+                      {sharingWaKey === `preview-${pIdx}` ? 'Preparando...' : 'WhatsApp'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
                     disabled={isPublishing}
                     onClick={() => void publishPlansList([plan])}
-                    className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#325f69] disabled:opacity-60"
                   >
                     <Rocket className="h-3.5 w-3.5" />
                     <span>Enviar ao Voluntário</span>
@@ -1115,11 +1272,44 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     </div>
                   )}
 
+                  {waShareNotice?.key === p.id && (
+                    <div
+                      className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                        waShareNotice.ok
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                          : 'border-red-200 bg-red-50 text-red-900'
+                      }`}
+                    >
+                      <span>{waShareNotice.msg}</span>
+                      {waShareNotice.waUrl && (
+                        <a
+                          href={waShareNotice.waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                        >
+                          <MessageCircle className="h-3 w-3" />
+                          <span>Abrir WhatsApp</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
+
                   <div className="mt-3 flex flex-wrap gap-1.5 border-t border-dashed border-[#E6DDD6] pt-3">
                     <button
                       type="button"
+                      disabled={sharingWaKey === p.id}
+                      onClick={() => void handleSendPlanWhatsApp(p.id, p, p.dayLabel)}
+                      title="Enviar figura direto para o WhatsApp"
+                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>{sharingWaKey === p.id ? 'Preparando...' : 'WhatsApp'}</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void downloadAiPlanPng(p, p.dayLabel)}
-                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>PNG</span>
@@ -1127,7 +1317,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenClone(p)}
-                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
                     >
                       <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
                       <span>Duplicar</span>
@@ -1135,7 +1325,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenSaveTemplate(p)}
-                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
                     >
                       <BookmarkPlus className="h-3.5 w-3.5 text-[#B37E00]" />
                       <span>Modelo</span>
@@ -1145,14 +1335,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleDeletePublishedPlan(p.id)}
-                          className="min-h-[36px] cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
+                          className="min-h-[38px] cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-red-800"
                         >
                           Confirmar
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelPlanId(null)}
-                          className="min-h-[36px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                          className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E]"
                         >
                           Não
                         </button>
@@ -1161,7 +1351,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDelPlanId(p.id)}
-                        className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100"
+                        className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
