@@ -6,10 +6,13 @@ import {
   Copy,
   Check,
   Users,
+  MessageCircle,
 } from 'lucide-react';
 import type { LangCode } from '../types';
 import { KMC_LOGO_PATH } from '../constants/programa';
 import { TRANSLATIONS } from '../i18n/translations';
+import { copyTextToClipboard } from '../utils/clipboard';
+import { buildVolunteerLinkShareUrl } from '../utils/whatsapp';
 import { FlagIcon } from './FlagIcon';
 
 interface PortalEntryViewProps {
@@ -42,6 +45,8 @@ const PORTAL_TEXT: Record<
     volBtn: string;
     copyVolLink: string;
     copiedLink: string;
+    sendWa: string;
+    waInvitePrefix: string;
     activeVols: string;
     pendingVols: string;
   }
@@ -60,6 +65,8 @@ const PORTAL_TEXT: Record<
     volBtn: 'Entrar como Voluntário',
     copyVolLink: 'Copiar link (/voluntario)',
     copiedLink: 'Copiado',
+    sendWa: 'WhatsApp',
+    waInvitePrefix: 'Olá! Acesse a Área do Voluntário do KMC Barcelona por este link:',
     activeVols: 'ativos',
     pendingVols: 'pendente(s)',
   },
@@ -77,6 +84,8 @@ const PORTAL_TEXT: Record<
     volBtn: 'Entrar como Voluntario',
     copyVolLink: 'Copiar enlace (/voluntario)',
     copiedLink: 'Copiado',
+    sendWa: 'WhatsApp',
+    waInvitePrefix: '¡Hola! Accede al Área del Voluntario de KMC Barcelona con este enlace:',
     activeVols: 'activos',
     pendingVols: 'pendiente(s)',
   },
@@ -94,6 +103,8 @@ const PORTAL_TEXT: Record<
     volBtn: 'Enter as Volunteer',
     copyVolLink: 'Copy link (/voluntario)',
     copiedLink: 'Copied',
+    sendWa: 'WhatsApp',
+    waInvitePrefix: 'Hello! Access the KMC Barcelona Volunteer Area using this link:',
     activeVols: 'active',
     pendingVols: 'pending',
   },
@@ -111,6 +122,8 @@ const PORTAL_TEXT: Record<
     volBtn: 'Entrar com a Voluntari',
     copyVolLink: 'Copia l’enllaç (/voluntario)',
     copiedLink: 'Copiat',
+    sendWa: 'WhatsApp',
+    waInvitePrefix: 'Hola! Accedeix a l’Àrea del Voluntari de KMC Barcelona amb aquest enllaç:',
     activeVols: 'actius',
     pendingVols: 'pendent(s)',
   },
@@ -125,16 +138,21 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
   onEnterVolunteer,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [showManualLink, setShowManualLink] = useState(false);
   const txt = PORTAL_TEXT[lang] || PORTAL_TEXT.pt;
+  const volLinkUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/voluntario` : '/voluntario';
+  const waVolShareUrl = buildVolunteerLinkShareUrl(volLinkUrl, txt.waInvitePrefix);
 
   const handleCopyVolLink = async () => {
-    if (typeof window === 'undefined') return;
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/voluntario`);
+    const ok = await copyTextToClipboard(volLinkUrl);
+    if (ok) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
-    } catch {
+      setShowManualLink(false);
+      window.setTimeout(() => setCopied(false), 2400);
+    } else {
       setCopied(false);
+      setShowManualLink((prev) => !prev);
     }
   };
 
@@ -236,29 +254,50 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
             aria-label={txt.volTitle}
             className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-5 sm:p-6"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#8A6200] uppercase">
                 <UserCheck className="h-4 w-4" />
                 <span>{txt.volTag}</span>
               </span>
-              <button
-                type="button"
-                onClick={() => void handleCopyVolLink()}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#5A6E71] transition-colors hover:bg-[#F6F5F3] hover:text-[#1E2E2E]"
-              >
-                {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-700" />
-                    <span className="text-emerald-800">{txt.copiedLink}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>{txt.copyVolLink}</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyVolLink()}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#3E7480]"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-700" />
+                      <span className="text-emerald-800">{txt.copiedLink}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
+                      <span>{txt.copyVolLink}</span>
+                    </>
+                  )}
+                </button>
+                <a
+                  href={waVolShareUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>{txt.sendWa}</span>
+                </a>
+              </div>
             </div>
+            {showManualLink && (
+              <input
+                type="text"
+                readOnly
+                value={volLinkUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                onClick={(e) => e.currentTarget.select()}
+                className="mt-2 w-full rounded-lg border border-[#E6DDD6] bg-[#F6F5F3] px-2.5 py-1.5 font-mono text-xs text-[#1E2E2E]"
+              />
+            )}
 
             <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">

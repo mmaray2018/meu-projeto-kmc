@@ -19,3 +19,13 @@ export function buildWhatsAppShareUrl(phone?: string | null, message?: string): 
   }
   return `https://wa.me/${textParam}`;
 }
+
+export function buildVolunteerLinkShareUrl(
+  volUrl: string,
+  messagePrefix: string,
+  phone?: string | null
+): string {
+  const fullMessage = `${messagePrefix.trim()}\n${volUrl}`;
+  return buildWhatsAppShareUrl(phone, fullMessage);
+}
+

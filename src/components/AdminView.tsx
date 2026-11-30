@@ -20,6 +20,7 @@ import {
   ArrowLeft,
   Copy,
   Home,
+  MessageCircle,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -70,7 +71,8 @@ import {
   FUNCAO_LABELS,
 } from '../i18n/adminTranslations';
 import { TRANSLATIONS } from '../i18n/translations';
-import { buildWhatsAppUrl } from '../utils/whatsapp';
+import { copyTextToClipboard } from '../utils/clipboard';
+import { buildVolunteerLinkShareUrl, buildWhatsAppUrl } from '../utils/whatsapp';
 import {
   getPushStats,
   sendPushNotification,
@@ -188,18 +190,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
   onSwitchToPortal,
 }) => {
   const [copiedVolLink, setCopiedVolLink] = useState(false);
+  const [showManualVolLink, setShowManualVolLink] = useState(false);
+  const [customWaPhone, setCustomWaPhone] = useState('');
+
+  const tr = (key: string) => ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key;
+  const volLinkUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/voluntario` : '/voluntario';
+  const waAnyVolLinkUrl = buildVolunteerLinkShareUrl(
+    volLinkUrl,
+    tr('waInviteVolPrefix'),
+    customWaPhone
+  );
+  const waSidebarVolLinkUrl = buildVolunteerLinkShareUrl(volLinkUrl, tr('waInviteVolPrefix'));
 
   const handleCopyVolLink = async () => {
-    if (typeof window === 'undefined') return;
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/voluntario`);
+    const ok = await copyTextToClipboard(volLinkUrl);
+    if (ok) {
       setCopiedVolLink(true);
+      setShowManualVolLink(false);
       window.setTimeout(() => setCopiedVolLink(false), 2400);
-    } catch {
+    } else {
       setCopiedVolLink(false);
+      setShowManualVolLink(true);
     }
   };
-  const tr = (key: string) => ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key;
   const localeCode = ADMIN_LOCALE_MAP[lang] || 'pt-BR';
   const trRole = (val?: string | null) => {
     const raw = (val || '').trim();
@@ -1310,7 +1324,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <button
             type="button"
             onClick={() => void handleCopyVolLink()}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-white/20"
           >
             {copiedVolLink ? (
               <>
@@ -1324,6 +1338,25 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </>
             )}
           </button>
+          {showManualVolLink && (
+            <input
+              type="text"
+              readOnly
+              value={volLinkUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
+              className="w-full rounded-lg border border-white/25 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#1E2E2E]"
+            />
+          )}
+          <a
+            href={waSidebarVolLinkUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-500/30"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            <span>{tr('sendVolLinkWa')}</span>
+          </a>
           <button
             type="button"
             onClick={onSwitchToVolunteerApp}
@@ -3833,23 +3866,58 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {tr('volViewDesc')}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void handleCopyVolLink()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
-                >
-                  {copiedVolLink ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-700" />
-                      <span className="text-emerald-800">{tr('copiedVolRoute')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
-                      <span>{tr('copyVolRoute')}</span>
-                    </>
-                  )}
-                </button>
+              </div>
+
+              <div className="rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-3.5">
+                <div className="mb-2 text-xs font-bold text-[#3E7480]">
+                  {tr('volAccessLinkTitle')}
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    readOnly
+                    value={volLinkUrl}
+                    aria-label={tr('volAccessLinkTitle')}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onClick={(e) => e.currentTarget.select()}
+                    className="min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 font-mono text-xs text-[#1E2E2E]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyVolLink()}
+                    className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
+                  >
+                    {copiedVolLink ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-700" />
+                        <span className="text-emerald-800">{tr('copiedVolRoute')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
+                        <span>{tr('copyVolRoute')}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="tel"
+                    value={customWaPhone}
+                    onChange={(e) => setCustomWaPhone(e.target.value)}
+                    placeholder={tr('waAnyPhoneHint')}
+                    className="min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs text-[#1E2E2E]"
+                  />
+                  <a
+                    href={waAnyVolLinkUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    <span>{tr('sendVolLinkWa')}</span>
+                  </a>
+                </div>
               </div>
 
               <div>
