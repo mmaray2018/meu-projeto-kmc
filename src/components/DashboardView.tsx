@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
   Sparkles,
   Bell,
+  BellPlus,
   BellRing,
   FileText,
   AlertCircle,
@@ -24,6 +25,13 @@ import type { TranslationKeys } from '../i18n/translations';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import {
+  getCurrentPushState,
+  subscribeToWebPush,
+  syncExistingPushSubscription,
+  unsubscribeFromWebPush,
+  type PushState,
+} from '../utils/pushNotifications';
+import {
   horarioBelongsToVolunteer,
   messageBelongsToVolunteer,
   taskBelongsToVolunteer,
@@ -40,7 +48,7 @@ interface DashboardViewProps {
   t: (key: TranslationKeys) => string;
   unreadCount: number;
   onSeenMessages: () => void;
-  onMarkTask: (id: string | number, done: boolean) => Promise<void>;
+  onMarkTask: (id: string | number, done: boolean) => Promise<'synced' | 'offline' | void>;
   onSendNote?: (text: string, taskTitle?: string) => Promise<void>;
 }
 
@@ -73,6 +81,33 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [noteText, setNoteText] = useState<string>('');
   const [sendingNote, setSendingNote] = useState(false);
   const [noteFeedback, setNoteFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pushState, setPushState] = useState<PushState>({
+    supported: false,
+    permission: 'default',
+    subscribed: false,
+    isIOSNeedsInstall: false,
+  });
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushFeedback, setPushFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const volDisplayName = volunteer?.nome || volunteer?.name || '';
+
+  useEffect(() => {
+    if (!volId || !volDisplayName) return;
+    let active = true;
+    void getCurrentPushState().then((st) => {
+      if (!active) return;
+      setPushState(st);
+      if (st.supported && st.permission === 'granted') {
+        void syncExistingPushSubscription(volId, volDisplayName).then((synced) => {
+          if (active) setPushState(synced);
+        });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [volId, volDisplayName]);
 
   const aiPlannings = useMemo<AiPlanningCardData[]>(() => {
     try {
@@ -115,8 +150,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setTaskSuccess(null);
     setBusyTaskId(String(taskId));
     try {
-      await onMarkTask(taskId, done);
-      if (done) {
+      const result = await onMarkTask(taskId, done);
+      if (result === 'offline') {
+        setTaskSuccess(t('offlineSavedTask'));
+      } else if (done) {
         setTaskSuccess(t('markedOk'));
       }
     } catch {
@@ -150,6 +187,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
+  const handleTogglePush = async () => {
+    if (!volId || !volDisplayName) return;
+    setPushFeedback(null);
+    if (pushState.permission === 'denied') {
+      setPushFeedback({ ok: false, text: t('pushBlockedHint') });
+      return;
+    }
+    setPushBusy(true);
+    try {
+      if (pushState.subscribed) {
+        const next = await unsubscribeFromWebPush();
+        setPushState(next);
+        setPushFeedback({ ok: true, text: t('pushDisabledOk') });
+      } else {
+        const next = await subscribeToWebPush(volId, volDisplayName);
+        setPushState(next);
+        if (next.subscribed) {
+          setPushFeedback({ ok: true, text: t('pushEnabledOk') });
+        } else if (next.permission === 'denied') {
+          setPushFeedback({ ok: false, text: t('pushBlockedHint') });
+        }
+      }
+    } catch {
+      setPushFeedback({ ok: false, text: t('pushEnableErr') });
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
   const contactParts = [
     volunteer.telefone || volunteer.whatsapp || '',
     volunteer.email || '',
@@ -173,20 +239,49 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {t('hello')} {nome}
               </h1>
             </div>
-            {onSendNote && (
-              <button
-                type="button"
-                onClick={() => (noteOpen ? setNoteOpen(false) : openNoteComposer(''))}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] transition-colors hover:border-[#3E7480] hover:bg-[#EAF2F4]/60"
-              >
-                <MessageSquarePlus className="h-3.5 w-3.5 text-[#3E7480]" />
-                <span>{t('sendNoteBtn')}</span>
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {pushState.supported && (
+                <button
+                  type="button"
+                  disabled={pushBusy}
+                  onClick={() => void handleTogglePush()}
+                  className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
+                    pushState.subscribed
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+                      : 'border-[#3E7480]/30 bg-[#EAF2F4] text-[#1E2E2E] hover:bg-[#dce9ec]'
+                  }`}
+                >
+                  {pushState.subscribed ? (
+                    <BellRing className="h-3.5 w-3.5 text-emerald-700" />
+                  ) : (
+                    <BellPlus className="h-3.5 w-3.5 text-[#3E7480]" />
+                  )}
+                  <span>
+                    {pushState.subscribed ? t('pushActiveBtn') : t('pushEnableBtn')}
+                  </span>
+                </button>
+              )}
+              {onSendNote && (
+                <button
+                  type="button"
+                  onClick={() => (noteOpen ? setNoteOpen(false) : openNoteComposer(''))}
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] transition-colors hover:border-[#3E7480] hover:bg-[#EAF2F4]/60"
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5 text-[#3E7480]" />
+                  <span>{t('sendNoteBtn')}</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {contactParts.length > 0 && (
             <p className="mt-1.5 text-sm text-[#5A6E71]">{contactParts.join(' · ')}</p>
+          )}
+
+          {!pushState.supported && pushState.isIOSNeedsInstall && (
+            <p className="mt-2 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] px-3 py-2 text-xs text-[#3E7480]">
+              {t('pushIosHint')}
+            </p>
           )}
 
           <div className="mt-5">
@@ -203,6 +298,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="font-mono font-semibold text-[#1E2E2E]">{perc}%</span>
             </div>
           </div>
+
+          {pushFeedback && (
+            <div
+              role="status"
+              className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+                pushFeedback.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              {pushFeedback.text}
+            </div>
+          )}
 
           {noteFeedback && (
             <div

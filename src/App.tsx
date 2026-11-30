@@ -9,6 +9,7 @@ import {
   ArrowLeftRight,
   Volume2,
   VolumeX,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type { Categoria, ConfigRow, Conteudos, Horario, LangCode, Message, Task, Volunteer } from './types';
@@ -16,6 +17,20 @@ import { TRANSLATIONS, type TranslationKeys } from './i18n/translations';
 import { KMC_LOGO_PATH } from './constants/programa';
 import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToRealtimeChanges } from './services/supabase';
 import { lsGet, lsRemove, lsSet } from './utils/storage';
+import {
+  applyPendingTogglesToTasks,
+  loadPendingTaskQueue,
+  loadVolunteerEntryList,
+  loadVolunteerOfflineSnapshot,
+  queueOfflineTaskToggle,
+  saveVolunteerEntryList,
+  saveVolunteerOfflineSnapshot,
+  setPendingTaskQueue,
+} from './utils/offlineCache';
+import {
+  registerAppServiceWorker,
+  unsubscribeFromWebPush,
+} from './utils/pushNotifications';
 import { playBellChime, unlockAudioContext } from './utils/soundAlert';
 import { messageBelongsToVolunteer, normalizeText, taskBelongsToVolunteer } from './utils/volunteerScope';
 import { EntryView } from './components/EntryView';
@@ -87,6 +102,12 @@ export default function App() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [lastSyncTime, setLastSyncTime] = useState<string>('');
   const [syncError, setSyncError] = useState<boolean>(false);
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const [usingCachedData, setUsingCachedData] = useState<boolean>(false);
+  const [cachedAt, setCachedAt] = useState<string | null>(null);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
   const [activeTab, setActiveTab] = useState<ActiveTab>('inicio');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     const saved = lsGet('kmc_sound_enabled');
@@ -100,9 +121,27 @@ export default function App() {
   soundEnabledRef.current = soundEnabled;
   const activeScopeRef = useRef<{
     volId: string;
+    volNome: string;
     volunteer: Volunteer | null;
     isDashboardVisible: boolean;
-  }>({ volId: '', volunteer: null, isDashboardVisible: false });
+  }>({ volId: '', volNome: '', volunteer: null, isDashboardVisible: false });
+  const hasHydratedStateRef = useRef<boolean>(false);
+  const latestDataRef = useRef({
+    volunteers,
+    tasks,
+    categories,
+    messages,
+    horarios,
+    conteudos,
+  });
+  latestDataRef.current = {
+    volunteers,
+    tasks,
+    categories,
+    messages,
+    horarios,
+    conteudos,
+  };
 
   const t = useCallback(
     (key: TranslationKeys): string => {
@@ -136,23 +175,201 @@ export default function App() {
     };
   }, []);
 
+  const hydrateFromOfflineCache = useCallback(
+    async (targetVolId: string, targetVolNome: string): Promise<boolean> => {
+      try {
+        if (targetVolId) {
+          const [snap, queue] = await Promise.all([
+            loadVolunteerOfflineSnapshot(targetVolId, targetVolNome),
+            loadPendingTaskQueue(targetVolId, targetVolNome),
+          ]);
+          setPendingSyncCount(queue.length);
+          if (snap) {
+            setVolunteers((prev) => {
+              const exists = prev.some(
+                (v) => String(v.id) === String(snap.volunteer.id)
+              );
+              return exists ? prev : [snap.volunteer, ...prev];
+            });
+            setTasks(applyPendingTogglesToTasks(snap.tasks, queue));
+            setHorarios(snap.horarios);
+            setMessages(snap.messages);
+            setConteudos(snap.conteudos);
+            setCachedAt(snap.cachedAt);
+            setUsingCachedData(true);
+            hasHydratedStateRef.current = true;
+            if (knownMsgIdsRef.current === null) {
+              knownMsgIdsRef.current = new Set(
+                snap.messages.map((item) => String(item.id))
+              );
+            }
+            return true;
+          }
+        }
+        const entryList = await loadVolunteerEntryList();
+        if (entryList.length > 0) {
+          setVolunteers((prev) => (prev.length > 0 ? prev : entryList));
+          setUsingCachedData(true);
+          return true;
+        }
+      } catch {
+        // Ignore offline cache read failures
+      }
+      return false;
+    },
+    []
+  );
+
+  const flushPendingOfflineToggles = useCallback(
+    async (
+      targetVolId: string,
+      targetVolNome: string,
+      targetVol: Volunteer | null,
+      latestTasks: Task[]
+    ): Promise<Task[]> => {
+      if (!targetVolId) return latestTasks;
+      const queue = await loadPendingTaskQueue(targetVolId, targetVolNome);
+      if (queue.length === 0) {
+        setPendingSyncCount(0);
+        return latestTasks;
+      }
+
+      const remaining = [...queue];
+      const patchedById = new Map<string, Task>();
+
+      for (let i = 0; i < queue.length; i++) {
+        const item = queue[i];
+        const target = latestTasks.find((tk) => String(tk.id) === item.taskId);
+        if (!target) {
+          const idx = remaining.findIndex((r) => r.taskId === item.taskId);
+          if (idx >= 0) remaining.splice(idx, 1);
+          continue;
+        }
+        if (!taskBelongsToVolunteer(target, targetVol, targetVolId)) {
+          const idx = remaining.findIndex((r) => r.taskId === item.taskId);
+          if (idx >= 0) remaining.splice(idx, 1);
+          continue;
+        }
+        try {
+          const updated = await patchTarefa(item.taskId, {
+            status: item.done ? 'concluida' : 'pendente',
+            concluida: item.done,
+          });
+          patchedById.set(item.taskId, updated);
+          const idx = remaining.findIndex((r) => r.taskId === item.taskId);
+          if (idx >= 0) remaining.splice(idx, 1);
+        } catch {
+          break;
+        }
+      }
+
+      await setPendingTaskQueue(targetVolId, targetVolNome, remaining);
+      setPendingSyncCount(remaining.length);
+
+      const withPatched = latestTasks.map(
+        (tk) => patchedById.get(String(tk.id)) ?? tk
+      );
+      return applyPendingTogglesToTasks(withPatched, remaining);
+    },
+    []
+  );
+
   const loadAll = useCallback(async () => {
     setRefreshing(true);
+    const currentVolId = lsGet('kmc_vol_id') || activeScopeRef.current.volId;
+    const currentVolNome = lsGet('kmc_vol_nome') || activeScopeRef.current.volNome;
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true);
+      setSyncError(true);
+      if (!hasHydratedStateRef.current) {
+        await hydrateFromOfflineCache(currentVolId, currentVolNome);
+      } else {
+        setUsingCachedData(true);
+      }
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
     try {
-      const [v, ta, cat, m, h, cfg] = await Promise.all([
-        getTable<Volunteer>('voluntarios').catch(() => []),
-        getTable<Task>('tarefas').catch(() => []),
-        getTable<Categoria>('categoria').catch(() => []),
-        getTable<Message>('mensagens').catch(() => []),
-        getTable<Horario>('horarios').catch(() => []),
-        getTable<ConfigRow>('configuracoes').catch(() => []),
+      const [vRes, taRes, catRes, mRes, hRes, cfgRes] = await Promise.allSettled([
+        getTable<Volunteer>('voluntarios'),
+        getTable<Task>('tarefas'),
+        getTable<Categoria>('categoria'),
+        getTable<Message>('mensagens'),
+        getTable<Horario>('horarios'),
+        getTable<ConfigRow>('configuracoes'),
       ]);
 
-      setVolunteers(v);
-      setTasks(ta);
-      setCategories(cat);
-      setMessages(m);
-      setHorarios(h);
+      const coreAllFailed =
+        vRes.status === 'rejected' &&
+        taRes.status === 'rejected' &&
+        hRes.status === 'rejected' &&
+        cfgRes.status === 'rejected';
+
+      if (coreAllFailed) {
+        setIsOffline(typeof navigator !== 'undefined' ? !navigator.onLine : true);
+        setSyncError(true);
+        if (!hasHydratedStateRef.current) {
+          await hydrateFromOfflineCache(currentVolId, currentVolNome);
+        } else {
+          setUsingCachedData(true);
+        }
+        return;
+      }
+
+      const prevData = latestDataRef.current;
+      const v = vRes.status === 'fulfilled' ? vRes.value : prevData.volunteers;
+      let ta = taRes.status === 'fulfilled' ? taRes.value : prevData.tasks;
+      const cat = catRes.status === 'fulfilled' ? catRes.value : prevData.categories;
+      const m = mRes.status === 'fulfilled' ? mRes.value : prevData.messages;
+      const h = hRes.status === 'fulfilled' ? hRes.value : prevData.horarios;
+
+      let resolvedVol: Volunteer | null = activeScopeRef.current.volunteer;
+      if (currentVolId && vRes.status === 'fulfilled') {
+        if (currentVolId.startsWith('nome:')) {
+          const n = normalizeText(currentVolId.slice(5));
+          resolvedVol =
+            v.find((x) => normalizeText(x.nome || x.name) === n) ||
+            ({ id: currentVolId, nome: currentVolId.slice(5), funcao: 'Voluntário' } as Volunteer);
+        } else {
+          resolvedVol = v.find((x) => String(x.id) === String(currentVolId)) || null;
+        }
+      }
+
+      if (currentVolId && taRes.status === 'fulfilled') {
+        ta = await flushPendingOfflineToggles(
+          currentVolId,
+          currentVolNome,
+          resolvedVol,
+          ta
+        );
+      }
+
+      if (vRes.status === 'fulfilled') {
+        setVolunteers(v);
+        const approvedForEntry = v.filter((volItem) => !isPendenteVol(volItem));
+        void saveVolunteerEntryList(approvedForEntry);
+      }
+      if (taRes.status === 'fulfilled') setTasks(ta);
+      if (catRes.status === 'fulfilled') setCategories(cat);
+      if (mRes.status === 'fulfilled') setMessages(m);
+      if (hRes.status === 'fulfilled') setHorarios(h);
+
+      let nextConteudos = prevData.conteudos;
+      if (cfgRes.status === 'fulfilled') {
+        const parsedConteudos: Conteudos = {};
+        cfgRes.value.forEach((row) => {
+          if (row.chave) parsedConteudos[row.chave] = row.valor;
+        });
+        nextConteudos = parsedConteudos;
+        setConteudos(parsedConteudos);
+      }
+
+      hasHydratedStateRef.current = true;
+      setIsOffline(false);
+      setUsingCachedData(false);
       setSyncError(false);
       setLastSyncTime(
         new Date().toLocaleTimeString('pt-PT', {
@@ -163,40 +380,39 @@ export default function App() {
       );
 
       // Detect new arriving messages belonging ONLY to the active logged-in volunteer
-      const incomingIds = m.map((item) => String(item.id));
-      if (knownMsgIdsRef.current === null) {
-        knownMsgIdsRef.current = new Set(incomingIds);
-      } else {
-        const newlyArrived = m.filter((item) => !knownMsgIdsRef.current?.has(String(item.id)));
-        if (newlyArrived.length > 0) {
-          newlyArrived.forEach((item) => knownMsgIdsRef.current?.add(String(item.id)));
-          const scope = activeScopeRef.current;
-          if (scope.isDashboardVisible) {
-            const newlyArrivedForMe = newlyArrived.filter(
-              (item) =>
-                item.type !== 'vol_admin' &&
-                messageBelongsToVolunteer(item, scope.volunteer, scope.volId)
-            );
-            if (newlyArrivedForMe.length > 0) {
-              setUnreadCount((prev) => prev + newlyArrivedForMe.length);
-              setNewMessageBanner(newlyArrivedForMe[0]);
-              if (soundEnabledRef.current) {
-                void playBellChime();
+      if (mRes.status === 'fulfilled') {
+        const incomingIds = m.map((item) => String(item.id));
+        if (knownMsgIdsRef.current === null) {
+          knownMsgIdsRef.current = new Set(incomingIds);
+        } else {
+          const newlyArrived = m.filter((item) => !knownMsgIdsRef.current?.has(String(item.id)));
+          if (newlyArrived.length > 0) {
+            newlyArrived.forEach((item) => knownMsgIdsRef.current?.add(String(item.id)));
+            const scope = activeScopeRef.current;
+            if (scope.isDashboardVisible) {
+              const newlyArrivedForMe = newlyArrived.filter(
+                (item) =>
+                  item.type !== 'vol_admin' &&
+                  messageBelongsToVolunteer(item, scope.volunteer, scope.volId)
+              );
+              if (newlyArrivedForMe.length > 0) {
+                setUnreadCount((prev) => prev + newlyArrivedForMe.length);
+                setNewMessageBanner(newlyArrivedForMe[0]);
+                if (soundEnabledRef.current) {
+                  void playBellChime();
+                }
               }
             }
           }
         }
       }
 
-      const parsedConteudos: Conteudos = {};
-      cfg.forEach((row) => {
-        if (row.chave) parsedConteudos[row.chave] = row.valor;
-      });
-      setConteudos(parsedConteudos);
-
       // Auto-promote if pending volunteer was approved by Admin
+      let effectiveVolId = currentVolId;
+      let effectiveVolNome = currentVolNome;
+      let effectiveVolunteer = resolvedVol;
       const currentPendId = lsGet('kmc_vol_pendente_id');
-      if (currentPendId) {
+      if (currentPendId && vRes.status === 'fulfilled') {
         const match = v.find((item) => String(item.id) === String(currentPendId));
         if (match && !isPendenteVol(match)) {
           lsRemove('kmc_vol_pendente_id');
@@ -209,15 +425,49 @@ export default function App() {
           setPendingNome('');
           setVolId(approvedId);
           setVolNome(approvedName);
+          effectiveVolId = approvedId;
+          effectiveVolNome = approvedName;
+          effectiveVolunteer = match;
+        }
+      }
+
+      // Persist strictly scoped volunteer snapshot in IndexedDB + localStorage for offline viewing
+      if (effectiveVolId && effectiveVolunteer && !isPendenteVol(effectiveVolunteer)) {
+        const savedIso = await saveVolunteerOfflineSnapshot({
+          volId: effectiveVolId,
+          volNome: effectiveVolNome,
+          volunteer: effectiveVolunteer,
+          tasks: ta,
+          horarios: h,
+          messages: m,
+          conteudos: nextConteudos,
+        });
+        if (savedIso) {
+          setCachedAt(savedIso);
         }
       }
     } catch {
       setSyncError(true);
+      if (!hasHydratedStateRef.current) {
+        await hydrateFromOfflineCache(currentVolId, currentVolNome);
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [flushPendingOfflineToggles, hydrateFromOfflineCache]);
+
+  // Hydrate immediately from local cache on mount & register Service Worker for Push/Offline
+  useEffect(() => {
+    void registerAppServiceWorker();
+    const savedId = lsGet('kmc_vol_id') || '';
+    const savedNome = lsGet('kmc_vol_nome') || '';
+    void hydrateFromOfflineCache(savedId, savedNome).then((hydrated) => {
+      if (hydrated) {
+        setLoading(false);
+      }
+    });
+  }, [hydrateFromOfflineCache]);
 
   useEffect(() => {
     void loadAll();
@@ -229,11 +479,22 @@ export default function App() {
         void loadAll();
       }
     };
+    const handleOnline = () => {
+      setIsOffline(false);
+      void loadAll();
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+      setUsingCachedData(true);
+    };
+
     window.addEventListener('focus', handleVisibilityOrFocus);
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     const interval = window.setInterval(() => {
-      if (!document.hidden) {
+      if (!document.hidden && (typeof navigator === 'undefined' || navigator.onLine)) {
         void loadAll();
       }
     }, 5000);
@@ -242,6 +503,8 @@ export default function App() {
       unsubscribeRealtime();
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       window.clearInterval(interval);
     };
   }, [loadAll]);
@@ -294,6 +557,7 @@ export default function App() {
 
   activeScopeRef.current = {
     volId,
+    volNome,
     volunteer: activeVolunteer,
     isDashboardVisible,
   };
@@ -301,6 +565,8 @@ export default function App() {
   useEffect(() => {
     if (
       !loading &&
+      !isOffline &&
+      !usingCachedData &&
       volunteers.length > 0 &&
       volId &&
       !volId.startsWith('nome:') &&
@@ -314,7 +580,7 @@ export default function App() {
       setUnreadCount(0);
       setNewMessageBanner(null);
     }
-  }, [loading, volunteers.length, volId, pendingId, activeVolunteer]);
+  }, [loading, isOffline, usingCachedData, volunteers.length, volId, pendingId, activeVolunteer]);
 
   const resetVolunteerNotifications = useCallback(() => {
     setUnreadCount(0);
@@ -333,6 +599,26 @@ export default function App() {
     setVolNome(nome);
     setActiveTab('inicio');
     resetVolunteerNotifications();
+    if (isOffline || usingCachedData) {
+      void hydrateFromOfflineCache(id, nome);
+    } else {
+      const targetVol =
+        volunteers.find((x) => String(x.id) === String(id)) ||
+        (id.startsWith('nome:') ? { id, nome, funcao: 'Voluntário' } : null);
+      if (targetVol) {
+        void saveVolunteerOfflineSnapshot({
+          volId: id,
+          volNome: nome,
+          volunteer: targetVol,
+          tasks,
+          horarios,
+          messages,
+          conteudos,
+        }).then((savedIso) => {
+          if (savedIso) setCachedAt(savedIso);
+        });
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -349,6 +635,7 @@ export default function App() {
   };
 
   const handleSwitchVolunteer = () => {
+    void unsubscribeFromWebPush();
     lsRemove('kmc_vol_id');
     lsRemove('kmc_vol_nome');
     lsRemove('kmc_vol_pendente_id');
@@ -357,6 +644,8 @@ export default function App() {
     setVolNome('');
     setPendingId('');
     setPendingNome('');
+    setPendingSyncCount(0);
+    setCachedAt(null);
     setActiveTab('inicio');
     resetVolunteerNotifications();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -396,19 +685,67 @@ export default function App() {
     }
   };
 
-  const handleMarkTask = async (id: string | number, done: boolean) => {
+  const handleMarkTask = async (
+    id: string | number,
+    done: boolean
+  ): Promise<'synced' | 'offline'> => {
     const target = tasks.find((tk) => String(tk.id) === String(id));
     if (!target || !taskBelongsToVolunteer(target, activeVolunteer, volId)) {
       throw new Error('Unauthorized task scope');
     }
-    const updatedTask = await patchTarefa(id, {
-      status: done ? 'concluida' : 'pendente',
-      concluida: done,
-    });
-    setTasks((prev) =>
-      prev.map((item) => (String(item.id) === String(updatedTask.id) ? updatedTask : item))
-    );
-    await loadAll();
+
+    const applyOptimisticAndCache = async () => {
+      const nextTasks = tasks.map((item) =>
+        String(item.id) === String(id)
+          ? { ...item, status: done ? 'concluida' : 'pendente', concluida: done }
+          : item
+      );
+      setTasks(nextTasks);
+      const q = await queueOfflineTaskToggle(volId, volNome, id, done);
+      setPendingSyncCount(q.length);
+    };
+
+    if (isOffline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      await applyOptimisticAndCache();
+      return 'offline';
+    }
+
+    try {
+      const updatedTask = await patchTarefa(id, {
+        status: done ? 'concluida' : 'pendente',
+        concluida: done,
+      });
+      const nextTasks = tasks.map((item) =>
+        String(item.id) === String(updatedTask.id) ? updatedTask : item
+      );
+      setTasks(nextTasks);
+      if (activeVolunteer) {
+        void saveVolunteerOfflineSnapshot({
+          volId,
+          volNome,
+          volunteer: activeVolunteer,
+          tasks: nextTasks,
+          horarios,
+          messages,
+          conteudos,
+        }).then((savedIso) => {
+          if (savedIso) setCachedAt(savedIso);
+        });
+      }
+      void loadAll();
+      return 'synced';
+    } catch (err) {
+      const offlineFailure =
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        err instanceof TypeError ||
+        (err instanceof DOMException && err.name === 'AbortError');
+      if (offlineFailure) {
+        setIsOffline(true);
+        await applyOptimisticAndCache();
+        return 'offline';
+      }
+      throw err;
+    }
   };
 
   const handleSendVolunteerNote = async (text: string, taskTitle?: string) => {
@@ -637,6 +974,42 @@ export default function App() {
             </button>
           </div>
         </div>
+
+        {/* Offline Cache Indicator (shown only when offline, using cached fallback, or pending sync) */}
+        {(isOffline || (syncError && usingCachedData) || pendingSyncCount > 0) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5C98B] bg-[#FFF8E6] px-4 py-3 text-xs text-[#5C4309]"
+          >
+            <div className="flex items-start gap-2.5">
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E08]" />
+              <div>
+                <p className="font-bold text-[#1E2E2E]">{t('offlineBannerTitle')}</p>
+                <p className="mt-0.5 text-[#5A6E71]">
+                  {t('offlineBannerDesc')}
+                  {cachedAt
+                    ? ` · ${t('offlineSavedAt')} ${new Date(cachedAt).toLocaleString(
+                        lang === 'es'
+                          ? 'es-ES'
+                          : lang === 'en'
+                          ? 'en-GB'
+                          : lang === 'ca'
+                          ? 'ca-ES'
+                          : 'pt-PT',
+                        { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }
+                      )}`
+                    : ''}
+                </p>
+              </div>
+            </div>
+            {pendingSyncCount > 0 && (
+              <span className="rounded-lg bg-[#FAB80E]/25 px-2.5 py-1 font-mono text-[11px] font-bold text-[#5C4309] tabular-nums">
+                {pendingSyncCount} {t('offlinePendingSync')}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Incoming New Message Alert Banner */}
         {isDashboardVisible && newMessageBanner && (

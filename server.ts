@@ -1,13 +1,182 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
+import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import type * as WebPush from 'web-push';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push') as typeof WebPush;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
+const DATA_DIR = path.resolve(__dirname, '.data');
+const VAPID_FILE = path.resolve(DATA_DIR, 'vapid-keys.json');
+const SUBSCRIPTIONS_FILE = path.resolve(DATA_DIR, 'push-subscriptions.json');
+
+interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+  subject: string;
+}
+
+interface StoredPushSubscription {
+  endpoint: string;
+  expirationTime?: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  volunteerId: string;
+  volunteerName: string;
+  volunteerNorm: string;
+  updatedAt: string;
+}
+
+function normalizeVolText(value?: string | null): string {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function ensureDataDir(): void {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  }
+}
+
+let cachedVapid: VapidKeys | null = null;
+
+function getVapidKeys(): VapidKeys {
+  const envPublic = process.env.VAPID_PUBLIC_KEY?.trim();
+  const envPrivate = process.env.VAPID_PRIVATE_KEY?.trim();
+  const subject =
+    process.env.VAPID_SUBJECT?.trim() || 'mailto:admin@kmcbarcelona.org';
+
+  if (envPublic && envPrivate) {
+    cachedVapid = { publicKey: envPublic, privateKey: envPrivate, subject };
+    webpush.setVapidDetails(subject, envPublic, envPrivate);
+    return cachedVapid;
+  }
+
+  if (cachedVapid) {
+    return cachedVapid;
+  }
+
+  try {
+    ensureDataDir();
+    if (
+      VAPID_FILE.startsWith(DATA_DIR + path.sep) &&
+      fs.existsSync(VAPID_FILE)
+    ) {
+      const parsed = JSON.parse(
+        fs.readFileSync(VAPID_FILE, 'utf8')
+      ) as Partial<VapidKeys>;
+      if (parsed.publicKey && parsed.privateKey) {
+        cachedVapid = {
+          publicKey: parsed.publicKey,
+          privateKey: parsed.privateKey,
+          subject: parsed.subject || subject,
+        };
+        webpush.setVapidDetails(
+          cachedVapid.subject,
+          cachedVapid.publicKey,
+          cachedVapid.privateKey
+        );
+        return cachedVapid;
+      }
+    }
+  } catch {
+    // Regenerate below if disk read failed
+  }
+
+  const generated = webpush.generateVAPIDKeys();
+  cachedVapid = {
+    publicKey: generated.publicKey,
+    privateKey: generated.privateKey,
+    subject,
+  };
+  try {
+    ensureDataDir();
+    if (VAPID_FILE.startsWith(DATA_DIR + path.sep)) {
+      fs.writeFileSync(VAPID_FILE, JSON.stringify(cachedVapid, null, 2), {
+        mode: 0o600,
+      });
+    }
+  } catch {
+    // Keep in-memory VAPID keys if disk is read-only
+  }
+  webpush.setVapidDetails(
+    cachedVapid.subject,
+    cachedVapid.publicKey,
+    cachedVapid.privateKey
+  );
+  return cachedVapid;
+}
+
+let memorySubscriptions: StoredPushSubscription[] = [];
+
+function readSubscriptions(): StoredPushSubscription[] {
+  try {
+    ensureDataDir();
+    if (
+      SUBSCRIPTIONS_FILE.startsWith(DATA_DIR + path.sep) &&
+      fs.existsSync(SUBSCRIPTIONS_FILE)
+    ) {
+      const parsed = JSON.parse(fs.readFileSync(SUBSCRIPTIONS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) {
+        memorySubscriptions = parsed as StoredPushSubscription[];
+        return memorySubscriptions;
+      }
+    }
+  } catch {
+    // Fallback to memory cache
+  }
+  return memorySubscriptions;
+}
+
+function writeSubscriptions(list: StoredPushSubscription[]): void {
+  memorySubscriptions = list;
+  try {
+    ensureDataDir();
+    if (SUBSCRIPTIONS_FILE.startsWith(DATA_DIR + path.sep)) {
+      fs.writeFileSync(SUBSCRIPTIONS_FILE, JSON.stringify(list, null, 2), {
+        mode: 0o600,
+      });
+    }
+  } catch {
+    // Keep in-memory list if disk write fails
+  }
+}
+
+function isValidPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '::1' ||
+      host.startsWith('127.') ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      host === '0.0.0.0' ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function getAiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -309,6 +478,192 @@ async function startServer() {
     } catch (err) {
       const formatted = formatGeminiHttpError(err, 'Erro ao organizar tarefas com IA.');
       res.status(formatted.statusCode).json({ error: formatted.error });
+    }
+  });
+
+  app.get('/api/push/public-key', (_req, res) => {
+    try {
+      const keys = getVapidKeys();
+      res.json({ publicKey: keys.publicKey, supported: true });
+    } catch {
+      res.status(500).json({ error: 'Não foi possível inicializar as chaves Push.' });
+    }
+  });
+
+  app.post('/api/push/subscribe', (req, res) => {
+    try {
+      const { volunteerId = '', volunteerName = '', subscription } = req.body ?? {};
+      if (
+        !subscription ||
+        typeof subscription !== 'object' ||
+        typeof subscription.endpoint !== 'string' ||
+        !isValidPushEndpoint(subscription.endpoint) ||
+        !subscription.keys ||
+        typeof subscription.keys.p256dh !== 'string' ||
+        typeof subscription.keys.auth !== 'string' ||
+        !subscription.keys.p256dh.trim() ||
+        !subscription.keys.auth.trim()
+      ) {
+        res.status(400).json({ error: 'Subscrição Push inválida.' });
+        return;
+      }
+
+      const cleanVolId = String(volunteerId || '').trim().slice(0, 120);
+      const cleanVolName = String(volunteerName || '').trim().slice(0, 160);
+      if (!cleanVolId && !cleanVolName) {
+        res.status(400).json({ error: 'Identificação do voluntário é obrigatória.' });
+        return;
+      }
+
+      const nextEntry: StoredPushSubscription = {
+        endpoint: subscription.endpoint,
+        expirationTime:
+          typeof subscription.expirationTime === 'number'
+            ? subscription.expirationTime
+            : null,
+        keys: {
+          p256dh: subscription.keys.p256dh.trim().slice(0, 512),
+          auth: subscription.keys.auth.trim().slice(0, 512),
+        },
+        volunteerId: cleanVolId,
+        volunteerName: cleanVolName,
+        volunteerNorm: normalizeVolText(cleanVolName),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const existing = readSubscriptions().filter(
+        (item) => item.endpoint !== nextEntry.endpoint
+      );
+      existing.push(nextEntry);
+      writeSubscriptions(existing);
+
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'Erro ao salvar subscrição Push.' });
+    }
+  });
+
+  app.post('/api/push/unsubscribe', (req, res) => {
+    try {
+      const { endpoint } = req.body ?? {};
+      if (typeof endpoint !== 'string' || !endpoint.trim()) {
+        res.status(400).json({ error: 'Endpoint obrigatório.' });
+        return;
+      }
+      const remaining = readSubscriptions().filter(
+        (item) => item.endpoint !== endpoint
+      );
+      writeSubscriptions(remaining);
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'Erro ao remover subscrição Push.' });
+    }
+  });
+
+  app.get('/api/push/stats', (_req, res) => {
+    const subs = readSubscriptions();
+    const volunteerNames = Array.from(
+      new Set(subs.map((s) => s.volunteerName).filter(Boolean))
+    );
+    res.json({
+      totalDevices: subs.length,
+      volunteerNames,
+    });
+  });
+
+  app.post('/api/push/send', async (req, res) => {
+    try {
+      const {
+        targetType = 'group',
+        volunteerId = '',
+        volunteerName = '',
+        title = 'KMC Barcelona',
+        body = '',
+        url = '/voluntario',
+        tag = 'kmc-aviso',
+      } = req.body ?? {};
+
+      if (typeof body !== 'string' || !body.trim()) {
+        res.status(400).json({ error: 'Mensagem da notificação é obrigatória.' });
+        return;
+      }
+
+      getVapidKeys();
+      const allSubs = readSubscriptions();
+      const targetId = String(volunteerId || '').trim();
+      const targetNorm = normalizeVolText(volunteerName);
+
+      const recipients =
+        targetType === 'group' || targetNorm === 'todos'
+          ? allSubs
+          : allSubs.filter((sub) => {
+              if (targetId && !targetId.startsWith('nome:') && sub.volunteerId === targetId) {
+                return true;
+              }
+              return Boolean(targetNorm) && sub.volunteerNorm === targetNorm;
+            });
+
+      if (recipients.length === 0) {
+        res.json({ ok: true, targeted: 0, sent: 0, failed: 0 });
+        return;
+      }
+
+      const safeTitle = String(title || 'KMC Barcelona').trim().slice(0, 140);
+      const safeBody = body.trim().slice(0, 500);
+      const safeUrl =
+        typeof url === 'string' && url.startsWith('/') ? url : '/voluntario';
+      const safeTag = String(tag || 'kmc-aviso').trim().slice(0, 64);
+
+      const payload = JSON.stringify({
+        title: safeTitle,
+        body: safeBody,
+        url: safeUrl,
+        tag: safeTag,
+      });
+
+      const expiredEndpoints = new Set<string>();
+      let sent = 0;
+      let failed = 0;
+
+      await Promise.all(
+        recipients.map(async (sub) => {
+          try {
+            await webpush.sendNotification(
+              {
+                endpoint: sub.endpoint,
+                expirationTime: sub.expirationTime ?? null,
+                keys: sub.keys,
+              },
+              payload,
+              { TTL: 86400, urgency: 'high' }
+            );
+            sent += 1;
+          } catch (err) {
+            failed += 1;
+            const statusCode =
+              typeof err === 'object' && err !== null && 'statusCode' in err
+                ? Number((err as { statusCode?: number }).statusCode)
+                : 0;
+            if (statusCode === 404 || statusCode === 410) {
+              expiredEndpoints.add(sub.endpoint);
+            }
+          }
+        })
+      );
+
+      if (expiredEndpoints.size > 0) {
+        const cleaned = allSubs.filter((s) => !expiredEndpoints.has(s.endpoint));
+        writeSubscriptions(cleaned);
+      }
+
+      res.json({
+        ok: true,
+        targeted: recipients.length,
+        sent,
+        failed,
+      });
+    } catch {
+      res.status(500).json({ error: 'Erro ao disparar notificações Push.' });
     }
   });
 

@@ -19,6 +19,7 @@ import { deleteRow, getTable, postSeguro, upsertConfigKey } from '../../services
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
 import { downloadAiPlanPng, getDefaultAiDayLabel } from '../../utils/planPngExport';
+import { sendPushNotification } from '../../utils/pushNotifications';
 
 interface GeneratedPlanTask {
   horario: string;
@@ -372,6 +373,16 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         }
         const merged = [...newCards, ...existing].slice(0, 40);
         await upsertConfigKey('ai_plannings', JSON.stringify(merged));
+        newCards.forEach((card) => {
+          void sendPushNotification({
+            targetType: card.volunteer === 'Todos' ? 'group' : 'individual',
+            volunteerName: card.volunteer,
+            title: 'KMC Barcelona · Novas atividades',
+            body: `${card.dayLabel || 'Planejamento'}: ${card.steps.length} atividade(s) publicada(s).`,
+            url: '/voluntario',
+            tag: `kmc-tasks-${card.volunteer}`,
+          });
+        });
       }
 
       setStatus({

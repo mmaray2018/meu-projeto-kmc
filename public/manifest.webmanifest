@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "KMC Barcelona — Voluntários",
+  "short_name": "KMC Vol",
+  "description": "Aplicação de gestão de atividades, programa semanal, horários e avisos para voluntários do KMC Barcelona.",
+  "start_url": "/voluntario",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#3E7480",
+  "background_color": "#F6F5F3",
+  "icons": [
+    {
+      "src": "/assets/aistudio/image_1b0281c3.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/image_addb95e9.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

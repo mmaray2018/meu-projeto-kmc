@@ -18,15 +18,22 @@ function supabaseHeaders(): Record<string, string> {
   };
 }
 
-export async function getTable<T>(table: string): Promise<T[]> {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
-    headers: supabaseHeaders(),
-    cache: 'no-store',
-  });
-  if (!res.ok) {
-    throw new Error(await res.text());
+export async function getTable<T>(table: string, timeoutMs = 10000): Promise<T[]> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
+      headers: supabaseHeaders(),
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(await res.text());
+    }
+    return (await res.json()) as T[];
+  } finally {
+    window.clearTimeout(timer);
   }
-  return (await res.json()) as T[];
 }
 
 export async function postSeguro<T>(

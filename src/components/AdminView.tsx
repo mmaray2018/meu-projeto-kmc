@@ -65,6 +65,11 @@ import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import { TRANSLATIONS } from '../i18n/translations';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
+import {
+  getPushStats,
+  sendPushNotification,
+  type PushStats,
+} from '../utils/pushNotifications';
 
 type AdminTab =
   | 'admin'
@@ -431,6 +436,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [msgGroupStatus, setMsgGroupStatus] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
+  const [sendPushEnabled, setSendPushEnabled] = useState<boolean>(true);
+  const [pushStats, setPushStats] = useState<PushStats>({
+    totalDevices: 0,
+    volunteerNames: [],
+  });
+
+  useEffect(() => {
+    if (abaAtual === 'mensagens') {
+      void getPushStats().then(setPushStats);
+    }
+  }, [abaAtual]);
 
   // Categories state
   const [cNome, setCNome] = useState('');
@@ -634,6 +650,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
           content: welcomeBody,
           is_group: false,
           type: 'individual',
+        });
+        void sendPushNotification({
+          targetType: 'individual',
+          volunteerId: v.id,
+          volunteerName: volName,
+          title: 'KMC Barcelona · Acesso aprovado',
+          body: welcomeBody,
+          url: '/voluntario',
+          tag: `kmc-welcome-${String(v.id)}`,
         });
       } catch {
         // Welcome message is secondary; approval succeeded
@@ -1015,16 +1040,36 @@ export const AdminView: React.FC<AdminViewProps> = ({
       return;
     }
     const v = volunteers.find((x) => String(x.id) === String(msgVolId));
+    const recipientName = v ? v.nome || v.name || '' : '';
+    const bodyText = msgIndText.trim();
     try {
       await postSeguro('mensagens', {
         volunteer_id: Number(msgVolId),
-        message: msgIndText.trim(),
-        content: msgIndText.trim(),
+        message: bodyText,
+        content: bodyText,
         is_group: false,
         type: 'individual',
-        recipient_name: v ? v.nome || v.name || '' : '',
+        recipient_name: recipientName,
       });
-      setMsgIndStatus({ ok: true, msg: '✅ Mensagem enviada!' });
+
+      let pushInfo = '';
+      if (sendPushEnabled) {
+        const pushRes = await sendPushNotification({
+          targetType: 'individual',
+          volunteerId: msgVolId,
+          volunteerName: recipientName,
+          title: 'KMC Barcelona · Novo aviso da Coordenação',
+          body: bodyText,
+          url: '/voluntario',
+          tag: `kmc-msg-${String(msgVolId)}`,
+        });
+        if (pushRes.sent > 0) {
+          pushInfo = ` · 📱 Push entregue em ${pushRes.sent} dispositivo(s)`;
+        }
+        void getPushStats().then(setPushStats);
+      }
+
+      setMsgIndStatus({ ok: true, msg: `✅ Mensagem enviada!${pushInfo}` });
       setMsgIndText('');
       await onReload();
     } catch (err) {
@@ -1041,15 +1086,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setMsgGroupStatus({ ok: false, msg: '⚠️ Escreva a mensagem.' });
       return;
     }
+    const bodyText = msgGroupText.trim();
     try {
       await postSeguro('mensagens', {
-        message: msgGroupText.trim(),
-        content: msgGroupText.trim(),
+        message: bodyText,
+        content: bodyText,
         is_group: true,
         type: 'group',
         recipient_name: 'Todos - Grupo',
       });
-      setMsgGroupStatus({ ok: true, msg: '✅ Mensagem enviada para todo o grupo!' });
+
+      let pushInfo = '';
+      if (sendPushEnabled) {
+        const pushRes = await sendPushNotification({
+          targetType: 'group',
+          title: 'KMC Barcelona · Aviso para Todos',
+          body: bodyText,
+          url: '/voluntario',
+          tag: 'kmc-msg-group',
+        });
+        if (pushRes.sent > 0) {
+          pushInfo = ` · 📱 Push entregue em ${pushRes.sent} dispositivo(s)`;
+        }
+        void getPushStats().then(setPushStats);
+      }
+
+      setMsgGroupStatus({
+        ok: true,
+        msg: `✅ Mensagem enviada para todo o grupo!${pushInfo}`,
+      });
       setMsgGroupText('');
       await onReload();
     } catch (err) {
@@ -3356,6 +3421,28 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
               <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4 sm:p-5">
                 <h2 className="text-base font-bold text-[#3E7480]">🔔 Enviar Mensagem</h2>
+
+                <div className="mt-3 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] px-3 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-[#1E2E2E]">
+                      📱 Web Push: {pushStats.totalDevices} dispositivo(s) ativo(s)
+                    </span>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#3E7480]">
+                      <input
+                        type="checkbox"
+                        checked={sendPushEnabled}
+                        onChange={(e) => setSendPushEnabled(e.target.checked)}
+                        className="h-4 w-4 accent-[#3E7480]"
+                      />
+                      <span>Notificar em segundo plano</span>
+                    </label>
+                  </div>
+                  {pushStats.volunteerNames.length > 0 && (
+                    <p className="mt-1 text-[11px] text-[#5A6E71]">
+                      Ativo em: {pushStats.volunteerNames.join(', ')}
+                    </p>
+                  )}
+                </div>
 
                 <div className="mt-3 mb-4 flex gap-2 border-b border-[#E6DDD6] pb-3">
                   <button
