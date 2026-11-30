@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { LangCode } from '../types';
 import { KMC_LOGO_PATH } from '../constants/programa';
+import { TRANSLATIONS } from '../i18n/translations';
 import { FlagIcon } from './FlagIcon';
 
 interface PortalEntryViewProps {
@@ -278,11 +279,13 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
 
         <footer className="mt-12 border-t border-[#E6DDD6] pt-6 text-center">
           <blockquote className="mx-auto max-w-xl font-display text-base font-medium leading-relaxed text-[#1E2E2E] sm:text-lg">
-            “El propósito de la meditación es pacificar y calmar la mente”
+            {TRANSLATIONS[lang]?.quoteText ?? TRANSLATIONS.pt.quoteText}
           </blockquote>
           <p className="mt-2 text-xs italic text-[#3E7480]">
-            Por el maestro de meditación budista ·{' '}
-            <span className="font-bold">venerable Gueshe Kelsang Gyatso Rimpoché</span>
+            {TRANSLATIONS[lang]?.quoteAuthorPrefix ?? TRANSLATIONS.pt.quoteAuthorPrefix} ·{' '}
+            <span className="font-bold">
+              {TRANSLATIONS[lang]?.quoteAuthorName ?? TRANSLATIONS.pt.quoteAuthorName}
+            </span>
           </p>
         </footer>
       </main>

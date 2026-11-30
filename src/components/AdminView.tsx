@@ -63,6 +63,12 @@ import { AdminAiTab } from './admin/AdminAiTab';
 import { AdminProgramaTab } from './admin/AdminProgramaTab';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import { WeeklyProgramme } from './WeeklyProgramme';
+import {
+  ADMIN_LOCALE_MAP,
+  ADMIN_TRAD,
+  DIA_LABELS,
+  FUNCAO_LABELS,
+} from '../i18n/adminTranslations';
 import { TRANSLATIONS } from '../i18n/translations';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
 import {
@@ -99,97 +105,6 @@ interface AdminViewProps {
   onSwitchToVolunteerApp: () => void;
   onSwitchToPortal?: () => void;
 }
-
-const ADMIN_TRAD: Record<LangCode, Record<string, string>> = {
-  pt: {
-    adminTab: 'Painel Geral',
-    volNav: 'Voluntários',
-    taskNav: 'Tarefas',
-    horNav: 'Horários',
-    progSemNav: 'Programa Semanal',
-    msgNav: 'Mensagens',
-    catTitle: 'Categorias',
-    contentsTitle: 'Conteúdos',
-    volPanelTab: 'Visão Voluntário',
-    volStat: 'Voluntários Ativos',
-    hoursStat: 'Horas este mês',
-    pendStat: 'Tarefas Pendentes',
-    doneStat: 'Tarefas Concluídas',
-    searchPh: '🔍 Buscar voluntário ou tarefa...',
-    noVol: 'Nenhum voluntário encontrado.',
-    noTasks: 'Nenhuma tarefa encontrada.',
-    noMsg: 'Nenhuma mensagem enviada ainda.',
-    noCat: 'Nenhuma categoria criada.',
-    noHor: 'Nenhum horário cadastrado.',
-    volAppBtn: 'App Voluntário',
-  },
-  es: {
-    adminTab: 'Panel General',
-    volNav: 'Voluntarios',
-    taskNav: 'Tareas',
-    horNav: 'Horarios',
-    progSemNav: 'Programa Semanal',
-    msgNav: 'Mensajes',
-    catTitle: 'Categorías',
-    contentsTitle: 'Contenidos',
-    volPanelTab: 'Vista Voluntario',
-    volStat: 'Voluntarios Activos',
-    hoursStat: 'Horas este mes',
-    pendStat: 'Tareas Pendientes',
-    doneStat: 'Tareas Completadas',
-    searchPh: '🔍 Buscar voluntario o tarea...',
-    noVol: 'Sin voluntarios.',
-    noTasks: 'Sin tareas.',
-    noMsg: 'Sin mensajes.',
-    noCat: 'Sin categorías.',
-    noHor: 'Sin horarios.',
-    volAppBtn: 'App Voluntario',
-  },
-  en: {
-    adminTab: 'Overview',
-    volNav: 'Volunteers',
-    taskNav: 'Tasks',
-    horNav: 'Timetables',
-    progSemNav: 'Weekly Programme',
-    msgNav: 'Messages',
-    catTitle: 'Categories',
-    contentsTitle: 'Contents',
-    volPanelTab: 'Volunteer View',
-    volStat: 'Active Volunteers',
-    hoursStat: 'Hours this month',
-    pendStat: 'Pending Tasks',
-    doneStat: 'Completed Tasks',
-    searchPh: '🔍 Search volunteer or task...',
-    noVol: 'No volunteers.',
-    noTasks: 'No tasks.',
-    noMsg: 'No messages.',
-    noCat: 'No categories.',
-    noHor: 'No timetables.',
-    volAppBtn: 'Volunteer App',
-  },
-  ca: {
-    adminTab: 'Panell General',
-    volNav: 'Voluntaris',
-    taskNav: 'Tasques',
-    horNav: 'Horaris',
-    progSemNav: 'Programa Setmanal',
-    msgNav: 'Missatges',
-    catTitle: 'Categories',
-    contentsTitle: 'Continguts',
-    volPanelTab: 'Vista Voluntari',
-    volStat: 'Voluntaris Actius',
-    hoursStat: 'Hores aquest mes',
-    pendStat: 'Tasques Pendents',
-    doneStat: 'Tasques Completades',
-    searchPh: '🔍 Cercar voluntari o tasca...',
-    noVol: 'Sense voluntaris.',
-    noTasks: 'Sense tasques.',
-    noMsg: 'Sense missatges.',
-    noCat: 'Sense categories.',
-    noHor: 'Sense horaris.',
-    volAppBtn: 'App Voluntari',
-  },
-};
 
 const LANG_OPTIONS: { code: LangCode; name: string }[] = [
   { code: 'pt', name: 'Português' },
@@ -285,6 +200,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
   };
   const tr = (key: string) => ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key;
+  const localeCode = ADMIN_LOCALE_MAP[lang] || 'pt-BR';
+  const trRole = (val?: string | null) => {
+    const raw = (val || '').trim();
+    if (!raw) return tr('volunteerRoleDefault');
+    return FUNCAO_LABELS[lang]?.[raw] || raw;
+  };
+  const trDay = (val?: string | null) => {
+    const raw = (val || '').trim();
+    if (!raw) return '—';
+    return DIA_LABELS[lang]?.[raw] || raw;
+  };
 
   const [abaAtual, setAbaAtual] = useState<AdminTab>('admin');
   const [taskSubtab, setTaskSubtab] = useState<TaskSubtab>('lista');
@@ -318,8 +244,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
       if (newlyDone.length > 0) {
         const first = newlyDone[0];
         setLiveBanner({
-          title: '✅ Tarefa concluída em tempo real!',
-          desc: `${first.titulo}${first.responsavel ? ` — por ${first.responsavel}` : ''}`,
+          title: tr('liveTaskDone'),
+          desc: `${first.titulo}${first.responsavel ? ` — ${tr('liveTaskBy')} ${first.responsavel}` : ''}`,
         });
         if (soundOnRef.current) void playBellChime();
       }
@@ -335,8 +261,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
       knownPendVolIdsRef.current = pendIds;
       if (newlyPend.length > 0) {
         setLiveBanner({
-          title: '⏳ Novo cadastro pendente!',
-          desc: newlyPend[0].nome || newlyPend[0].name || 'Novo voluntário',
+          title: tr('liveNewPending'),
+          desc: newlyPend[0].nome || newlyPend[0].name || tr('volunteerRoleDefault'),
         });
         if (soundOnRef.current) void playBellChime();
       }
@@ -352,13 +278,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
       if (newlyNotes.length > 0) {
         const n = newlyNotes[0];
         setLiveBanner({
-          title: `💬 Nota / Pedido de ${n.recipient_name || 'Voluntário'}`,
+          title: `${tr('liveNoteFrom')} ${n.recipient_name || tr('volunteerRoleDefault')}`,
           desc: n.message || n.content || '',
         });
         if (soundOnRef.current) void playBellChime();
       }
     }
-  }, [tasks, volunteers, messages]);
+  }, [tasks, volunteers, messages, lang]);
 
   const handleToggleSound = () => {
     unlockAudioContext();
@@ -550,12 +476,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
       .filter((tk) => !isTaskDone(tk))
       .slice(0, 8);
     const lines = [
-      `Olá ${nome}!`,
+      `${tr('waHello')} ${nome}!`,
       list.length > 0
-        ? `Atividades pendentes no KMC Barcelona:\n${list
+        ? `${tr('waPendingIntro')}\n${list
             .map((tk) => `• ${tk.hora_inicio ? `${tk.hora_inicio} ` : ''}${tk.titulo}`)
             .join('\n')}`
-        : 'Confira suas atividades no KMC Barcelona:',
+        : tr('waCheckIntro'),
       origin ? `Link: ${origin}/voluntario` : '',
     ].filter(Boolean);
     return buildWhatsAppUrl(tel, lines.join('\n\n'));
@@ -619,7 +545,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     } catch (err) {
       setVolStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao apagar.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errDelete')}`,
       });
     }
   };
@@ -666,13 +592,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
       setVolStatus({
         ok: true,
-        msg: `✅ ${volName} aprovado(a) e mensagem de boas-vindas enviada!`,
+        msg:
+          lang === 'es'
+            ? `✅ ¡${volName} aprobado/a y mensaje de bienvenida enviado!`
+            : lang === 'en'
+            ? `✅ ${volName} approved and welcome message sent!`
+            : lang === 'ca'
+            ? `✅ ${volName} aprovat/da i missatge de benvinguda enviat!`
+            : `✅ ${volName} aprovado(a) e mensagem de boas-vindas enviada!`,
       });
       await onReload();
     } catch (err) {
       setVolStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao aprovar.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errApprove')}`,
       });
     }
   };
@@ -704,7 +637,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveVolunteer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vNome.trim()) {
-      setVolStatus({ ok: false, msg: '⚠️ Preencha o nome.' });
+      setVolStatus({ ok: false, msg: tr('warnFillName') });
       return;
     }
     setSavingVol(true);
@@ -730,17 +663,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
       };
       if (editVolId != null) {
         await patchSeguro('voluntarios', editVolId, payload);
-        setVolStatus({ ok: true, msg: '✅ Voluntário atualizado!' });
+        setVolStatus({ ok: true, msg: tr('okVolUpdated') });
       } else {
         await postSeguro('voluntarios', payload);
-        setVolStatus({ ok: true, msg: '✅ Voluntário salvo!' });
+        setVolStatus({ ok: true, msg: tr('okVolSaved') });
       }
       cancelVolunteerEdit();
       await onReload();
     } catch (err) {
       setVolStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao guardar voluntário.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errSaveVol')}`,
       });
     } finally {
       setSavingVol(false);
@@ -753,12 +686,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
     const nova = base.toISOString().slice(0, 10);
     try {
       await patchSeguro('voluntarios', v.id, { data_saida: nova });
-      setVolStatus({ ok: true, msg: `✅ Renovado até ${nova}` });
+      setVolStatus({ ok: true, msg: `${tr('okRenewedUntil')} ${nova}` });
       await onReload();
     } catch (err) {
       setVolStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao renovar.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errRenew')}`,
       });
     }
   };
@@ -775,7 +708,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     } catch (err) {
       setTarStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao atualizar tarefa.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errUpdateTask')}`,
       });
     }
   };
@@ -836,7 +769,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tTitulo.trim()) {
-      setTarStatus({ ok: false, msg: '⚠️ Preencha o título.' });
+      setTarStatus({ ok: false, msg: tr('warnFillTitle') });
       return;
     }
     const existing = editTaskId != null ? tasks.find((x) => x.id === editTaskId) : undefined;
@@ -858,10 +791,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
     try {
       if (editTaskId != null) {
         await patchSeguro('tarefas', editTaskId, payload);
-        setTarStatus({ ok: true, msg: '✅ Atividade atualizada!' });
+        setTarStatus({ ok: true, msg: tr('okTaskUpdated') });
       } else {
         await postSeguro('tarefas', payload);
-        setTarStatus({ ok: true, msg: '✅ Atividade salva!' });
+        setTarStatus({ ok: true, msg: tr('okTaskSaved') });
       }
       resetTaskForm();
       await onReload();
@@ -869,14 +802,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
     } catch (err) {
       setTarStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao guardar tarefa.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errSaveTask')}`,
       });
     }
   };
 
   const handleQuickCategory = async () => {
     if (!cNomeRapido.trim()) {
-      setCatRapidoStatus({ ok: false, msg: '⚠️ Preenche o nome da categoria.' });
+      setCatRapidoStatus({ ok: false, msg: tr('warnFillCatName') });
       return;
     }
     try {
@@ -890,14 +823,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
       });
       setCatRapidoStatus({
         ok: true,
-        msg: `✅ Categoria '${cNomeRapido.trim()}' criada.`,
+        msg: `${tr('okCatCreated')} (${cNomeRapido.trim()})`,
       });
       setCNomeRapido('');
       await onReload();
     } catch (err) {
       setCatRapidoStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao criar categoria.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errCreateCat')}`,
       });
     }
   };
@@ -916,7 +849,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
     setTaskSubtab('nova');
     setTarStatus({
       ok: true,
-      msg: `✅ Modelo '${m.titulo}' carregado — escolha o voluntário e guarde.`,
+      msg:
+        lang === 'es'
+          ? `✅ Plantilla '${m.titulo}' cargada — elige el voluntario y guarda.`
+          : lang === 'en'
+          ? `✅ Template '${m.titulo}' loaded — pick a volunteer and save.`
+          : lang === 'ca'
+          ? `✅ Plantilla '${m.titulo}' carregada — tria el voluntari i desa.`
+          : `✅ Modelo '${m.titulo}' carregado — escolha o voluntário e salve.`,
     });
   };
 
@@ -936,14 +876,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
       });
       setAssignStatus({
         ok: true,
-        msg: `✅ "${m.titulo}" enviada para ${volName || 'Todos'}!`,
+        msg: `✅ "${m.titulo}" → ${volName || tr('allFilterWord')}`,
       });
       setQuickAssignModelo(null);
       await onReload();
     } catch (err) {
       setAssignStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao enviar tarefa.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errSendTask')}`,
       });
     }
   };
@@ -973,14 +913,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
       setSelectedBatchIndices(new Set());
       setAssignStatus({
         ok: true,
-        msg: `🚀 ${criadas} tarefa(s) criada(s) e sincronizada(s) em tempo real!`,
+        msg:
+          lang === 'es'
+            ? `🚀 ¡${criadas} tarea(s) creada(s) y sincronizada(s) en tiempo real!`
+            : lang === 'en'
+            ? `🚀 ${criadas} task(s) created and synced in real time!`
+            : lang === 'ca'
+            ? `🚀 ${criadas} tasca/ques creada/es i sincronitzada/es en temps real!`
+            : `🚀 ${criadas} tarefa(s) criada(s) e sincronizada(s) em tempo real!`,
       });
       await onReload();
       setTaskSubtab('lista');
     } catch (err) {
       setAssignStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao criar lote.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errBatch')}`,
       });
     }
   };
@@ -989,7 +936,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveHorario = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hTitulo.trim()) {
-      setHorStatus({ ok: false, msg: '⚠️ Preenche o título.' });
+      setHorStatus({ ok: false, msg: tr('warnFillTitle') });
       return;
     }
     try {
@@ -1005,13 +952,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
       if (horSubtitulo.trim() !== (conteudos.horarios_subtitle || '').trim()) {
         await upsertConfigKey('horarios_subtitle', horSubtitulo.trim());
       }
-      setHorStatus({ ok: true, msg: '✅ Horário guardado.' });
+      setHorStatus({ ok: true, msg: tr('okHorSaved') });
       setHTitulo('');
       await onReload();
     } catch (err) {
       setHorStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao guardar horário.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errSaveHor')}`,
       });
     }
   };
@@ -1019,12 +966,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveHorSubtitle = async () => {
     try {
       await upsertConfigKey('horarios_subtitle', horSubtitulo.trim());
-      setHorStatus({ ok: true, msg: '✅ Subtítulo dos horários publicado!' });
+      setHorStatus({ ok: true, msg: tr('okSubPublished') });
       await onReload();
     } catch (err) {
       setHorStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao publicar subtítulo.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errPubSub')}`,
       });
     }
   };
@@ -1035,7 +982,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     if (!msgVolId || !msgIndText.trim()) {
       setMsgIndStatus({
         ok: false,
-        msg: '⚠️ Escolha o voluntário e escreva a mensagem.',
+        msg: tr('warnChooseVolMsg'),
       });
       return;
     }
@@ -1064,18 +1011,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
           tag: `kmc-msg-${String(msgVolId)}`,
         });
         if (pushRes.sent > 0) {
-          pushInfo = ` · 📱 Push entregue em ${pushRes.sent} dispositivo(s)`;
+          pushInfo = ` · 📱 Push (${pushRes.sent})`;
         }
         void getPushStats().then(setPushStats);
       }
 
-      setMsgIndStatus({ ok: true, msg: `✅ Mensagem enviada!${pushInfo}` });
+      setMsgIndStatus({ ok: true, msg: `${tr('okMsgSent')}${pushInfo}` });
       setMsgIndText('');
       await onReload();
     } catch (err) {
       setMsgIndStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao enviar.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errSend')}`,
       });
     }
   };
@@ -1083,7 +1030,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSendGroupMsg = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!msgGroupText.trim()) {
-      setMsgGroupStatus({ ok: false, msg: '⚠️ Escreva a mensagem.' });
+      setMsgGroupStatus({ ok: false, msg: tr('warnWriteMsg') });
       return;
     }
     const bodyText = msgGroupText.trim();
@@ -1106,21 +1053,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
           tag: 'kmc-msg-group',
         });
         if (pushRes.sent > 0) {
-          pushInfo = ` · 📱 Push entregue em ${pushRes.sent} dispositivo(s)`;
+          pushInfo = ` · 📱 Push (${pushRes.sent})`;
         }
         void getPushStats().then(setPushStats);
       }
 
       setMsgGroupStatus({
         ok: true,
-        msg: `✅ Mensagem enviada para todo o grupo!${pushInfo}`,
+        msg: `${tr('okGroupMsgSent')}${pushInfo}`,
       });
       setMsgGroupText('');
       await onReload();
     } catch (err) {
       setMsgGroupStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao enviar.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errSend')}`,
       });
     }
   };
@@ -1129,7 +1076,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!cNome.trim()) {
-      setCatStatus({ ok: false, msg: '⚠️ Preencha o nome.' });
+      setCatStatus({ ok: false, msg: tr('warnFillName') });
       return;
     }
     try {
@@ -1141,14 +1088,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
         descricao: '',
         imagem_fundo: cImagem.trim() || null,
       });
-      setCatStatus({ ok: true, msg: '✅ Categoria criada!' });
+      setCatStatus({ ok: true, msg: tr('okCatCreated') });
       setCNome('');
       setCImagem('');
       await onReload();
     } catch (err) {
       setCatStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao criar categoria.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errCreateCat')}`,
       });
     }
   };
@@ -1169,12 +1116,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
           criadas++;
         }
       }
-      setCatStatus({ ok: true, msg: `✅ ${criadas} categoria(s) criada(s)!` });
+      setCatStatus({ ok: true, msg: `${tr('okCatCreated')} (${criadas})` });
       await onReload();
     } catch (err) {
       setCatStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao criar categorias padrão.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errDefaultCats')}`,
       });
     }
   };
@@ -1187,12 +1134,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
       await upsertConfigKey('recomendacoes', ctRecomendacoes);
       await upsertConfigKey('nota', ctNota);
       await upsertConfigKey('horarios_subtitle', horSubtitulo);
-      setCtStatus({ ok: true, msg: '✅ Conteúdos publicados!' });
+      setCtStatus({ ok: true, msg: tr('okContentsPublished') });
       await onReload();
     } catch (err) {
       setCtStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao publicar conteúdos.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errPubContents')}`,
       });
     }
   };
@@ -1368,12 +1315,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
             {copiedVolLink ? (
               <>
                 <Check className="h-3.5 w-3.5 text-[#FAB80E]" />
-                <span>Link copiado!</span>
+                <span>{tr('linkCopied')}</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" />
-                <span>Copiar Link Voluntário</span>
+                <span>{tr('copyVolLink')}</span>
               </>
             )}
           </button>
@@ -1392,7 +1339,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-white/90 transition-colors hover:bg-black/25"
             >
               <Home className="h-3.5 w-3.5" />
-              <span>Portal Inicial</span>
+              <span>{tr('portalHome')}</span>
             </button>
           )}
           <div className="flex items-center gap-2.5 px-1 pt-1">
@@ -1401,7 +1348,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
             <div>
               <b className="block text-xs">KMC Barcelona</b>
-              <small className="text-[11px] text-white/80">Admin • Tempo Real</small>
+              <small className="text-[11px] text-white/80">{tr('adminRealtime')}</small>
             </div>
           </div>
         </div>
@@ -1418,7 +1365,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-2 text-xs font-bold text-white lg:hidden"
             >
               <Menu className="h-4 w-4" />
-              <span>Menu</span>
+              <span>{tr('menuBtn')}</span>
             </button>
             <img
               src={KMC_LOGO_PATH}
@@ -1434,7 +1381,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#5A6E71]">
                 <span>
-                  {new Date().toLocaleDateString('pt-PT', {
+                  {new Date().toLocaleDateString(localeCode, {
                     day: 'numeric',
                     month: 'short',
                     year: 'numeric',
@@ -1448,8 +1395,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   }`}
                 >
                   {syncError
-                    ? 'Erro de ligação'
-                    : `● Tempo real (${lastSyncTime || '...'})`}
+                    ? tr('connError')
+                    : `${tr('realtimeLabel')} (${lastSyncTime || '...'})`}
                 </span>
               </div>
             </div>
@@ -1491,7 +1438,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
             >
               {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">
-                {soundOn ? 'Som ativo' : 'Som mudo'}
+                {soundOn ? tr('soundOn') : tr('soundOff')}
               </span>
             </button>
 
@@ -1501,7 +1448,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
             >
               <RefreshCw className="h-3.5 w-3.5 text-[#3E7480]" />
-              <span className="hidden sm:inline">Atualizar</span>
+              <span className="hidden sm:inline">{tr('refreshBtn')}</span>
             </button>
           </div>
         </header>
@@ -1566,7 +1513,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   }}
                   className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
                 >
-                  Ver Tarefas
+                  {tr('viewTasksBtn')}
                 </button>
                 <button
                   type="button"
@@ -1582,7 +1529,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {/* TAB 1: PAINEL GERAL */}
           {abaAtual === 'admin' && (
             <div className="space-y-5">
-              {/* 4 Unified Stats (including Horas este mês from Admin_157f33b0) */}
+              {/* 4 Unified Stats */}
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
                   <div className="text-xs font-bold text-[#5A6E71]">{tr('volStat')}</div>
@@ -1591,8 +1538,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                   <div className="text-xs text-[#5A6E71]">
                     {pendingVolunteers.length
-                      ? `${pendingVolunteers.length} pendente(s) de aprovação`
-                      : 'Todos aprovados'}
+                      ? `${pendingVolunteers.length} ${tr('pendingApprovalSuffix')}`
+                      : tr('allApproved')}
                   </div>
                 </div>
 
@@ -1602,7 +1549,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {doneTasks.length * 3}h
                   </div>
                   <div className="text-xs text-[#5A6E71]">
-                    {doneTasks.length} tarefas × 3h
+                    {doneTasks.length} {tr('tasksX3h')}
                   </div>
                 </div>
 
@@ -1611,7 +1558,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <div className="my-1 text-3xl font-extrabold text-[#B37E00] tabular-nums">
                     {openTasks.length}
                   </div>
-                  <div className="text-xs text-[#5A6E71]">{tasks.length} tarefa(s) no total</div>
+                  <div className="text-xs text-[#5A6E71]">
+                    {tasks.length} {tr('totalTasksSuffix')}
+                  </div>
                 </div>
 
                 <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
@@ -1619,7 +1568,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <div className="my-1 text-3xl font-extrabold text-[#1E6B3A] tabular-nums">
                     {doneTasks.length}
                   </div>
-                  <div className="text-xs text-[#5A6E71]">{donePercent}% concluídas</div>
+                  <div className="text-xs text-[#5A6E71]">
+                    {donePercent}
+                    {tr('donePctSuffix')}
+                  </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEAE6]">
                     <div
                       className="h-full bg-gradient-to-r from-[#3E7480] to-[#FAB80E] transition-all"
@@ -1639,35 +1591,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   }}
                   className="min-h-[38px] cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69]"
                 >
-                  ✨ Criar com IA
+                  {tr('createWithAi')}
                 </button>
                 <button
                   type="button"
                   onClick={openNewTask}
                   className="min-h-[38px] cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#e5a80b]"
                 >
-                  + Nova Tarefa
+                  {tr('newTaskBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => menuGo('voluntarios')}
                   className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                 >
-                  Voluntários
+                  {tr('volNav')}
                 </button>
                 <button
                   type="button"
                   onClick={() => menuGo('horarios')}
                   className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                 >
-                  Horários
+                  {tr('horNav')}
                 </button>
                 <button
                   type="button"
                   onClick={() => menuGo('tarefas-semanais')}
                   className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                 >
-                  Programa Semanal
+                  {tr('progSemNav')}
                 </button>
               </div>
 
@@ -1675,9 +1627,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               {(arrivalDepartureRadar.arriving.length > 0 ||
                 arrivalDepartureRadar.leaving.length > 0) && (
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4">
-                  <h2 className="text-sm font-bold text-[#3E7480]">
-                    Radar de Chegadas e Saídas
-                  </h2>
+                  <h2 className="text-sm font-bold text-[#3E7480]">{tr('radarTitle')}</h2>
                   <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {arrivalDepartureRadar.arriving.map((v) => {
                       const d = diasRestantes(v.data_entrada);
@@ -1691,10 +1641,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             <b className="text-[#1E2E2E]">{v.nome || v.name}</b>
                             <div className="text-emerald-900">
                               {d === 0
-                                ? 'Chega hoje'
+                                ? tr('arrivesToday')
                                 : d === 1
-                                ? 'Chega amanhã'
-                                : `Chegada: ${v.data_entrada}`}
+                                ? tr('arrivesTomorrow')
+                                : `${tr('arrivalLabel')} ${v.data_entrada}`}
                             </div>
                           </div>
                           {waUrl && (
@@ -1722,10 +1672,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             <b className="text-[#1E2E2E]">{v.nome || v.name}</b>
                             <div className="text-amber-900">
                               {d !== null && d < 0
-                                ? `Saída vencida (${v.data_saida})`
+                                ? `${tr('exitExpired')} (${v.data_saida})`
                                 : d === 0
-                                ? 'Sai hoje'
-                                : `Sai em ${d} dia(s) (${v.data_saida})`}
+                                ? tr('leavesToday')
+                                : `${tr('leavesInDaysPrefix')} ${d} ${tr('leavesInDaysMid')} (${v.data_saida})`}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5">
@@ -1734,7 +1684,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               onClick={() => void handleRenewVolunteer(v)}
                               className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-[#1E2E2E]"
                             >
-                              +30 dias
+                              {tr('plus30Days')}
                             </button>
                             {waUrl && (
                               <a
@@ -1759,14 +1709,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h2 className="text-sm font-bold text-[#3E7480]">
-                      Avisos e Pedidos dos Voluntários ({volFeedbackMessages.length})
+                      {tr('volNotesTitle')} ({volFeedbackMessages.length})
                     </h2>
                     <button
                       type="button"
                       onClick={() => menuGo('mensagens')}
                       className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1 text-xs font-bold"
                     >
-                      Ver em Mensagens
+                      {tr('viewInMessages')}
                     </button>
                   </div>
                   <div className="space-y-2">
@@ -1779,7 +1729,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       const waReply = senderVol
                         ? buildWhatsAppUrl(
                             senderVol.telefone || senderVol.whatsapp,
-                            `Olá ${senderVol.nome || senderVol.name || ''}, recebi seu aviso: "${m.message || m.content || ''}". `
+                            `Olá ${senderVol.nome || senderVol.name || ''}: "${m.message || m.content || ''}" `
                           )
                         : '';
                       return (
@@ -1788,10 +1738,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-2.5 text-xs"
                         >
                           <div className="min-w-0 flex-1">
-                            <b className="text-[#1E2E2E]">{m.recipient_name || 'Voluntário'}</b>
+                            <b className="text-[#1E2E2E]">
+                              {m.recipient_name || tr('volunteerRoleDefault')}
+                            </b>
                             {m.created_at && (
                               <span className="ml-1.5 text-[11px] text-[#5A6E71]">
-                                · {new Date(m.created_at).toLocaleString('pt-PT')}
+                                · {new Date(m.created_at).toLocaleString(localeCode)}
                               </span>
                             )}
                             <p className="mt-0.5 text-[#384B4E]">{m.message || m.content}</p>
@@ -1804,7 +1756,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 rel="noopener noreferrer"
                                 className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                               >
-                                💬 Responder
+                                {tr('replyBtn')}
                               </a>
                             )}
                             <button
@@ -1812,7 +1764,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               onClick={() => void execDelete('mensagens', m.id)}
                               className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E]"
                             >
-                              Resolver
+                              {tr('resolveBtn')}
                             </button>
                           </div>
                         </div>
@@ -1828,18 +1780,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h2 className="text-sm font-bold text-[#3E7480]">
-                        Resumo de Hoje — Por Voluntário
+                        {tr('todaySummaryTitle')}
                       </h2>
-                      <p className="text-xs text-[#5A6E71]">
-                        Acompanhe quem ainda tem tarefas pendentes hoje e envie a escala por WhatsApp.
-                      </p>
+                      <p className="text-xs text-[#5A6E71]">{tr('todaySummaryDesc')}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setTodayOnlyPending((prev) => !prev)}
                       className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
                     >
-                      {todayOnlyPending ? 'Mostrar todos de hoje' : 'Só pendentes de hoje'}
+                      {todayOnlyPending ? tr('showAllToday') : tr('onlyPendingToday')}
                     </button>
                   </div>
                   <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
@@ -1857,7 +1807,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <div className="flex items-center justify-between gap-2">
                                 <b className="text-sm text-[#1E2E2E]">{nome}</b>
                                 <span className="font-mono font-bold text-[#3E7480] tabular-nums">
-                                  {doneToday.length}/{todayTasks.length} feitas
+                                  {doneToday.length}/{todayTasks.length} {tr('doneCountWord')}
                                 </span>
                               </div>
                               {pendingToday.length > 0 ? (
@@ -1870,13 +1820,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   ))}
                                   {pendingToday.length > 4 && (
                                     <li className="text-[#5A6E71]">
-                                      +{pendingToday.length - 4} tarefa(s)...
+                                      +{pendingToday.length - 4} {tr('tasksProgressWord')}...
                                     </li>
                                   )}
                                 </ul>
                               ) : (
                                 <p className="mt-1 font-semibold text-emerald-800">
-                                  Tudo concluído hoje.
+                                  {tr('allDoneToday')}
                                 </p>
                               )}
                             </div>
@@ -1888,7 +1838,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   rel="noopener noreferrer"
                                   className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                                 >
-                                  💬 Enviar no WhatsApp
+                                  {tr('sendWhatsappBtn')}
                                 </a>
                               )}
                               <button
@@ -1899,7 +1849,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 }}
                                 className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 font-bold text-[#3E7480]"
                               >
-                                Ver Painel
+                                {tr('viewPanelBtn')}
                               </button>
                             </div>
                           </div>
@@ -1914,14 +1864,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h2 className="text-base font-bold text-[#3E7480]">
-                      ⏳ Cadastros Aguardando Aprovação ({pendingVolunteers.length})
+                      {tr('pendingSignupsTitle')} ({pendingVolunteers.length})
                     </h2>
                     <button
                       type="button"
                       onClick={() => menuGo('voluntarios')}
                       className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                     >
-                      Gerir em Voluntários →
+                      {tr('manageInVols')}
                     </button>
                   </div>
                   <div className="space-y-2">
@@ -1933,7 +1883,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <div>
                           <b className="text-sm">⏳ {v.nome || v.name || '—'}</b>
                           <div className="text-xs text-[#5A6E71]">
-                            {v.funcao || 'Voluntário'}
+                            {trRole(v.funcao)}
                             {v.telefone ? ` • ${v.telefone}` : ''}
                           </div>
                         </div>
@@ -1942,7 +1892,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           onClick={() => void handleApproveVolunteer(v)}
                           className="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800"
                         >
-                          ✅ Aprovar
+                          {tr('approveBtn')}
                         </button>
                       </div>
                     ))}
@@ -1955,18 +1905,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h2 className="text-base font-bold text-[#3E7480]">
-                      ✅ Concluídas Recentemente
+                      {tr('recentDoneTitle')}
                     </h2>
                     <button
                       type="button"
                       onClick={() => menuGo('atividades')}
                       className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                     >
-                      Ver todas →
+                      {tr('viewAllArrow')}
                     </button>
                   </div>
                   {doneTasks.length === 0 ? (
-                    <p className="text-xs text-[#5A6E71]">Nenhuma tarefa concluída ainda.</p>
+                    <p className="text-xs text-[#5A6E71]">{tr('noDoneYet')}</p>
                   ) : (
                     <div className="space-y-2">
                       {doneTasks.slice(0, 6).map((x) => {
@@ -1994,9 +1944,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 </span>
                                 <b className="block text-sm">{x.titulo}</b>
                                 <span className="text-xs text-[#5A6E71]">
-                                  👤 {x.responsavel || 'Todos'}
+                                  👤 {x.responsavel || tr('allFilterWord')}
                                   {x.updated_at
-                                    ? ` • ${new Date(x.updated_at).toLocaleDateString('pt-PT')}`
+                                    ? ` • ${new Date(x.updated_at).toLocaleDateString(localeCode)}`
                                     : ''}
                                 </span>
                               </div>
@@ -2006,7 +1956,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               onClick={() => void handleToggleTask(x)}
                               className="shrink-0 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
                             >
-                              ↩ Reabrir
+                              {tr('reopenBtn')}
                             </button>
                           </div>
                         );
@@ -2018,20 +1968,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4">
                   <div className="mb-2 flex items-center justify-between">
                     <h2 className="text-base font-bold text-[#3E7480]">
-                      ⏳ Aguardando Conclusão
+                      {tr('awaitingDoneTitle')}
                     </h2>
                     <button
                       type="button"
                       onClick={openNewTask}
                       className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                     >
-                      + Nova Tarefa
+                      {tr('newTaskBtn')}
                     </button>
                   </div>
                   {openTasks.length === 0 ? (
-                    <p className="text-xs text-[#5A6E71]">
-                      Todas as tarefas estão concluídas! 🎉
-                    </p>
+                    <p className="text-xs text-[#5A6E71]">{tr('allTasksDoneMsg')}</p>
                   ) : (
                     <div className="space-y-2">
                       {openTasks.slice(0, 6).map((x) => {
@@ -2059,7 +2007,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 </span>
                                 <b className="block text-sm">{x.titulo}</b>
                                 <span className="text-xs text-[#5A6E71]">
-                                  👤 {x.responsavel || 'Todos'}
+                                  👤 {x.responsavel || tr('allFilterWord')}
                                   {x.data_limite || x.data
                                     ? ` • 📅 ${x.data_limite || x.data}`
                                     : ''}
@@ -2072,7 +2020,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               onClick={() => void handleToggleTask(x)}
                               className="shrink-0 cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800"
                             >
-                              ✅ Concluir
+                              {tr('completeBtn')}
                             </button>
                           </div>
                         );
@@ -2090,12 +2038,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
               {pendingVolunteers.length > 0 && (
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4 sm:p-5">
                   <h2 className="text-base font-bold text-[#3E7480]">
-                    ⏳ Cadastros Pendentes ({pendingVolunteers.length})
+                    {tr('pendingRegTitle')} ({pendingVolunteers.length})
                   </h2>
-                  <p className="mt-1 text-xs text-[#5A6E71]">
-                    Novos voluntários que enviaram cadastro pelo app. Aprove para liberar acesso
-                    imediato.
-                  </p>
+                  <p className="mt-1 text-xs text-[#5A6E71]">{tr('pendingRegDesc')}</p>
                   <div className="mt-3 space-y-2.5">
                     {pendingVolunteers.map((v) => {
                       const nome = v.nome || v.name || '—';
@@ -2117,22 +2062,22 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             {v.email ? ` • ${v.email}` : ''}
                           </div>
                           <div className="text-xs text-[#5A6E71]">
-                            📥 Entrada: {v.data_entrada || '—'} • Função:{' '}
-                            {v.funcao || 'Voluntário'}
+                            {tr('entryPrefix')} {v.data_entrada || '—'} • {tr('roleLabel')}{' '}
+                            {trRole(v.funcao)}
                           </div>
                           {(fotoPerfil || fotoDoc) && (
                             <div className="mt-2 flex flex-wrap gap-2.5">
                               {fotoPerfil && (
                                 <img
                                   src={fotoPerfil}
-                                  alt="Foto perfil"
+                                  alt={nome}
                                   className="h-20 w-20 rounded-xl border border-[#E6DDD6] object-cover"
                                 />
                               )}
                               {fotoDoc && (
                                 <img
                                   src={fotoDoc}
-                                  alt="Documento"
+                                  alt={nome}
                                   className="h-20 w-32 rounded-xl border border-[#E6DDD6] object-cover"
                                 />
                               )}
@@ -2144,7 +2089,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               onClick={() => void handleApproveVolunteer(v)}
                               className="cursor-pointer rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800"
                             >
-                              ✅ Aprovar Acesso
+                              {tr('approveAccessBtn')}
                             </button>
                             {confirmDeleteKey === delKey ? (
                               <>
@@ -2153,14 +2098,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   onClick={() => void execDelete('voluntarios', v.id)}
                                   className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
                                 >
-                                  Confirmar rejeição
+                                  {tr('confirmReject')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteKey(null)}
                                   className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                                 >
-                                  Cancelar
+                                  {tr('cancelBtn')}
                                 </button>
                               </>
                             ) : (
@@ -2169,7 +2114,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() => setConfirmDeleteKey(delKey)}
                                 className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
                               >
-                                ✕ Rejeitar
+                                {tr('rejectBtn')}
                               </button>
                             )}
                           </div>
@@ -2184,7 +2129,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {/* Volunteer List */}
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5 lg:col-span-7">
                   <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#3E7480]">📋 Voluntários</h2>
+                    <h2 className="text-base font-bold text-[#3E7480]">{tr('volsListTitle')}</h2>
                     <span className="rounded-lg bg-[#EAF2F4] px-2.5 py-0.5 text-xs font-extrabold text-[#3E7480]">
                       {filteredVolunteers.length}
                     </span>
@@ -2193,7 +2138,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     type="text"
                     value={searchVol}
                     onChange={(e) => setSearchVol(e.target.value)}
-                    placeholder="🔍 Pesquisar voluntário..."
+                    placeholder={tr('searchVolPh')}
                     className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                   />
 
@@ -2227,7 +2172,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <div className="min-w-0 flex-1">
                                 <b className="text-sm">{nome}</b>
                                 <div className="text-xs text-[#5A6E71]">
-                                  {v.funcao || 'Voluntário'}
+                                  {trRole(v.funcao)}
                                   {tel ? ` • ${tel}` : ''}
                                   {v.email ? ` • ${v.email}` : ''}
                                 </div>
@@ -2238,8 +2183,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   />
                                 </div>
                                 <div className="mt-1 text-xs text-[#5A6E71]">
-                                  {feitas}/{minhas.length} tarefas ({perc}%)
-                                  {dias !== null ? ` • ⏳ ${dias} dias restantes` : ''}
+                                  {feitas}/{minhas.length} {tr('tasksProgressWord')} ({perc}%)
+                                  {dias !== null ? ` • ⏳ ${dias} ${tr('daysLeftSuffix')}` : ''}
                                 </div>
                               </div>
                             </div>
@@ -2260,14 +2205,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() => startEditVolunteer(v)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
                               >
-                                ✏️ Editar
+                                {tr('editBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => void handleRenewVolunteer(v)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
                               >
-                                🔄 +30 dias
+                                🔄 {tr('plus30Days')}
                               </button>
                               {confirmDeleteKey === delKey ? (
                                 <>
@@ -2276,14 +2221,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     onClick={() => void execDelete('voluntarios', v.id)}
                                     className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-800"
                                   >
-                                    Confirmar apagar
+                                    {tr('confirmDeleteBtn')}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteKey(null)}
                                     className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
                                   >
-                                    Cancelar
+                                    {tr('cancelBtn')}
                                   </button>
                                 </>
                               ) : (
@@ -2309,19 +2254,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5 lg:col-span-5"
                 >
                   <h2 className="text-base font-bold text-[#3E7480]">
-                    {editVolId != null ? '✏️ Editar Voluntário' : '➕ Novo Voluntário'}
+                    {editVolId != null ? tr('editVolTitle') : tr('newVolTitle')}
                   </h2>
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">Nome *</label>
+                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('nameLabel')}</label>
                   <input
                     type="text"
                     value={vNome}
                     onChange={(e) => setVNome(e.target.value)}
-                    placeholder="Ex: Maria Silva"
+                    placeholder={tr('namePh')}
                     className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                   />
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">Função *</label>
+                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('roleReqLabel')}</label>
                   <select
                     value={vFuncao}
                     onChange={(e) => setVFuncao(e.target.value)}
@@ -2329,7 +2274,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   >
                     {FUNCAO_OPTIONS.map((f) => (
                       <option key={f} value={f}>
-                        {f}
+                        {trRole(f)}
                       </option>
                     ))}
                   </select>
@@ -2337,7 +2282,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-bold">
-                        Telefone / WhatsApp
+                        {tr('phoneWaLabel')}
                       </label>
                       <input
                         type="text"
@@ -2348,7 +2293,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold">Email (opcional)</label>
+                      <label className="mb-1 block text-xs font-bold">{tr('emailOptLabel')}</label>
                       <input
                         type="email"
                         value={vEmail}
@@ -2361,7 +2306,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                   <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold">Data de Entrada</label>
+                      <label className="mb-1 block text-xs font-bold">{tr('entryDateLabel')}</label>
                       <input
                         type="date"
                         value={vEntrada}
@@ -2370,7 +2315,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold">Data de Saída</label>
+                      <label className="mb-1 block text-xs font-bold">{tr('exitDateLabel')}</label>
                       <input
                         type="date"
                         value={vSaida}
@@ -2380,7 +2325,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </div>
                   </div>
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">Foto (opcional)</label>
+                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('photoOptLabel')}</label>
                   <input
                     type="file"
                     accept="image/*"
@@ -2388,12 +2333,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
                   />
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">Notas</label>
+                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('notesLabel')}</label>
                   <input
                     type="text"
                     value={vNotas}
                     onChange={(e) => setVNotas(e.target.value)}
-                    placeholder="Ex: Só fins de semana"
+                    placeholder={tr('notesPh')}
                     className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                   />
 
@@ -2403,10 +2348,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     className="mt-4 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-sm font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
                   >
                     {savingVol
-                      ? 'A salvar...'
+                      ? tr('savingBtn')
                       : editVolId != null
-                      ? '💾 Guardar Alterações'
-                      : '✅ Salvar Voluntário'}
+                      ? tr('saveChangesBtn')
+                      : tr('saveVolBtn')}
                   </button>
                   {editVolId != null && (
                     <button
@@ -2414,7 +2359,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       onClick={cancelVolunteerEdit}
                       className="mt-2 min-h-[38px] w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-bold"
                     >
-                      Cancelar edição
+                      {tr('cancelEditBtn')}
                     </button>
                   )}
 
@@ -2440,12 +2385,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DDD6] border-l-4 border-l-[#FAB80E] bg-gradient-to-br from-white to-[#FFFBF0] p-4">
                 <div>
                   <h2 className="text-base font-bold text-[#1E2E2E]">
-                    Gestão de Tarefas &amp; IA
+                    {tr('tasksMgmtTitle')}
                   </h2>
-                  <p className="text-xs text-[#5A6E71]">
-                    Crie por voz/texto com IA, selecione categorias por ícones ou atribua da
-                    biblioteca com horários opcionais.
-                  </p>
+                  <p className="text-xs text-[#5A6E71]">{tr('tasksMgmtDesc')}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -2453,21 +2395,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onClick={() => setTaskSubtab('ia')}
                     className="cursor-pointer rounded-xl bg-[#31B9B0] px-3 py-2 text-xs font-bold text-white"
                   >
-                    ✨ Criar com IA
+                    {tr('createWithAi')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setTaskSubtab('biblio')}
                     className="cursor-pointer rounded-xl bg-[#3E7480] px-3 py-2 text-xs font-bold text-white"
                   >
-                    ⚡ Biblioteca
+                    {tr('libraryBtn')}
                   </button>
                   <button
                     type="button"
                     onClick={openNewTask}
                     className="cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-2 text-xs font-bold text-[#1E2E2E]"
                   >
-                    + Nova Tarefa
+                    {tr('newTaskBtn')}
                   </button>
                 </div>
               </div>
@@ -2476,10 +2418,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <div className="mb-4 flex flex-wrap gap-2 border-b border-[#E6DDD6] pb-3">
                   {(
                     [
-                      { id: 'lista', label: '📋 Lista de Tarefas' },
-                      { id: 'ia', label: '✨ IA Criar Tudo + Figura' },
-                      { id: 'nova', label: '✍️ Criar / Editar Tarefa' },
-                      { id: 'biblio', label: '⚡ Biblioteca Semi-Automática' },
+                      { id: 'lista', label: tr('subLista') },
+                      { id: 'ia', label: tr('subIa') },
+                      { id: 'nova', label: tr('subNova') },
+                      { id: 'biblio', label: tr('subBiblio') },
                     ] as const
                   ).map((sub) => (
                     <button
@@ -2506,16 +2448,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onChange={(e) => setFilterStatus(e.target.value)}
                         className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
                       >
-                        <option value="">Todas as tarefas</option>
-                        <option value="pendente">⏳ Apenas Pendentes</option>
-                        <option value="concluida">✅ Apenas Concluídas</option>
+                        <option value="">{tr('allTasksOpt')}</option>
+                        <option value="pendente">{tr('onlyPendingOpt')}</option>
+                        <option value="concluida">{tr('onlyDoneOpt')}</option>
                       </select>
                       <select
                         value={filterCat}
                         onChange={(e) => setFilterCat(e.target.value)}
                         className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
                       >
-                        <option value="">Todas as categorias</option>
+                        <option value="">{tr('allCatsOpt')}</option>
                         {allCategoryNames.map((c) => (
                           <option key={c} value={c}>
                             {c}
@@ -2527,7 +2469,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onChange={(e) => setFilterVol(e.target.value)}
                         className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
                       >
-                        <option value="">Todos os voluntários</option>
+                        <option value="">{tr('allVolsOpt')}</option>
                         {activeVolunteers.map((v) => {
                           const n = v.nome || v.name || '';
                           return (
@@ -2541,7 +2483,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         type="text"
                         value={searchTask}
                         onChange={(e) => setSearchTask(e.target.value)}
-                        placeholder="🔍 Pesquisar tarefa..."
+                        placeholder={tr('searchTaskPh')}
                         className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
                       />
                     </div>
@@ -2586,7 +2528,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     </span>
                                     <b className="block text-sm">{x.titulo}</b>
                                     <div className="mt-0.5 text-xs text-[#5A6E71]">
-                                      👤 {x.responsavel || 'Todos'}
+                                      👤 {x.responsavel || tr('allFilterWord')}
                                       {x.data_limite || x.data
                                         ? ` • 📅 ${x.data_limite || x.data}`
                                         : ''}
@@ -2606,7 +2548,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
                                   }`}
                                 >
-                                  {done ? '✅ Concluída' : '⏳ Pendente'}
+                                  {done ? tr('doneStatusBadge') : tr('pendingStatusBadge')}
                                 </span>
                               </div>
                               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -2619,14 +2561,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       : 'border-emerald-200 bg-emerald-50 text-emerald-800'
                                   }`}
                                 >
-                                  {done ? '↩️ Reabrir' : '✅ Concluir'}
+                                  {done ? tr('reopenAction') : tr('completeBtn')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => startEditTask(x)}
                                   className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                                 >
-                                  <Pencil className="mr-1 inline h-3 w-3" /> Editar
+                                  <Pencil className="mr-1 inline h-3 w-3" />{' '}
+                                  {tr('editBtn').replace('✏️ ', '')}
                                 </button>
                                 {confirmDeleteKey === delKey ? (
                                   <>
@@ -2635,14 +2578,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       onClick={() => void execDelete('tarefas', x.id)}
                                       className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
                                     >
-                                      Confirmar apagar
+                                      {tr('confirmDeleteBtn')}
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => setConfirmDeleteKey(null)}
                                       className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                                     >
-                                      Cancelar
+                                      {tr('cancelBtn')}
                                     </button>
                                   </>
                                 ) : (
@@ -2670,6 +2613,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     tasks={tasks}
                     publishedPlannings={publishedPlannings}
                     planTemplates={planTemplates}
+                    lang={lang}
                     onReload={onReload}
                   />
                 )}
@@ -2679,8 +2623,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <div className="space-y-6">
                     <form onSubmit={handleSaveTask} className="space-y-3">
                       <div className="text-xs font-bold text-[#3E7480]">
-                        ⚡ Modelos em 1 clique (escolha um modelo rápido ou selecione a categoria
-                        pelo ícone):
+                        {tr('modelsOneClick')}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {[0, 1, 6, 9, 13, 12, 14, 3, 20].map((idx) => {
@@ -2707,7 +2650,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </div>
 
                       <label className="block text-xs font-bold">
-                        Escolha a Categoria pelo Ícone *
+                        {tr('chooseCatByIcon')}
                       </label>
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
                         {TASK_CATEGORY_CARDS.map((card) => {
@@ -2744,13 +2687,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                       <div>
                         <label className="mb-1 block text-xs font-bold">
-                          Título da atividade *
+                          {tr('taskTitleLabel')}
                         </label>
                         <input
                           type="text"
                           value={tTitulo}
                           onChange={(e) => handleTaskTitleChange(e.target.value)}
-                          placeholder="Ex: Limpiar Templo, Ayudante Cocina, Baños..."
+                          placeholder={tr('taskTitlePh')}
                           className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                         />
                       </div>
@@ -2769,7 +2712,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         />
                         <div className="min-w-0 flex-1">
                           <span className="block text-[10.5px] font-extrabold text-[#3E7480] uppercase">
-                            ✨ Ícone automático ({currentTaskVisual.emoji})
+                            {tr('autoIconLabel')} ({currentTaskVisual.emoji})
                           </span>
                           <b className="block text-xs">{currentTaskVisual.label}</b>
                           <p className="text-xs text-[#5A6E71]">
@@ -2781,7 +2724,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Categoria selecionada
+                            {tr('selectedCatLabel')}
                           </label>
                           <select
                             value={tCategoria}
@@ -2791,7 +2734,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             }}
                             className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                           >
-                            <option value="">-- Sem categoria --</option>
+                            <option value="">{tr('noCategoryOpt')}</option>
                             {allCategoryNames.map((c) => (
                               <option key={c} value={c}>
                                 {c}
@@ -2801,13 +2744,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-bold">Voluntário</label>
+                          <label className="mb-1 block text-xs font-bold">
+                            {tr('volunteerFieldLabel')}
+                          </label>
                           <select
                             value={tVoluntario}
                             onChange={(e) => setTVoluntario(e.target.value)}
                             className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                           >
-                            <option value="">-- Todos --</option>
+                            <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
                               const n = v.nome || v.name || '';
                               return (
@@ -2823,7 +2768,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Data (opcional)
+                            {tr('dateOptLabel')}
                           </label>
                           <input
                             type="date"
@@ -2834,7 +2779,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Hora início (opcional)
+                            {tr('startTimeOptLabel')}
                           </label>
                           <input
                             type="time"
@@ -2845,7 +2790,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Hora fim (opcional)
+                            {tr('endTimeOptLabel')}
                           </label>
                           <input
                             type="time"
@@ -2857,7 +2802,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-bold">Descrição</label>
+                        <label className="mb-1 block text-xs font-bold">{tr('descLabel')}</label>
                         <textarea
                           rows={2}
                           value={tDesc}
@@ -2865,7 +2810,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             setDescManuallyEdited(true);
                             setTDesc(e.target.value);
                           }}
-                          placeholder="Detalhes da atividade..."
+                          placeholder={tr('descPh')}
                           className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                         />
                       </div>
@@ -2875,7 +2820,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           type="submit"
                           className="min-h-[42px] flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-sm font-bold text-[#1E2E2E] hover:bg-[#eab00c]"
                         >
-                          {editTaskId != null ? '💾 Guardar Alterações' : '✅ Salvar Tarefa'}
+                          {editTaskId != null ? tr('saveChangesBtn') : tr('saveTaskBtn')}
                         </button>
                         {editTaskId != null && (
                           <button
@@ -2883,7 +2828,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             onClick={resetTaskForm}
                             className="min-h-[42px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-bold"
                           >
-                            Cancelar edição
+                            {tr('cancelEditBtn')}
                           </button>
                         )}
                       </div>
@@ -2901,30 +2846,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       )}
                     </form>
 
-                    {/* Quick Category Creator inline inside Atividades (from Admin_157f33b0) */}
+                    {/* Quick Category Creator inline inside Atividades */}
                     <div className="rounded-2xl border border-[#E6DDD6] bg-[#FFFBF2] p-4">
                       <h3 className="text-sm font-bold text-[#3E7480]">
-                        🏷 Criar Nova Categoria de Tarefa — Rápida
+                        {tr('quickCatTitle')}
                       </h3>
                       <p className="mt-0.5 text-xs text-[#5A6E71]">
-                        Cria aqui sem sair das Atividades. Aparece logo nos filtros e no
-                        formulário.
+                        {tr('quickCatDesc')}
                       </p>
                       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Nome da nova categoria *
+                            {tr('newCatNameLabel')}
                           </label>
                           <input
                             type="text"
                             value={cNomeRapido}
                             onChange={(e) => setCNomeRapido(e.target.value)}
-                            placeholder="Ex: Recepção, Meditação, Manutenção"
+                            placeholder={tr('newCatPh')}
                             className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-bold">Cor</label>
+                          <label className="mb-1 block text-xs font-bold">{tr('colorLabel')}</label>
                           <input
                             type="color"
                             value={cCorRapido}
@@ -2934,7 +2878,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
                       </div>
                       <label className="mt-3 mb-1 block text-xs font-bold">
-                        Escolhe o ícone
+                        {tr('chooseIconLabel')}
                       </label>
                       <div className="flex flex-wrap gap-1.5">
                         {CAT_SVG_OPTIONS.map((ic) => (
@@ -2959,7 +2903,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onClick={() => void handleQuickCategory()}
                         className="mt-3 cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E]"
                       >
-                        ➕ Criar Categoria Rápida
+                        {tr('createQuickCatBtn')}
                       </button>
                       {catRapidoStatus && (
                         <div
@@ -2982,7 +2926,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <div className="rounded-2xl border border-[#C2DCE2] bg-gradient-to-br from-[#F2F8F9] to-[#FFFBF0] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <b className="text-sm text-[#3E7480]">
-                          ⚡ Painel Semi-Automático — Criar em 1 Clique ou em Lote
+                          {tr('semiAutoTitle')}
                         </b>
                         <button
                           type="button"
@@ -2994,26 +2938,26 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             setSelectedBatchIndices(next);
                             setAssignStatus({
                               ok: true,
-                              msg: `✨ ${next.size} tarefas da rotina diária selecionadas.`,
+                              msg: `✨ ${next.size} ${tr('routineSelectedSuffix')}`,
                             });
                           }}
                           className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                         >
-                          ✨ Selecionar Rotina Essencial
+                          {tr('selectEssentialRoutine')}
                         </button>
                       </div>
 
                       <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Voluntário de destino
+                            {tr('targetVolLabel')}
                           </label>
                           <select
                             value={batchVol}
                             onChange={(e) => setBatchVol(e.target.value)}
                             className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs"
                           >
-                            <option value="">-- Todos --</option>
+                            <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
                               const n = v.nome || v.name || '';
                               return (
@@ -3026,7 +2970,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
                         <div>
                           <label className="mb-1 block text-xs font-bold">
-                            Data (padrão hoje)
+                            {tr('dateTodayDefault')}
                           </label>
                           <input
                             type="date"
@@ -3044,14 +2988,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           onClick={() => void createBatchTasks()}
                           className="cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E] disabled:opacity-50"
                         >
-                          🚀 Criar Tarefas Selecionadas ({selectedBatchIndices.size})
+                          {tr('createSelectedBtn')} ({selectedBatchIndices.size})
                         </button>
                         <button
                           type="button"
                           onClick={() => setSelectedBatchIndices(new Set())}
                           className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-bold"
                         >
-                          Limpar seleção
+                          {tr('clearSelectionBtn')}
                         </button>
                       </div>
 
@@ -3068,11 +3012,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       )}
                     </div>
 
-                    {/* Quick Assign Modal/Bar from Admin_157f33b0 */}
+                    {/* Quick Assign Modal/Bar */}
                     {quickAssignModelo && (
                       <div className="rounded-2xl border-2 border-[#3E7480] bg-[#3E7480] p-4 text-white">
                         <b className="text-sm">
-                          Atribuir: {quickAssignModelo.icone} {quickAssignModelo.titulo} •{' '}
+                          {tr('assignTitle')} {quickAssignModelo.icone} {quickAssignModelo.titulo} •{' '}
                           {quickAssignModelo.categoria} ({quickAssignModelo.inicio} -{' '}
                           {quickAssignModelo.fim})
                         </b>
@@ -3082,7 +3026,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             onChange={(e) => setQuickAssignVol(e.target.value)}
                             className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#1E2E2E]"
                           >
-                            <option value="">-- Todos --</option>
+                            <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
                               const n = v.nome || v.name || '';
                               return (
@@ -3111,14 +3055,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             }
                             className="flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-2 text-xs font-bold text-[#1E2E2E]"
                           >
-                            ✅ Criar Tarefa para Este Voluntário
+                            {tr('createForVolBtn')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setQuickAssignModelo(null)}
                             className="cursor-pointer rounded-xl bg-white/15 px-3 py-2 text-xs font-bold text-white"
                           >
-                            Cancelar
+                            {tr('cancelBtn')}
                           </button>
                         </div>
                       </div>
@@ -3128,7 +3072,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="text"
                       value={searchModelo}
                       onChange={(e) => setSearchModelo(e.target.value)}
-                      placeholder="🔍 Pesquisar modelo... ex: cocina, baño, templo, habitación"
+                      placeholder={tr('searchModelPh')}
                       className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
                     />
 
@@ -3145,7 +3089,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 : 'border-[#E6DDD6] bg-white text-[#1E2E2E]'
                             }`}
                           >
-                            {cat}
+                            {cat === 'Todas' ? tr('allFilterWord') : cat}
                           </button>
                         )
                       )}
@@ -3211,14 +3155,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() => useModelo(m)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
                               >
-                                ✏️ Personalizar
+                                {tr('customizeBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setQuickAssignModelo(m)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold"
                               >
-                                👤 Escolher Vol.
+                                {tr('chooseVolBtn')}
                               </button>
                               <button
                                 type="button"
@@ -3227,7 +3171,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 }
                                 className="flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
                               >
-                                ⚡ Enviar Agora
+                                {tr('sendNowBtn')}
                               </button>
                             </div>
                           </div>
@@ -3247,17 +3191,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 onSubmit={handleSaveHorario}
                 className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5 lg:col-span-5"
               >
-                <h2 className="text-base font-bold text-[#3E7480]">🕒 Novo Horário</h2>
+                <h2 className="text-base font-bold text-[#3E7480]">{tr('newHorTitle')}</h2>
 
                 <label className="mt-3 mb-1 block text-xs font-bold">
-                  Subtítulo dos horários (exibido no App Voluntário)
+                  {tr('horSubLabel')}
                 </label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={horSubtitulo}
                     onChange={(e) => setHorSubtitulo(e.target.value)}
-                    placeholder="Horários da semana"
+                    placeholder={tr('horSubPh')}
                     className="flex-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                   />
                   <button
@@ -3265,20 +3209,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onClick={() => void handleSaveHorSubtitle()}
                     className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-bold"
                   >
-                    Salvar Subtítulo
+                    {tr('saveSubBtn')}
                   </button>
                 </div>
 
-                <label className="mt-3 mb-1 block text-xs font-bold">Título *</label>
+                <label className="mt-3 mb-1 block text-xs font-bold">
+                  {tr('titleReqLabel')}
+                </label>
                 <input
                   type="text"
                   value={hTitulo}
                   onChange={(e) => setHTitulo(e.target.value)}
-                  placeholder="Ex: Meditação da manhã"
+                  placeholder={tr('horTitlePh')}
                   className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                 />
 
-                <label className="mt-3 mb-1 block text-xs font-bold">Dia da semana</label>
+                <label className="mt-3 mb-1 block text-xs font-bold">
+                  {tr('weekdayLabel')}
+                </label>
                 <select
                   value={hDia}
                   onChange={(e) => setHDia(e.target.value)}
@@ -3286,14 +3234,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 >
                   {DIAS_SEMANA.map((d) => (
                     <option key={d} value={d}>
-                      {d}
+                      {trDay(d)}
                     </option>
                   ))}
                 </select>
 
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block text-xs font-bold">Hora início</label>
+                    <label className="mb-1 block text-xs font-bold">
+                      {tr('startTimeLabel')}
+                    </label>
                     <input
                       type="time"
                       value={hInicio}
@@ -3302,7 +3252,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold">Hora fim</label>
+                    <label className="mb-1 block text-xs font-bold">
+                      {tr('endTimeLabel')}
+                    </label>
                     <input
                       type="time"
                       value={hFim}
@@ -3312,13 +3264,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                 </div>
 
-                <label className="mt-3 mb-1 block text-xs font-bold">Responsável</label>
+                <label className="mt-3 mb-1 block text-xs font-bold">
+                  {tr('responsibleLabel')}
+                </label>
                 <select
                   value={hResp}
                   onChange={(e) => setHResp(e.target.value)}
                   className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                 >
-                  <option value="">-- Sem responsável --</option>
+                  <option value="">{tr('noRespOpt')}</option>
                   {activeVolunteers.map((v) => {
                     const n = v.nome || v.name || '';
                     return (
@@ -3333,7 +3287,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="submit"
                   className="mt-4 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-sm font-bold text-white hover:bg-[#325f69]"
                 >
-                  ✅ SALVAR HORÁRIO
+                  {tr('saveHorBtn')}
                 </button>
 
                 {horStatus && (
@@ -3352,7 +3306,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5 lg:col-span-7">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-base font-bold text-[#3E7480]">
-                    🕒 Horários Publicados
+                    {tr('publishedHorTitle')}
                   </h2>
                   <span className="rounded-lg bg-[#EAF2F4] px-2.5 py-0.5 text-xs font-extrabold text-[#3E7480]">
                     {horarios.length}
@@ -3372,7 +3326,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <div>
                             <b className="text-sm">{h.titulo}</b>
                             <div className="text-xs text-[#5A6E71]">
-                              {h.dia_semana || '—'} • {h.hora_inicio || ''} - {h.hora_fim || ''}
+                              {h.dia_semana ? trDay(h.dia_semana) : '—'} • {h.hora_inicio || ''} -{' '}
+                              {h.hora_fim || ''}
                               {h.responsavel ? ` • 👤 ${h.responsavel}` : ''}
                             </div>
                           </div>
@@ -3383,14 +3338,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() => void execDelete('horarios', h.id)}
                                 className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800"
                               >
-                                Confirmar
+                                {tr('confirmWord')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold"
                               >
-                                Não
+                                {tr('noWord')}
                               </button>
                             </div>
                           ) : (
@@ -3413,19 +3368,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* TAB 5: PROGRAMA SEMANAL */}
           {abaAtual === 'tarefas-semanais' && (
-            <AdminProgramaTab conteudos={conteudos} onReload={onReload} />
+            <AdminProgramaTab conteudos={conteudos} lang={lang} onReload={onReload} />
           )}
 
           {/* TAB 6: MENSAGENS */}
           {abaAtual === 'mensagens' && (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
               <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4 sm:p-5">
-                <h2 className="text-base font-bold text-[#3E7480]">🔔 Enviar Mensagem</h2>
+                <h2 className="text-base font-bold text-[#3E7480]">{tr('sendMsgTitle')}</h2>
 
                 <div className="mt-3 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] px-3 py-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-[#1E2E2E]">
-                      📱 Web Push: {pushStats.totalDevices} dispositivo(s) ativo(s)
+                      {tr('webPushLabel')} {pushStats.totalDevices} {tr('activeDevicesSuffix')}
                     </span>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#3E7480]">
                       <input
@@ -3434,12 +3389,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onChange={(e) => setSendPushEnabled(e.target.checked)}
                         className="h-4 w-4 accent-[#3E7480]"
                       />
-                      <span>Notificar em segundo plano</span>
+                      <span>{tr('notifyBgLabel')}</span>
                     </label>
                   </div>
                   {pushStats.volunteerNames.length > 0 && (
                     <p className="mt-1 text-[11px] text-[#5A6E71]">
-                      Ativo em: {pushStats.volunteerNames.join(', ')}
+                      {tr('activeOnLabel')} {pushStats.volunteerNames.join(', ')}
                     </p>
                   )}
                 </div>
@@ -3454,7 +3409,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         : 'border-[#E6DDD6] bg-white text-[#5A6E71]'
                     }`}
                   >
-                    📩 Individual
+                    {tr('indTab')}
                   </button>
                   <button
                     type="button"
@@ -3465,7 +3420,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         : 'border-[#E6DDD6] bg-white text-[#5A6E71]'
                     }`}
                   >
-                    📣 Todo o Grupo
+                    {tr('grpTab')}
                   </button>
                 </div>
 
@@ -3473,7 +3428,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <form onSubmit={handleSendIndividualMsg} className="space-y-3">
                     <div>
                       <label className="mb-1 block text-xs font-bold">
-                        Escolher voluntário
+                        {tr('chooseVolLabel')}
                       </label>
                       <select
                         value={msgVolId}
@@ -3482,20 +3437,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       >
                         {activeVolunteers.map((v) => (
                           <option key={String(v.id)} value={String(v.id)}>
-                            {v.nome || v.name} — {v.funcao || ''}
+                            {v.nome || v.name} — {trRole(v.funcao)}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold">
-                        Mensagem individual
+                        {tr('indMsgLabel')}
                       </label>
                       <textarea
                         rows={3}
                         value={msgIndText}
                         onChange={(e) => setMsgIndText(e.target.value)}
-                        placeholder="Escreva aqui..."
+                        placeholder={tr('writeHerePh')}
                         className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                       />
                     </div>
@@ -3504,7 +3459,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#31B9B0] px-4 py-2 text-sm font-bold text-white"
                     >
                       <Send className="h-4 w-4" />
-                      <span>Enviar Individual</span>
+                      <span>{tr('sendIndBtn')}</span>
                     </button>
                     {msgIndStatus && (
                       <div
@@ -3522,13 +3477,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <form onSubmit={handleSendGroupMsg} className="space-y-3">
                     <div>
                       <label className="mb-1 block text-xs font-bold">
-                        Mensagem para todo o grupo
+                        {tr('grpMsgLabel')}
                       </label>
                       <textarea
                         rows={3}
                         value={msgGroupText}
                         onChange={(e) => setMsgGroupText(e.target.value)}
-                        placeholder="Escreva aqui para todos os voluntários..."
+                        placeholder={tr('writeAllPh')}
                         className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                       />
                     </div>
@@ -3537,7 +3492,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FAB80E] px-4 py-2 text-sm font-bold text-[#1E2E2E]"
                     >
                       <Send className="h-4 w-4" />
-                      <span>Enviar para Todo o Grupo</span>
+                      <span>{tr('sendGrpBtn')}</span>
                     </button>
                     {msgGroupStatus && (
                       <div
@@ -3555,7 +3510,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5">
-                <h2 className="text-base font-bold text-[#3E7480]">Últimas Mensagens</h2>
+                <h2 className="text-base font-bold text-[#3E7480]">
+                  {tr('latestMsgsTitle')}
+                </h2>
                 {messages.length === 0 ? (
                   <p className="mt-3 text-xs text-[#5A6E71]">{tr('noMsg')}</p>
                 ) : (
@@ -3570,12 +3527,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <div className="min-w-0">
                             <b className="text-xs">
                               {m.type === 'vol_admin'
-                                ? `🙋 Aviso de ${m.recipient_name || 'Voluntário'}`
-                                : `🔔 ${m.recipient_name || 'Todos'}`}
+                                ? `${tr('noticeFromPrefix')} ${
+                                    m.recipient_name || tr('volunteerRoleDefault')
+                                  }`
+                                : `🔔 ${m.recipient_name || tr('allPeopleWord')}`}
                             </b>
                             {m.created_at && (
                               <span className="ml-1.5 text-[11px] text-[#5A6E71]">
-                                • {new Date(m.created_at).toLocaleString('pt-PT')}
+                                • {new Date(m.created_at).toLocaleString(localeCode)}
                               </span>
                             )}
                             <p className="mt-1 text-xs text-[#1E2E2E]">
@@ -3589,14 +3548,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() => void execDelete('mensagens', m.id)}
                                 className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2 py-1 text-xs font-bold text-red-800"
                               >
-                                Confirmar
+                                {tr('confirmWord')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-xs font-bold"
                               >
-                                Não
+                                {tr('noWord')}
                               </button>
                             </div>
                           ) : (
@@ -3624,20 +3583,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 onSubmit={handleSaveCategory}
                 className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4 sm:p-5"
               >
-                <h2 className="text-base font-bold text-[#3E7480]">🏷️ Nova Categoria</h2>
+                <h2 className="text-base font-bold text-[#3E7480]">{tr('newCatTitle')}</h2>
                 <label className="mt-3 mb-1 block text-xs font-bold">
-                  Nome da categoria *
+                  {tr('catNameReqLabel')}
                 </label>
                 <input
                   type="text"
                   value={cNome}
                   onChange={(e) => setCNome(e.target.value)}
-                  placeholder="Ex: Meditação Jardim"
+                  placeholder={tr('catNamePh')}
                   className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                 />
 
                 <label className="mt-3 mb-1 block text-xs font-bold">
-                  Ícone representativo
+                  {tr('repIconLabel')}
                 </label>
                 <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
                   {CAT_SVG_OPTIONS.map((ic) => (
@@ -3660,7 +3619,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-bold">Cor</label>
+                    <label className="mb-1 block text-xs font-bold">{tr('colorLabel')}</label>
                     <input
                       type="color"
                       value={cCor}
@@ -3670,7 +3629,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-bold">
-                      Imagem de fundo (opcional)
+                      {tr('bgImgOptLabel')}
                     </label>
                     <input
                       type="text"
@@ -3686,14 +3645,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   type="submit"
                   className="mt-4 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-sm font-bold text-[#1E2E2E]"
                 >
-                  ➕ Criar Categoria
+                  {tr('createCatBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleCreateDefaultCategories()}
                   className="mt-2 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-sm font-bold text-white"
                 >
-                  ✨ Criar Categorias Padrão (Lunes 16)
+                  {tr('createDefaultCatsBtn')}
                 </button>
 
                 {catStatus && (
@@ -3710,7 +3669,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </form>
 
               <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5">
-                <h2 className="text-base font-bold text-[#3E7480]">Categorias Ativas</h2>
+                <h2 className="text-base font-bold text-[#3E7480]">
+                  {tr('activeCatsTitle')}
+                </h2>
                 {categories.length === 0 ? (
                   <p className="mt-3 text-xs text-[#5A6E71]">{tr('noCat')}</p>
                 ) : (
@@ -3748,14 +3709,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() => void execDelete('categoria', c.id)}
                                 className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800"
                               >
-                                Confirmar
+                                {tr('confirmWord')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
                                 className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold"
                               >
-                                Não
+                                {tr('noWord')}
                               </button>
                             </div>
                           ) : (
@@ -3783,11 +3744,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
               className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5"
             >
               <h2 className="text-base font-bold text-[#3E7480]">
-                📝 Conteúdos para Voluntários
+                {tr('contentsVolTitle')}
               </h2>
 
               <label className="mt-3 mb-1 block text-xs font-bold">
-                Bienvenida / Boas-vindas
+                {tr('welcomeFieldLabel')}
               </label>
               <textarea
                 rows={2}
@@ -3797,7 +3758,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               />
 
               <label className="mt-3 mb-1 block text-xs font-bold">
-                Recomendações durante a estadia
+                {tr('recsFieldLabel')}
               </label>
               <textarea
                 rows={4}
@@ -3807,30 +3768,31 @@ export const AdminView: React.FC<AdminViewProps> = ({
               />
 
               <label className="mt-3 mb-1 block text-xs font-bold">
-                Subtítulo dos Horários
+                {tr('horSubFieldLabel')}
               </label>
               <input
                 type="text"
                 value={horSubtitulo}
                 onChange={(e) => setHorSubtitulo(e.target.value)}
-                placeholder="Horários da semana"
+                placeholder={tr('horSubPh')}
                 className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
               />
 
-              <label className="mt-3 mb-1 block text-xs font-bold">Programa semanal</label>
+              <label className="mt-3 mb-1 block text-xs font-bold">
+                {tr('weeklyProgFieldLabel')}
+              </label>
               <div className="rounded-xl border border-[#D9E6EA] bg-[#EAF2F4] p-3 text-xs text-[#1E2E2E]">
-                A tabela do Programa Semanal é editada em <b>📅 Programa Semanal</b>. O que
-                guardares lá aparece aqui e no App do Voluntário.
+                {tr('weeklyProgHint')} <b>📅 {tr('progSemNav')}</b>. {tr('weeklyProgHintAfter')}
                 <button
                   type="button"
                   onClick={() => menuGo('tarefas-semanais')}
                   className="mt-2 block cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
                 >
-                  ➡ Ir para Programa Semanal
+                  {tr('goWeeklyProgBtn')}
                 </button>
               </div>
 
-              <label className="mt-3 mb-1 block text-xs font-bold">Nota</label>
+              <label className="mt-3 mb-1 block text-xs font-bold">{tr('noteFieldLabel')}</label>
               <textarea
                 rows={2}
                 value={ctNota}
@@ -3842,7 +3804,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 type="submit"
                 className="mt-4 min-h-[42px] cursor-pointer rounded-xl bg-[#3E7480] px-5 py-2 text-sm font-bold text-white hover:bg-[#325f69]"
               >
-                💾 Guardar e Publicar
+                {tr('savePublishBtn')}
               </button>
 
               {ctStatus && (
@@ -3865,10 +3827,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-[#3E7480]">
-                    Visão do Voluntário
+                    {tr('volViewTitle')}
                   </h2>
                   <p className="text-xs text-[#5A6E71]">
-                    Consulte tarefas, figuras da IA, horários e mensagens de cada voluntário.
+                    {tr('volViewDesc')}
                   </p>
                 </div>
                 <button
@@ -3879,29 +3841,31 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   {copiedVolLink ? (
                     <>
                       <Check className="h-3.5 w-3.5 text-emerald-700" />
-                      <span className="text-emerald-800">Link /voluntario copiado!</span>
+                      <span className="text-emerald-800">{tr('copiedVolRoute')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
-                      <span>Copiar link dos voluntários</span>
+                      <span>{tr('copyVolRoute')}</span>
                     </>
                   )}
                 </button>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold">Selecionar voluntário</label>
+                <label className="mb-1 block text-xs font-bold">
+                  {tr('selectVolLabel')}
+                </label>
                 <select
                   value={volPanelId}
                   onChange={(e) => setVolPanelId(e.target.value)}
                   className="w-full max-w-md rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
                 >
-                  <option value="">-- Escolher --</option>
+                  <option value="">{tr('chooseOpt')}</option>
                   {volunteers.map((v) => (
                     <option key={String(v.id)} value={String(v.id)}>
                       {v.nome || v.name}
-                      {isPendenteVol(v) ? ' (Pendente)' : ''}
+                      {isPendenteVol(v) ? ` (${tr('pendingTag')})` : ''}
                     </option>
                   ))}
                 </select>
@@ -3943,11 +3907,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 {previewVolunteer.nome || previewVolunteer.name}
                               </b>
                               <span className="ml-2 rounded-md bg-[#EAF2F4] px-2 py-0.5 text-[11px] font-bold text-[#3E7480]">
-                                {previewVolunteer.funcao || 'Voluntário'}
+                                {previewVolunteer.funcao
+                                  ? trRole(previewVolunteer.funcao)
+                                  : tr('volunteerRoleDefault')}
                               </span>
                               {isPendenteVol(previewVolunteer) && (
                                 <span className="ml-2 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                                  Pendente de aprovação
+                                  {tr('pendingApprovalTag')}
                                 </span>
                               )}
                             </div>
@@ -3964,15 +3930,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   rel="noopener noreferrer"
                                   className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                                 >
-                                  💬 Enviar Escala no WhatsApp
+                                  {tr('sendScaleWaBtn')}
                                 </a>
                               )}
                             </div>
                           </div>
                           <div className="mt-1.5 text-xs text-[#5A6E71]">
-                            {dias !== null ? `Dias restantes: ${dias} • ` : ''}
-                            {feitas}/{minhas.length} tarefas ({perc}%) • {meusHor.length} horário(s) •{' '}
-                            {minhasMsgs.length} mensagen(s)
+                            {dias !== null ? `${tr('daysRemainingLabel')} ${dias} • ` : ''}
+                            {feitas}/{minhas.length} {tr('tasksProgressWord')} ({perc}%) •{' '}
+                            {meusHor.length} {tr('horariosUnit')} • {minhasMsgs.length}{' '}
+                            {tr('msgsUnit')}
                           </div>
                           <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEAE6]">
                             <div
@@ -3999,13 +3966,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                         <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
                           <h3 className="text-sm font-bold text-[#3E7480]">
-                            ✅ Todas as Tarefas do Voluntário ({minhas.length})
+                            {tr('allVolTasksTitle')} ({minhas.length})
                           </h3>
                           {nonAiMinhas.length === 0 && minhas.length === 0 ? (
                             <p className="mt-2 text-xs text-[#5A6E71]">{tr('noTasks')}</p>
                           ) : nonAiMinhas.length === 0 ? (
                             <p className="mt-2 text-xs text-[#5A6E71]">
-                              Todas as tarefas deste voluntário estão nos cartões visuais da IA acima.
+                              {tr('allTasksInAiCards')}
                             </p>
                           ) : (
                             <ul className="mt-2 space-y-2 text-xs">
@@ -4039,7 +4006,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                           : 'bg-[#FAB80E] text-[#1E2E2E]'
                                       }`}
                                     >
-                                      {done ? 'Concluída' : 'Marcar feita'}
+                                      {done ? tr('doneWord') : tr('markDoneBtn')}
                                     </button>
                                   </li>
                                 );
@@ -4050,7 +4017,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                           <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
-                            <h3 className="text-sm font-bold text-[#3E7480]">🕒 Horários</h3>
+                            <h3 className="text-sm font-bold text-[#3E7480]">
+                              🕒 {tr('horNav')}
+                            </h3>
                             {conteudos.horarios_subtitle && (
                               <p className="text-xs text-[#5A6E71]">
                                 {conteudos.horarios_subtitle}
@@ -4067,7 +4036,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   >
                                     <b>{h.titulo}</b>
                                     <div className="text-[#5A6E71]">
-                                      {h.dia_semana} • {h.hora_inicio} - {h.hora_fim}
+                                      {h.dia_semana ? trDay(h.dia_semana) : '—'} • {h.hora_inicio}{' '}
+                                      - {h.hora_fim}
                                     </div>
                                   </li>
                                 ))}
@@ -4077,7 +4047,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                           <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
                             <h3 className="text-sm font-bold text-[#3E7480]">
-                              🔔 Mensagens Visíveis para este Voluntário ({minhasMsgs.length})
+                              {tr('msgsVisibleTitle')} ({minhasMsgs.length})
                             </h3>
                             {minhasMsgs.length === 0 ? (
                               <p className="mt-2 text-xs text-[#5A6E71]">{tr('noMsg')}</p>
@@ -4089,10 +4059,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     className="rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] p-2.5"
                                   >
                                     <div className="flex items-center justify-between gap-2 font-bold text-[#1E2E2E]">
-                                      <span>{m.recipient_name || 'Grupo'}</span>
+                                      <span>{m.recipient_name || tr('groupWord')}</span>
                                       {m.created_at && (
                                         <span className="font-mono text-[10px] font-normal text-[#6B7E80]">
-                                          {new Date(m.created_at).toLocaleString('pt-PT')}
+                                          {new Date(m.created_at).toLocaleString(localeCode)}
                                         </span>
                                       )}
                                     </div>
@@ -4109,9 +4079,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <WeeklyProgramme conteudos={conteudos} t={tVol} />
 
                         <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
-                          <h3 className="text-sm font-bold text-[#3E7480]">📝 Conteúdos Gerais</h3>
+                          <h3 className="text-sm font-bold text-[#3E7480]">
+                            {tr('generalContentsTitle')}
+                          </h3>
                           <div className="mt-2 rounded-lg bg-[#EAF2F4] p-3 text-xs">
-                            <b className="block">{conteudos.bienvenida || 'Bem-vindo'}</b>
+                            <b className="block">
+                              {conteudos.bienvenida || tr('welcomeFieldLabel')}
+                            </b>
                             {conteudos.recomendacoes && (
                               <p className="mt-1 whitespace-pre-line">
                                 {conteudos.recomendacoes}
@@ -4136,10 +4110,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
       <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E6DDD6] bg-white/95 px-1 py-1.5 backdrop-blur-md lg:hidden">
         {(
           [
-            { tab: 'admin' as AdminTab, label: 'Painel', ico: '🏠' },
-            { tab: 'voluntarios' as AdminTab, label: 'Voluntários', ico: '👥' },
-            { tab: 'atividades' as AdminTab, label: 'Tarefas', ico: '✅' },
-            { tab: 'horarios' as AdminTab, label: 'Horários', ico: '🕒' },
+            { tab: 'admin' as AdminTab, label: tr('mobPanel'), ico: '🏠' },
+            { tab: 'voluntarios' as AdminTab, label: tr('mobVols'), ico: '👥' },
+            { tab: 'atividades' as AdminTab, label: tr('mobTasks'), ico: '✅' },
+            { tab: 'horarios' as AdminTab, label: tr('mobHor'), ico: '🕒' },
           ] as const
         ).map((b) => (
           <button
@@ -4160,7 +4134,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           className="flex cursor-pointer flex-col items-center rounded-xl py-1 text-[10.5px] font-bold text-[#5A6E71]"
         >
           <span>☰</span>
-          <span>Mais</span>
+          <span>{tr('mobMore')}</span>
         </button>
       </nav>
     </div>

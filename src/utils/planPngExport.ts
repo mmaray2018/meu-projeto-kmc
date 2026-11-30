@@ -1,3 +1,5 @@
+import type { LangCode } from '../types';
+import { TRANSLATIONS } from '../i18n/translations';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from './taskVisuals';
 
 export interface ExportablePlanStep {
@@ -44,8 +46,15 @@ function extractSvgInner(svgHtml: string): string {
   return m ? m[1] : '';
 }
 
-export function getDefaultAiDayLabel(): string {
-  const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const DEFAULT_DAYS: Record<LangCode, string[]> = {
+  pt: ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'],
+  es: ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  ca: ['Diumenge', 'Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres', 'Dissabte'],
+};
+
+export function getDefaultAiDayLabel(lang: LangCode = 'pt'): string {
+  const days = DEFAULT_DAYS[lang] || DEFAULT_DAYS.pt;
   const d = new Date();
   return `${days[d.getDay()]} ${d.getDate()}`;
 }
@@ -63,10 +72,11 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 
 export async function renderAiPlanPngBlob(
   plan: ExportablePlan,
-  customDay?: string
+  customDay?: string,
+  lang: LangCode = 'pt'
 ): Promise<{ blob: Blob; filename: string }> {
   const steps = plan.tasks || plan.steps || [];
-  const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
+  const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel(lang);
   const W = 720;
   const padX = 56;
   const boxW = W - padX * 2;
@@ -121,6 +131,9 @@ export async function renderAiPlanPngBlob(
     .join('');
 
   const lotusInner = extractSvgInner(SVG_ICONS.lotus);
+  const trSet = TRANSLATIONS[lang] || TRANSLATIONS.pt;
+  const thanksTitle = trSet.thanksTitle || 'OBRIGADO(A)!';
+  const thanksLines = wrapTextLines(trSet.thanksDedication || '', 46);
   const svgDoc = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${totalH}" viewBox="0 0 ${W} ${totalH}">
     <rect width="${W}" height="${totalH}" fill="#FFFFFF"/>
     <text x="${padX}" y="76" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="42" font-weight="700" fill="#2B6CB0">${escapeXml(dayText)}</text>
@@ -128,10 +141,13 @@ export async function renderAiPlanPngBlob(
     ${stepsSvg}
     <rect x="${padX}" y="${y}" width="${boxW}" height="${thanksH}" rx="22" fill="#74C2C2" stroke="#5DAFAF" stroke-width="2"/>
     <g transform="translate(${padX + 28}, ${y + 24}) scale(3.1)" color="#1F6F6F" stroke="#1F6F6F" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${lotusInner}</g>
-    <text x="${padX + 132}" y="${y + 46}" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">GRACIAS!</text>
-    <text x="${padX + 132}" y="${y + 72}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">Dedica los méritos de haber trabajado</text>
-    <text x="${padX + 132}" y="${y + 90}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">por el beneficio de los demás,</text>
-    <text x="${padX + 132}" y="${y + 108}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">para cumplir un deseo virtuoso.</text>
+    <text x="${padX + 132}" y="${y + 46}" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">${escapeXml(thanksTitle)}</text>
+    ${thanksLines
+      .map(
+        (ln, i) =>
+          `<text x="${padX + 132}" y="${y + 72 + i * 18}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">${escapeXml(ln)}</text>`
+      )
+      .join('')}
   </svg>`;
 
   const safeName = String(plan.volunteer || 'voluntario').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -173,8 +189,9 @@ export async function renderAiPlanPngBlob(
 
 export async function downloadAiPlanPng(
   plan: ExportablePlan,
-  customDay?: string
+  customDay?: string,
+  lang: LangCode = 'pt'
 ): Promise<void> {
-  const { blob, filename } = await renderAiPlanPngBlob(plan, customDay);
+  const { blob, filename } = await renderAiPlanPngBlob(plan, customDay, lang);
   triggerBlobDownload(blob, filename);
 }

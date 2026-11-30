@@ -15,7 +15,14 @@ import {
   BookmarkPlus,
   MessageCircle,
 } from 'lucide-react';
-import type { AiPlanTemplate, AiPlanningCardData, Task, Volunteer } from '../../types';
+import type {
+  AiPlanTemplate,
+  AiPlanningCardData,
+  LangCode,
+  Task,
+  Volunteer,
+} from '../../types';
+import { TRANSLATIONS } from '../../i18n/translations';
 import { deleteRow, getTable, postSeguro, upsertConfigKey } from '../../services/supabase';
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
@@ -47,8 +54,324 @@ interface AdminAiTabProps {
   tasks: Task[];
   publishedPlannings: AiPlanningCardData[];
   planTemplates: AiPlanTemplate[];
+  lang?: LangCode;
   onReload: () => Promise<void>;
 }
+
+const AI_TRAD: Record<LangCode, Record<string, string>> = {
+  pt: {
+    aiOffline: 'Servidor de IA offline ou sem chave Gemini configurada no servidor (/api/ai/*).',
+    title: 'Assistente IA — Selecione o Voluntário, Fale ou Escreva os Horários e Crie a Figura',
+    subtitle:
+      'Clique na aba do voluntário cadastrado, informe as tarefas e horários (ex.: "10-14h Ajudante de Cozinha, 15h Lavar panelas, 19:15h Limpar cozinha") e envie ao app com caixinha de conclusão em tempo real.',
+    step1: '1. Selecione o Voluntário Cadastrado (clique no nome ou na lista):',
+    detectText: '✨ Detectar no texto',
+    detectTextOpt: '✨ Detectar automaticamente pelo texto',
+    dayHeaderLabel: 'Cabeçalho do Dia na Figura (ex: Segunda 16)',
+    dayHeaderPh: 'Ex: Segunda 16',
+    dateAppLabel: 'Data no App (padrão hoje)',
+    step2: '2. Digite ou fale as Tarefas e Horários *',
+    promptPhAll:
+      'Ex: Diego 10-14h Ajudante de Cozinha, 15h Lavar e secar panelas. Junior 10-13h Exteriores, 15-17h Programação.',
+    promptPhSelPrefix: 'Ex para',
+    promptPhSelSuffix: '10-14h Ajudante de Cozinha, 15h Lavar e secar panelas, 19:15h Limpar cozinha',
+    stopTranscribe: 'Parar e Transcrever',
+    voiceBtn: '🎙️ Falar Tarefas (Voz)',
+    generatingBtn: '⏳ Gerando com IA...',
+    generateBtn: '✨ Gerar Tarefas & Figuras com IA',
+    exampleBtn: 'Preencher Exemplo',
+    voiceNotSupported: 'Gravação de voz não suportada neste navegador. Escreva no campo acima.',
+    listening: '🎙️ Ouvindo... fale os horários e tarefas.',
+    audioShort: '⚠️ Áudio muito curto. Tente falar novamente.',
+    transcribing: '⏳ Transcrevendo voz com IA...',
+    transcribedOk: '✅ Voz transcrita! Clique em "Gerar Tarefas & Figuras com IA".',
+    transcribeErr: 'Falha na transcrição.',
+    micPermissionErr: '❌ Permita o uso do microfone ou escreva as tarefas diretamente.',
+    needTextErr: '⚠️ Escreva ou fale as tarefas primeiro.',
+    generatingStatus: '✨ A IA está organizando os horários, ícones e figuras...',
+    generateErr: 'Falha ao gerar tarefas.',
+    publishErr: 'Erro ao publicar.',
+    removeSuccess: '🗑️ Figura e tarefas removidas também do aplicativo do voluntário.',
+    removeErr: 'Erro ao remover figura.',
+    saveTplErr: 'Erro ao salvar modelo.',
+    removeTplErr: 'Erro ao remover modelo.',
+    templatesTitle: 'Modelos de Escala Salvos',
+    templatesSubtitle: 'Selecione um voluntário acima e clique em Aplicar para carregar a rotina pronta.',
+    applyBtn: 'Aplicar',
+    removeTplTitle: 'Remover modelo',
+    readySuffix: 'Tarefa(s)',
+    readyPlansMid: 'Figura(s) Pronta(s)',
+    previewSubtitle:
+      'Edite o horário ou título se quiser antes de enviar ao aplicativo do voluntário ou baixar em PNG.',
+    clearPreview: 'Limpar Prévia',
+    sendAllPrefix: 'Enviar Tudo ao Voluntário',
+    horarioPh: 'Horário (opcional, ex: 10-14h)',
+    removeTaskTitle: 'Remover tarefa',
+    openWhatsapp: 'Abrir WhatsApp',
+    pngReadyHint:
+      'Imagem PNG pronta para enviar no WhatsApp (arraste, copie com o botão direito ou anexe o arquivo baixado).',
+    downloadPng: 'Baixar PNG',
+    preparing: 'Preparando...',
+    sendToVol: 'Enviar ao Voluntário',
+    sentTitle: '📡 Figuras Enviadas aos Voluntários (Acompanhamento em Tempo Real)',
+    sentDesc:
+      'Assim que o voluntário marcar a caixinha na figura do app dele, o status muda para ✅ Feita aqui automaticamente.',
+    liveProgress: 'Progresso em tempo real:',
+    doneBadge: 'Feita',
+    pendingBadge: 'Pendente',
+    cloneTitle: 'Duplicar escala para outro dia/voluntário',
+    allOpt: 'Todos',
+    dayPh: 'Dia (ex: Terça 17)',
+    createCopy: 'Criar cópia',
+    cancel: 'Cancelar',
+    tplNamePh: 'Nome do modelo (ex: Cozinha padrão)',
+    save: 'Salvar',
+    duplicateBtn: 'Duplicar',
+    templateBtn: 'Modelo',
+    confirmBtn: 'Confirmar',
+    noBtn: 'Não',
+    whatsappTitle: 'Enviar figura direto para o WhatsApp',
+    shareSuccess: '✅ Imagem enviada para compartilhamento! Selecione o WhatsApp.',
+    pngGenerateErr: 'Não foi possível gerar a imagem PNG da figura.',
+    generalCat: 'Geral',
+    peakError:
+      'Os servidores de IA estão com pico temporário de demanda (erro 503). Aguarde alguns segundos e tente novamente.',
+  },
+  es: {
+    aiOffline: 'Servidor de IA sin conexión o sin clave Gemini configurada en el backend (/api/ai/*).',
+    title: 'Asistente IA — Selecciona al Voluntario, Dicta o Escribe los Horarios y Crea la Figura',
+    subtitle:
+      'Haz clic en la pestaña del voluntario registrado, indica las tareas y horarios (ej.: "10-14h Ayudante Cocina, 15h Lavar ollas, 19:15h Limpiar cocina") y envíalo a la app con casilla de verificación en tiempo real.',
+    step1: '1. Selecciona el Voluntario Registrado (haz clic en el nombre o en la lista):',
+    detectText: '✨ Detectar en el texto',
+    detectTextOpt: '✨ Detectar automáticamente del texto',
+    dayHeaderLabel: 'Encabezado del Día en la Figura (ej: Lunes 16)',
+    dayHeaderPh: 'Ej: Lunes 16',
+    dateAppLabel: 'Fecha en la App (por defecto hoy)',
+    step2: '2. Escribe o dicta las Tareas y Horarios *',
+    promptPhAll:
+      'Ej: Diego 10-14h Ayudante Cocina, 15h Lavar y secar ollas. Junior 10-13h Exteriores, 15-17h Programar.',
+    promptPhSelPrefix: 'Ej para',
+    promptPhSelSuffix: '10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina',
+    stopTranscribe: 'Parar y Transcribir',
+    voiceBtn: '🎙️ Dictar Tareas (Voz)',
+    generatingBtn: '⏳ Generando con IA...',
+    generateBtn: '✨ Generar Tareas y Figuras con IA',
+    exampleBtn: 'Rellenar Ejemplo',
+    voiceNotSupported: 'Grabación de voz no compatible con este navegador. Escribe en el campo superior.',
+    listening: '🎙️ Escuchando... dicta los horarios y tareas.',
+    audioShort: '⚠️ Audio demasiado corto. Intenta hablar de nuevo.',
+    transcribing: '⏳ Transcribiendo voz con IA...',
+    transcribedOk: '✅ ¡Voz transcrita! Haz clic en "Generar Tareas y Figuras con IA".',
+    transcribeErr: 'Error en la transcripción.',
+    micPermissionErr: '❌ Permite el uso del micrófono o escribe las tareas directamente.',
+    needTextErr: '⚠️ Escribe o dicta las tareas primero.',
+    generatingStatus: '✨ La IA está organizando los horarios, iconos y figuras...',
+    generateErr: 'Error al generar tareas.',
+    publishErr: 'Error al publicar.',
+    removeSuccess: '🗑️ Figura y tareas eliminadas también de la app del voluntario.',
+    removeErr: 'Error al eliminar la figura.',
+    saveTplErr: 'Error al guardar la plantilla.',
+    removeTplErr: 'Error al eliminar la plantilla.',
+    templatesTitle: 'Plantillas de Horario Guardadas',
+    templatesSubtitle: 'Selecciona un voluntario arriba y pulsa Aplicar para cargar la rutina lista.',
+    applyBtn: 'Aplicar',
+    removeTplTitle: 'Eliminar plantilla',
+    readySuffix: 'Tarea(s)',
+    readyPlansMid: 'Figura(s) Lista(s)',
+    previewSubtitle:
+      'Edita el horario o el título si lo deseas antes de enviar a la app del voluntario o descargar en PNG.',
+    clearPreview: 'Limpiar Vista Previa',
+    sendAllPrefix: 'Enviar Todo al Voluntario',
+    horarioPh: 'Horario (opcional, ej: 10-14h)',
+    removeTaskTitle: 'Eliminar tarea',
+    openWhatsapp: 'Abrir WhatsApp',
+    pngReadyHint:
+      'Imagen PNG lista para enviar por WhatsApp (arrastra, copia con clic derecho o adjunta el archivo descargado).',
+    downloadPng: 'Descargar PNG',
+    preparing: 'Preparando...',
+    sendToVol: 'Enviar al Voluntario',
+    sentTitle: '📡 Figuras Enviadas a los Voluntarios (Seguimiento en Tiempo Real)',
+    sentDesc:
+      'En cuanto el voluntario marque la casilla en su app, el estado cambia a ✅ Hecha aquí automáticamente.',
+    liveProgress: 'Progreso en tiempo real:',
+    doneBadge: 'Hecha',
+    pendingBadge: 'Pendiente',
+    cloneTitle: 'Duplicar planificación para otro día/voluntario',
+    allOpt: 'Todos',
+    dayPh: 'Día (ej: Martes 17)',
+    createCopy: 'Crear copia',
+    cancel: 'Cancelar',
+    tplNamePh: 'Nombre de la plantilla (ej: Cocina estándar)',
+    save: 'Guardar',
+    duplicateBtn: 'Duplicar',
+    templateBtn: 'Plantilla',
+    confirmBtn: 'Confirmar',
+    noBtn: 'No',
+    whatsappTitle: 'Enviar figura directamente por WhatsApp',
+    shareSuccess: '✅ ¡Imagen enviada para compartir! Selecciona WhatsApp.',
+    pngGenerateErr: 'No se pudo generar la imagen PNG de la figura.',
+    generalCat: 'General',
+    peakError:
+      'Los servidores de IA tienen un pico temporal de demanda (error 503). Espera unos segundos e inténtalo de nuevo.',
+  },
+  en: {
+    aiOffline: 'AI server is offline or no Gemini key is configured on the backend (/api/ai/*).',
+    title: 'AI Assistant — Select Volunteer, Speak or Type Schedules & Create Card',
+    subtitle:
+      'Click a registered volunteer above, enter tasks and times (e.g. "10-14h Kitchen Helper, 15h Wash pots, 19:15h Clean kitchen") and send to the app with live completion checkboxes.',
+    step1: '1. Select Registered Volunteer (click name or choose from list):',
+    detectText: '✨ Detect from text',
+    detectTextOpt: '✨ Auto-detect from text',
+    dayHeaderLabel: 'Day Heading on Card (e.g. Monday 16)',
+    dayHeaderPh: 'E.g. Monday 16',
+    dateAppLabel: 'App Date (default today)',
+    step2: '2. Type or speak Tasks & Times *',
+    promptPhAll:
+      'E.g. Diego 10-14h Kitchen Helper, 15h Wash & dry pots. Junior 10-13h Outdoors, 15-17h Programming.',
+    promptPhSelPrefix: 'E.g. for',
+    promptPhSelSuffix: '10-14h Kitchen Helper, 15h Wash & dry pots, 19:15h Clean kitchen',
+    stopTranscribe: 'Stop & Transcribe',
+    voiceBtn: '🎙️ Speak Tasks (Voice)',
+    generatingBtn: '⏳ Generating with AI...',
+    generateBtn: '✨ Generate Tasks & Cards with AI',
+    exampleBtn: 'Fill Example',
+    voiceNotSupported: 'Voice recording is not supported in this browser. Please type above.',
+    listening: '🎙️ Listening... speak the times and tasks.',
+    audioShort: '⚠️ Audio too short. Please try speaking again.',
+    transcribing: '⏳ Transcribing voice with AI...',
+    transcribedOk: '✅ Voice transcribed! Click "Generate Tasks & Cards with AI".',
+    transcribeErr: 'Transcription failed.',
+    micPermissionErr: '❌ Allow microphone access or type the tasks directly.',
+    needTextErr: '⚠️ Please type or speak the tasks first.',
+    generatingStatus: '✨ AI is organizing times, icons and visual cards...',
+    generateErr: 'Failed to generate tasks.',
+    publishErr: 'Failed to publish.',
+    removeSuccess: '🗑️ Card and tasks also removed from the volunteer app.',
+    removeErr: 'Failed to remove card.',
+    saveTplErr: 'Failed to save template.',
+    removeTplErr: 'Failed to remove template.',
+    templatesTitle: 'Saved Schedule Templates',
+    templatesSubtitle: 'Select a volunteer above and click Apply to load the ready-made routine.',
+    applyBtn: 'Apply',
+    removeTplTitle: 'Remove template',
+    readySuffix: 'Task(s)',
+    readyPlansMid: 'Card(s) Ready',
+    previewSubtitle:
+      'Edit times or titles if needed before sending to the volunteer app or downloading as PNG.',
+    clearPreview: 'Clear Preview',
+    sendAllPrefix: 'Send All to Volunteer',
+    horarioPh: 'Time (optional, e.g. 10-14h)',
+    removeTaskTitle: 'Remove task',
+    openWhatsapp: 'Open WhatsApp',
+    pngReadyHint:
+      'PNG image ready to send on WhatsApp (drag, right-click to copy, or attach the downloaded file).',
+    downloadPng: 'Download PNG',
+    preparing: 'Preparing...',
+    sendToVol: 'Send to Volunteer',
+    sentTitle: '📡 Cards Sent to Volunteers (Real-Time Tracking)',
+    sentDesc:
+      'As soon as the volunteer checks off an item in their app, it switches to ✅ Done automatically.',
+    liveProgress: 'Real-time progress:',
+    doneBadge: 'Done',
+    pendingBadge: 'Pending',
+    cloneTitle: 'Duplicate schedule to another day/volunteer',
+    allOpt: 'Everyone',
+    dayPh: 'Day (e.g. Tuesday 17)',
+    createCopy: 'Create copy',
+    cancel: 'Cancel',
+    tplNamePh: 'Template name (e.g. Standard Kitchen)',
+    save: 'Save',
+    duplicateBtn: 'Duplicate',
+    templateBtn: 'Template',
+    confirmBtn: 'Confirm',
+    noBtn: 'No',
+    whatsappTitle: 'Send card directly via WhatsApp',
+    shareSuccess: '✅ Image sent to share sheet! Choose WhatsApp.',
+    pngGenerateErr: 'Could not generate the PNG image for this card.',
+    generalCat: 'General',
+    peakError:
+      'AI servers are experiencing temporary high demand (503). Please wait a few seconds and try again.',
+  },
+  ca: {
+    aiOffline: 'Servidor d’IA fora de línia o sense clau Gemini configurada al backend (/api/ai/*).',
+    title: 'Assistent IA — Selecciona el Voluntari, Dicta o Escriu els Horaris i Crea la Figura',
+    subtitle:
+      'Fes clic a la pestanya del voluntari registrat, indica les tasques i horaris (ex.: "10-14h Ajudant de Cuina, 15h Rentar olles, 19:15h Netejar cuina") i envia-ho a l’app amb casella en temps real.',
+    step1: '1. Selecciona el Voluntari Registrat (fes clic al nom o a la llista):',
+    detectText: '✨ Detectar al text',
+    detectTextOpt: '✨ Detectar automàticament del text',
+    dayHeaderLabel: 'Capçalera del Dia a la Figura (ex: Dilluns 16)',
+    dayHeaderPh: 'Ex: Dilluns 16',
+    dateAppLabel: 'Data a l’App (per defecte avui)',
+    step2: '2. Escriu o dicta les Tasques i Horaris *',
+    promptPhAll:
+      'Ex: Diego 10-14h Ajudant de Cuina, 15h Rentar i eixugar olles. Junior 10-13h Exteriors, 15-17h Programar.',
+    promptPhSelPrefix: 'Ex per a',
+    promptPhSelSuffix: '10-14h Ajudant de Cuina, 15h Rentar i eixugar olles, 19:15h Netejar cuina',
+    stopTranscribe: 'Aturar i Transcriure',
+    voiceBtn: '🎙️ Dictar Tasques (Veu)',
+    generatingBtn: '⏳ Generant amb IA...',
+    generateBtn: '✨ Generar Tasques i Figures amb IA',
+    exampleBtn: 'Omplir Exemple',
+    voiceNotSupported: 'Enregistrament de veu no compatible amb aquest navegador. Escriu al camp superior.',
+    listening: '🎙️ Escoltant... dicta els horaris i tasques.',
+    audioShort: '⚠️ Àudio massa curt. Prova de parlar de nou.',
+    transcribing: '⏳ Transcrivint veu amb IA...',
+    transcribedOk: '✅ Veu transcrita! Fes clic a "Generar Tasques i Figures amb IA".',
+    transcribeErr: 'Error en la transcripció.',
+    micPermissionErr: '❌ Permet l’ús del micròfon o escriu les tasques directament.',
+    needTextErr: '⚠️ Escriu o dicta primer les tasques.',
+    generatingStatus: '✨ La IA està organitzant horaris, icones i figures...',
+    generateErr: 'No s’han pogut generar les tasques.',
+    publishErr: 'Error en publicar.',
+    removeSuccess: '🗑️ Figura i tasques eliminades també de l’app del voluntari.',
+    removeErr: 'Error en eliminar la figura.',
+    saveTplErr: 'Error en desar la plantilla.',
+    removeTplErr: 'Error en eliminar la plantilla.',
+    templatesTitle: 'Plantilles d’Horari Desades',
+    templatesSubtitle: 'Selecciona un voluntari amunt i fes clic a Aplicar per carregar la rutina.',
+    applyBtn: 'Aplicar',
+    removeTplTitle: 'Eliminar plantilla',
+    readySuffix: 'Tasca/ques',
+    readyPlansMid: 'Figura/es Llista/es',
+    previewSubtitle:
+      'Edita l’horari o el títol si vols abans d’enviar a l’app del voluntari o descarregar en PNG.',
+    clearPreview: 'Netejar Previsualització',
+    sendAllPrefix: 'Enviar Tot al Voluntari',
+    horarioPh: 'Horari (opcional, ex: 10-14h)',
+    removeTaskTitle: 'Eliminar tasca',
+    openWhatsapp: 'Obrir WhatsApp',
+    pngReadyHint:
+      'Imatge PNG llesta per enviar per WhatsApp (arrossega, copia amb el botó dret o adjunta el fitxer descarregat).',
+    downloadPng: 'Descarregar PNG',
+    preparing: 'Preparant...',
+    sendToVol: 'Enviar al Voluntari',
+    sentTitle: '📡 Figures Enviades als Voluntaris (Seguiment en Temps Real)',
+    sentDesc:
+      'Tan bon punt el voluntari marqui la casella a la seva app, l’estat canvia a ✅ Feta automàticament.',
+    liveProgress: 'Progrés en temps real:',
+    doneBadge: 'Feta',
+    pendingBadge: 'Pendent',
+    cloneTitle: 'Duplicar planificació per a un altre dia/voluntari',
+    allOpt: 'Tothom',
+    dayPh: 'Dia (ex: Dimarts 17)',
+    createCopy: 'Crear còpia',
+    cancel: 'Cancel·lar',
+    tplNamePh: 'Nom de la plantilla (ex: Cuina estàndard)',
+    save: 'Desar',
+    duplicateBtn: 'Duplicar',
+    templateBtn: 'Plantilla',
+    confirmBtn: 'Confirmar',
+    noBtn: 'No',
+    whatsappTitle: 'Enviar figura directament per WhatsApp',
+    shareSuccess: '✅ Imatge enviada per compartir! Selecciona WhatsApp.',
+    pngGenerateErr: 'No s’ha pogut generar la imatge PNG de la figura.',
+    generalCat: 'General',
+    peakError:
+      'Els servidors d’IA tenen un pic temporal de demanda (error 503). Espera uns segons i torna-ho a provar.',
+  },
+};
 
 async function readAiJsonResponse<T>(resp: Response): Promise<T & { error?: string }> {
   const raw = await resp.text();
@@ -107,10 +430,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   tasks,
   publishedPlannings,
   planTemplates,
+  lang = 'pt',
   onReload,
 }) => {
+  const tx = (k: string) => AI_TRAD[lang]?.[k] || AI_TRAD.pt[k] || k;
+  const volTr = (k: keyof typeof TRANSLATIONS.pt) =>
+    TRANSLATIONS[lang]?.[k] ?? TRANSLATIONS.pt[k] ?? String(k);
+
   const [selectedVolunteer, setSelectedVolunteer] = useState<string>('');
-  const [dayLabel, setDayLabel] = useState<string>(() => getDefaultAiDayLabel());
+  const [dayLabel, setDayLabel] = useState<string>(() => getDefaultAiDayLabel(lang));
   const [dateIso, setDateIso] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [promptInput, setPromptInput] = useState<string>('');
   const [generatedPlans, setGeneratedPlans] = useState<GeneratedPlan[]>([]);
@@ -125,7 +453,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const [cloneDateIso, setCloneDateIso] = useState<string>(() =>
     new Date().toISOString().slice(0, 10)
   );
-  const [cloneDayLabel, setCloneDayLabel] = useState<string>(() => getDefaultAiDayLabel());
+  const [cloneDayLabel, setCloneDayLabel] = useState<string>(() => getDefaultAiDayLabel(lang));
   const [saveTplPlanId, setSaveTplPlanId] = useState<string | null>(null);
   const [tplNameInput, setTplNameInput] = useState<string>('');
   const [sharingWaKey, setSharingWaKey] = useState<string | null>(null);
@@ -188,7 +516,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setStatus({
         ok: false,
-        msg: 'Gravação de voz não suportada neste navegador. Escreva no campo acima.',
+        msg: tx('voiceNotSupported'),
       });
       return;
     }
@@ -202,7 +530,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         : new MediaRecorder(stream);
       mediaRecorderRef.current = recorder;
       setIsRecording(true);
-      setStatus({ ok: true, msg: '🎙️ Ouvindo... fale os horários e tarefas.' });
+      setStatus({ ok: true, msg: tx('listening') });
 
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
@@ -220,10 +548,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           type: recorder.mimeType || 'audio/webm',
         });
         if (blob.size < 400) {
-          setStatus({ ok: false, msg: '⚠️ Áudio muito curto. Tente falar novamente.' });
+          setStatus({ ok: false, msg: tx('audioShort') });
           return;
         }
-        setStatus({ ok: true, msg: '⏳ Transcrevendo voz com IA...' });
+        setStatus({ ok: true, msg: tx('transcribing') });
         try {
           const base64 = await new Promise<string>((resolve, reject) => {
             const fr = new FileReader();
@@ -253,12 +581,12 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           }
           setStatus({
             ok: true,
-            msg: '✅ Voz transcrita! Clique em "Gerar Tarefas & Figuras com IA".',
+            msg: tx('transcribedOk'),
           });
         } catch (err) {
           setStatus({
             ok: false,
-            msg: `❌ ${err instanceof Error ? err.message : 'Falha na transcrição.'}`,
+            msg: `❌ ${err instanceof Error ? err.message : tx('transcribeErr')}`,
           });
         }
       };
@@ -268,7 +596,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       setIsRecording(false);
       setStatus({
         ok: false,
-        msg: '❌ Permita o uso do microfone ou escreva as tarefas diretamente.',
+        msg: tx('micPermissionErr'),
       });
     }
   };
@@ -276,12 +604,12 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const handleGenerate = async () => {
     const txt = promptInput.trim();
     if (!txt) {
-      setStatus({ ok: false, msg: '⚠️ Escreva ou fale as tarefas primeiro.' });
+      setStatus({ ok: false, msg: tx('needTextErr') });
       return;
     }
-    const labelToUse = dayLabel.trim() || getDefaultAiDayLabel();
+    const labelToUse = dayLabel.trim() || getDefaultAiDayLabel(lang);
     setIsGenerating(true);
-    setStatus({ ok: true, msg: '✨ A IA está organizando os horários, ícones e figuras...' });
+    setStatus({ ok: true, msg: tx('generatingStatus') });
 
     try {
       const volNames = volunteers.map((v) => v.nome || v.name).filter(Boolean) as string[];
@@ -300,7 +628,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         plans?: GeneratedPlan[];
       }>(resp);
       if (!resp.ok) {
-        throw new Error(data.error || `Erro HTTP ${resp.status}`);
+        throw new Error(data.error || `HTTP ${resp.status}`);
       }
       const nextPlans = Array.isArray(data.plans) ? data.plans : [];
       if (data.dayLabel) setDayLabel(data.dayLabel);
@@ -308,12 +636,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       const total = nextPlans.reduce((acc, p) => acc + p.tasks.length, 0);
       setStatus({
         ok: true,
-        msg: `✅ ${nextPlans.length} figura(s) e ${total} tarefa(s) geradas! Confira os horários e envie para o app.`,
+        msg:
+          lang === 'es'
+            ? `✅ ¡${nextPlans.length} figura(s) y ${total} tarea(s) generadas! Revisa los horarios y envíalas a la app.`
+            : lang === 'en'
+            ? `✅ ${nextPlans.length} card(s) and ${total} task(s) generated! Check the schedule and send to the app.`
+            : lang === 'ca'
+            ? `✅ ${nextPlans.length} figura/es i ${total} tasca/ques generades! Revisa els horaris i envia-les a l’app.`
+            : `✅ ${nextPlans.length} figura(s) e ${total} tarefa(s) geradas! Confira os horários e envie para o app.`,
       });
     } catch (err) {
       setStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Falha ao gerar tarefas.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tx('generateErr')}`,
       });
     } finally {
       setIsGenerating(false);
@@ -351,7 +686,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     overrideDayLabel?: string
   ) => {
     const dataIso = overrideDateIso || dateIso || new Date().toISOString().slice(0, 10);
-    const labelFinal = (overrideDayLabel ?? dayLabel).trim() || getDefaultAiDayLabel();
+    const labelFinal = (overrideDayLabel ?? dayLabel).trim() || getDefaultAiDayLabel(lang);
     setIsPublishing(true);
     try {
       let count = 0;
@@ -386,7 +721,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               taskId: createdId,
               horario,
               titulo: baseTitle,
-              categoria: task.categoria || vis.catAuto || 'Geral',
+              categoria: task.categoria || vis.catAuto || tx('generalCat'),
               iconKey: vis.key || task.iconKey || 'general',
               descricao: task.descricao || vis.descAuto || '',
               paletteIdx: i % PLAN_STEP_PALETTE.length,
@@ -436,13 +771,20 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       setStatus({
         ok: true,
-        msg: `🚀 Figuras + ${count} tarefa(s) enviadas para o app! Quando o voluntário marcar a caixinha, você verá aqui em tempo real.`,
+        msg:
+          lang === 'es'
+            ? `🚀 ¡Figuras + ${count} tarea(s) enviadas a la app! Cuando el voluntario marque la casilla, lo verás aquí en tiempo real.`
+            : lang === 'en'
+            ? `🚀 Cards + ${count} task(s) sent to the app! You will see live updates here as volunteers check them off.`
+            : lang === 'ca'
+            ? `🚀 Figures + ${count} tasca/ques enviades a l’app! Quan el voluntari marqui la casella, ho veuràs aquí en temps real.`
+            : `🚀 Figuras + ${count} tarefa(s) enviadas para o app! Quando o voluntário marcar a caixinha, você verá aqui em tempo real.`,
       });
       await onReload();
     } catch (err) {
       setStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao publicar.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tx('publishErr')}`,
       });
     } finally {
       setIsPublishing(false);
@@ -465,13 +807,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       await upsertConfigKey('ai_plannings', JSON.stringify(next.slice(0, 40)));
       setStatus({
         ok: true,
-        msg: '🗑️ Cartaz e tarefas removidos também do aplicativo do voluntário.',
+        msg: tx('removeSuccess'),
       });
       await onReload();
     } catch (err) {
       setStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao remover figura.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tx('removeErr')}`,
       });
     }
   };
@@ -482,7 +824,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     setClonePlanId(plan.id);
     setCloneTargetVol(plan.volunteer === 'Todos' ? '' : plan.volunteer);
     setCloneDateIso(dateIso || new Date().toISOString().slice(0, 10));
-    setCloneDayLabel(plan.dayLabel || getDefaultAiDayLabel());
+    setCloneDayLabel(plan.dayLabel || getDefaultAiDayLabel(lang));
   };
 
   const handleConfirmClone = async (plan: AiPlanningCardData) => {
@@ -491,7 +833,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       tasks: (plan.steps || []).map((st) => ({
         horario: st.horario || '',
         titulo: st.titulo || '',
-        categoria: st.categoria || 'Geral',
+        categoria: st.categoria || tx('generalCat'),
         iconKey: st.iconKey || 'general',
         descricao: st.descricao || '',
       })),
@@ -504,7 +846,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     setClonePlanId(null);
     setConfirmDelPlanId(null);
     setSaveTplPlanId(plan.id);
-    setTplNameInput(plan.dayLabel ? `${plan.dayLabel} (${plan.volunteer})` : `Modelo ${plan.volunteer}`);
+    setTplNameInput(plan.dayLabel ? `${plan.dayLabel} (${plan.volunteer})` : `${tx('templateBtn')} ${plan.volunteer}`);
   };
 
   const handleConfirmSaveTemplate = async (plan: AiPlanningCardData) => {
@@ -529,12 +871,22 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       await upsertConfigKey('ai_plan_templates', JSON.stringify(updated));
       setSaveTplPlanId(null);
       setTplNameInput('');
-      setStatus({ ok: true, msg: `✅ Modelo "${name}" salvo para reutilização!` });
+      setStatus({
+        ok: true,
+        msg:
+          lang === 'es'
+            ? `✅ ¡Plantilla "${name}" guardada para reutilizar!`
+            : lang === 'en'
+            ? `✅ Template "${name}" saved for reuse!`
+            : lang === 'ca'
+            ? `✅ Plantilla "${name}" desada per reutilitzar!`
+            : `✅ Modelo "${name}" salvo para reutilização!`,
+      });
       await onReload();
     } catch (err) {
       setStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao salvar modelo.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tx('saveTplErr')}`,
       });
     }
   };
@@ -546,7 +898,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       tasks: (tpl.steps || []).map((st) => ({
         horario: st.horario || '',
         titulo: st.titulo || '',
-        categoria: st.categoria || 'Geral',
+        categoria: st.categoria || tx('generalCat'),
         iconKey: st.iconKey || 'general',
         descricao: st.descricao || '',
       })),
@@ -555,7 +907,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     setGeneratedPlans([nextPlan]);
     setStatus({
       ok: true,
-      msg: `✅ Modelo "${tpl.name}" carregado na prévia para ${targetVol}. Ajuste se precisar e clique em Enviar.`,
+      msg:
+        lang === 'es'
+          ? `✅ Plantilla "${tpl.name}" cargada para ${targetVol}. Ajusta si hace falta y pulsa Enviar.`
+          : lang === 'en'
+          ? `✅ Template "${tpl.name}" loaded for ${targetVol}. Adjust if needed and click Send.`
+          : lang === 'ca'
+          ? `✅ Plantilla "${tpl.name}" carregada per a ${targetVol}. Ajusta si cal i prem Envia.`
+          : `✅ Modelo "${tpl.name}" carregado na prévia para ${targetVol}. Ajuste se precisar e clique em Enviar.`,
     });
   };
 
@@ -567,7 +926,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     } catch (err) {
       setStatus({
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao remover modelo.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tx('removeTplErr')}`,
       });
     }
   };
@@ -619,9 +978,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   };
 
   const getPlanSignature = (plan: ExportablePlan, customDay?: string): string => {
-    const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
+    const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel(lang);
     const steps = plan.tasks || plan.steps || [];
     return JSON.stringify({
+      l: lang,
       v: plan.volunteer || '',
       d: dayText,
       s: steps.map((st) => [st.horario || '', st.titulo || '', st.iconKey || '']),
@@ -638,7 +998,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     if (cached && cached.signature === signature) {
       return cached;
     }
-    const { blob, filename } = await renderAiPlanPngBlob(plan, customDay);
+    const { blob, filename } = await renderAiPlanPngBlob(plan, customDay, lang);
     const previewUrl = URL.createObjectURL(blob);
     if (cached) {
       URL.revokeObjectURL(cached.previewUrl);
@@ -659,7 +1019,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   ) => {
     setSharingWaKey(cardKey);
     setWaShareNotice(null);
-    const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel();
+    const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel(lang);
     const volLabel = (plan.volunteer || '').trim();
     const phone = findVolunteerPhone(volLabel);
     const waUrl = buildWhatsAppShareUrl(phone);
@@ -682,12 +1042,12 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         try {
           await navigator.share({
             files: [imageFile],
-            title: `${volLabel || 'Voluntários'} · ${dayText}`,
+            title: `${volLabel || tx('allOpt')} · ${dayText}`,
           });
           setWaShareNotice({
             key: cardKey,
             ok: true,
-            msg: '✅ Imagem enviada para o compartilhamento! Selecione o WhatsApp.',
+            msg: tx('shareSuccess'),
             waUrl,
             previewUrl,
             filename,
@@ -713,9 +1073,22 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           setWaShareNotice({
             key: cardKey,
             ok: true,
-            msg: phone
-              ? `✅ Imagem PNG copiada! Na conversa de ${volLabel} no WhatsApp, aperte Ctrl+V (ou ⌘+V) para enviar a figura.`
-              : '✅ Imagem PNG copiada! Escolha o contato no WhatsApp, aperte Ctrl+V (ou ⌘+V) para enviar a figura.',
+            msg:
+              lang === 'es'
+                ? phone
+                  ? `✅ ¡Imagen PNG copiada! En el chat de ${volLabel} en WhatsApp, pulsa Ctrl+V (o ⌘+V) para enviar la figura.`
+                  : '✅ ¡Imagen PNG copiada! Elige el contacto en WhatsApp y pulsa Ctrl+V (o ⌘+V) para enviar la figura.'
+                : lang === 'en'
+                ? phone
+                  ? `✅ PNG image copied! In ${volLabel}'s WhatsApp chat, press Ctrl+V (or ⌘+V) to send the card.`
+                  : '✅ PNG image copied! Select the contact in WhatsApp and press Ctrl+V (or ⌘+V) to send the card.'
+                : lang === 'ca'
+                ? phone
+                  ? `✅ Imatge PNG copiada! Al xat de ${volLabel} a WhatsApp, prem Ctrl+V (o ⌘+V) per enviar la figura.`
+                  : '✅ Imatge PNG copiada! Tria el contacte a WhatsApp i prem Ctrl+V (o ⌘+V) per enviar la figura.'
+                : phone
+                ? `✅ Imagem PNG copiada! Na conversa de ${volLabel} no WhatsApp, aperte Ctrl+V (ou ⌘+V) para enviar a figura.`
+                : '✅ Imagem PNG copiada! Escolha o contato no WhatsApp e aperte Ctrl+V (ou ⌘+V) para enviar a figura.',
             waUrl,
             previewUrl,
             filename,
@@ -730,7 +1103,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       setWaShareNotice({
         key: cardKey,
         ok: true,
-        msg: `📥 Figura PNG baixada (${filename})! Em conexões HTTP sem HTTPS o navegador bloqueia o envio automático da imagem: clique com o botão direito na figura abaixo → "Copiar imagem" e cole no WhatsApp, ou anexe o PNG baixado.`,
+        msg:
+          lang === 'es'
+            ? `📥 Figura PNG descargada (${filename}). En HTTP sin HTTPS el navegador bloquea el envío automático: haz clic derecho en la imagen de abajo → "Copiar imagen" y pégala en WhatsApp, o adjunta el archivo PNG.`
+            : lang === 'en'
+            ? `📥 PNG card downloaded (${filename}). Without HTTPS the browser blocks auto-sharing: right-click the image below → "Copy image" and paste in WhatsApp, or attach the downloaded PNG.`
+            : lang === 'ca'
+            ? `📥 Figura PNG descarregada (${filename}). En HTTP sense HTTPS el navegador bloqueja l’enviament automàtic: fes clic dret a la imatge de sota → "Copia la imatge" i enganxa-la a WhatsApp, o adjunta el PNG.`
+            : `📥 Figura PNG baixada (${filename})! Em conexões HTTP sem HTTPS o navegador bloqueia o envio automático da imagem: clique com o botão direito na figura abaixo → "Copiar imagem" e cole no WhatsApp, ou anexe o arquivo PNG baixado.`,
         waUrl,
         previewUrl,
         filename,
@@ -739,7 +1119,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       setWaShareNotice({
         key: cardKey,
         ok: false,
-        msg: `❌ ${err instanceof Error ? err.message : 'Não foi possível gerar a imagem PNG da figura.'}`,
+        msg: `❌ ${err instanceof Error ? err.message : tx('pngGenerateErr')}`,
         waUrl,
       });
     } finally {
@@ -756,29 +1136,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         {aiOnline === false && (
           <div className="mb-3 flex items-start gap-2 rounded-xl border border-[#FAB80E] bg-[#FFF8E1] p-3 text-xs text-[#6E4D00]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B37E00]" />
-            <span>
-              Servidor de IA offline ou sem chave Gemini configurada no backend (`/api/ai/*`).
-            </span>
+            <span>{tx('aiOffline')}</span>
           </div>
         )}
 
         <div>
           <h3 className="flex items-center gap-2 text-base font-bold text-[#3E7480]">
             <Sparkles className="h-4 w-4 shrink-0" />
-            <span>
-              Assistente IA — Selecione o Voluntário, Dite/Escreva com Horários e Crie a Figura
-            </span>
+            <span>{tx('title')}</span>
           </h3>
-          <p className="mt-1 text-xs text-[#5A6E71]">
-            Clique na aba do voluntário cadastrado, informe as tarefas e horários (ex.:
-            &quot;10-14h Ayudante Cocina, 15h Lavar ollas, 19:15h Limpiar cocina&quot;) e envie ao
-            app com caixinha de conclusão em tempo real.
-          </p>
+          <p className="mt-1 text-xs text-[#5A6E71]">{tx('subtitle')}</p>
         </div>
 
-        <label className="mt-3 block text-xs font-bold text-[#1E2E2E]">
-          1. Selecione o Voluntário Cadastrado (clique na aba ou na lista):
-        </label>
+        <label className="mt-3 block text-xs font-bold text-[#1E2E2E]">{tx('step1')}</label>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <button
             type="button"
@@ -789,7 +1159,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#EAF2F4]'
             }`}
           >
-            ✨ Detectar no texto
+            {tx('detectText')}
           </button>
           {volunteers.map((v) => {
             const name = (v.nome || v.name || '').trim();
@@ -817,7 +1187,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           onChange={(e) => setSelectedVolunteer(e.target.value)}
           className="mt-2.5 w-full max-w-sm rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-medium text-[#1E2E2E]"
         >
-          <option value="">✨ Detectar automaticamente pelo texto</option>
+          <option value="">{tx('detectTextOpt')}</option>
           {volunteers.map((v) => {
             const name = (v.nome || v.name || '').trim();
             return (
@@ -831,19 +1201,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-xs font-bold text-[#1E2E2E]">
-              Cabeçalho do Dia na Figura (ex: Lunes 16)
+              {tx('dayHeaderLabel')}
             </label>
             <input
               type="text"
               value={dayLabel}
               onChange={(e) => setDayLabel(e.target.value)}
-              placeholder="Ex: Lunes 16"
+              placeholder={tx('dayHeaderPh')}
               className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E]"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs font-bold text-[#1E2E2E]">
-              Data no App (padrão hoje)
+              {tx('dateAppLabel')}
             </label>
             <input
               type="date"
@@ -854,17 +1224,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           </div>
         </div>
 
-        <label className="mt-3 mb-1 block text-xs font-bold text-[#1E2E2E]">
-          2. Digite ou fale as Tarefas e Horários *
-        </label>
+        <label className="mt-3 mb-1 block text-xs font-bold text-[#1E2E2E]">{tx('step2')}</label>
         <textarea
           value={promptInput}
           onChange={(e) => setPromptInput(e.target.value)}
           rows={4}
           placeholder={
             selectedVolunteer
-              ? `Ex para ${selectedVolunteer}: 10-14h Ayudante Cocina, 15h Lavar y secar ollas, 19:15h Limpiar cocina`
-              : 'Ex: Diego 10-14h Ayudante Cocina, 15h Lavar y secar ollas. Junior 10-13h Exteriores, 15-17h Programar.'
+              ? `${tx('promptPhSelPrefix')} ${selectedVolunteer}: ${tx('promptPhSelSuffix')}`
+              : tx('promptPhAll')
           }
           className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2.5 text-sm text-[#1E2E2E]"
         />
@@ -880,7 +1248,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             }`}
           >
             {isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            <span>{isRecording ? 'Parar & Transcrever' : '🎙️ Falar Tarefas (Voz)'}</span>
+            <span>{isRecording ? tx('stopTranscribe') : tx('voiceBtn')}</span>
           </button>
 
           <button
@@ -890,9 +1258,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
           >
             <Sparkles className="h-4 w-4" />
-            <span>
-              {isGenerating ? '⏳ Gerando com IA...' : '✨ Gerar Tarefas & Figuras com IA'}
-            </span>
+            <span>{isGenerating ? tx('generatingBtn') : tx('generateBtn')}</span>
           </button>
 
           <button
@@ -901,7 +1267,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
           >
             <Lightbulb className="h-3.5 w-3.5 text-[#B37E00]" />
-            <span>Preencher Exemplo</span>
+            <span>{tx('exampleBtn')}</span>
           </button>
         </div>
 
@@ -924,11 +1290,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h4 className="text-xs font-bold tracking-wide text-[#3E7480] uppercase">
-                Modelos de Escala Salvos ({planTemplates.length})
+                {tx('templatesTitle')} ({planTemplates.length})
               </h4>
-              <p className="text-xs text-[#5A6E71]">
-                Selecione um voluntário acima e clique em Aplicar para carregar a rotina pronta.
-              </p>
+              <p className="text-xs text-[#5A6E71]">{tx('templatesSubtitle')}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -944,12 +1308,12 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   onClick={() => handleApplyTemplate(tpl)}
                   className="ml-1 cursor-pointer rounded-lg bg-[#3E7480] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#315d67]"
                 >
-                  Aplicar
+                  {tx('applyBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleDeleteTemplate(tpl.id)}
-                  title="Remover modelo"
+                  title={tx('removeTplTitle')}
                   className="cursor-pointer rounded-lg px-1 py-0.5 text-[11px] text-red-700 hover:bg-red-50"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -966,12 +1330,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2] p-3.5">
             <div>
               <b className="text-sm text-[#1E2E2E]">
-                🖼️ {generatedPlans.length} Figura(s) Pronta(s) • {totalGeneratedTasks} Tarefa(s)
+                🖼️ {generatedPlans.length} {tx('readyPlansMid')} • {totalGeneratedTasks}{' '}
+                {tx('readySuffix')}
               </b>
-              <p className="text-xs text-[#5A6E71]">
-                Edite o horário ou título se quiser antes de enviar ao aplicativo do voluntário ou
-                baixar em PNG.
-              </p>
+              <p className="text-xs text-[#5A6E71]">{tx('previewSubtitle')}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -980,7 +1342,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Limpar Prévia</span>
+                <span>{tx('clearPreview')}</span>
               </button>
               <button
                 type="button"
@@ -989,7 +1351,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#FAB80E] px-4 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#eab00c] disabled:opacity-60"
               >
                 <Rocket className="h-3.5 w-3.5" />
-                <span>Enviar Tudo ao Voluntário ({totalGeneratedTasks})</span>
+                <span>
+                  {tx('sendAllPrefix')} ({totalGeneratedTasks})
+                </span>
               </button>
             </div>
           </div>
@@ -1005,7 +1369,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     className="text-xl font-bold italic text-[#2B6CB0]"
                     style={{ fontFamily: '"Segoe Script", "Bradley Hand", Georgia, cursive' }}
                   >
-                    {dayLabel || getDefaultAiDayLabel()}
+                    {dayLabel || getDefaultAiDayLabel(lang)}
                   </span>
                   <span className="text-xl font-black tracking-wider text-[#D81B60] uppercase">
                     {plan.volunteer}
@@ -1036,7 +1400,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                               onChange={(e) =>
                                 updateStepField(pIdx, tIdx, 'horario', e.target.value)
                               }
-                              placeholder="Horário (opcional, ex: 10-14h)"
+                              placeholder={tx('horarioPh')}
                               className="w-full rounded bg-transparent px-1 text-sm font-black text-[#1E2E2E] focus:bg-white/85 focus:outline-none"
                             />
                             <input
@@ -1048,13 +1412,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                               className="mt-0.5 w-full rounded bg-transparent px-1 text-xs font-bold text-[#1E2E2E] focus:bg-white/85 focus:outline-none"
                             />
                             <div className="px-1 text-[11px] font-semibold text-[#1E2E2E]/70">
-                              {task.categoria || vis.catAuto || 'Geral'}
+                              {task.categoria || vis.catAuto || tx('generalCat')}
                             </div>
                           </div>
                           <button
                             type="button"
                             onClick={() => removeStep(pIdx, tIdx)}
-                            title="Remover tarefa"
+                            title={tx('removeTaskTitle')}
                             className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-white/75 text-red-700 hover:bg-white"
                           >
                             <X className="h-4 w-4" />
@@ -1073,10 +1437,11 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       dangerouslySetInnerHTML={{ __html: SVG_ICONS.lotus }}
                     />
                     <div>
-                      <h4 className="text-sm font-black tracking-wide text-white">GRACIAS!</h4>
+                      <h4 className="text-sm font-black tracking-wide text-white">
+                        {volTr('thanksTitle')}
+                      </h4>
                       <p className="text-[11px] font-semibold leading-snug text-[#0D3333]">
-                        Dedica los méritos de haber trabajado por el beneficio de los demás, para
-                        cumplir un deseo virtuoso.
+                        {volTr('thanksDedication')}
                       </p>
                     </div>
                   </div>
@@ -1100,7 +1465,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
                         >
                           <MessageCircle className="h-3 w-3" />
-                          <span>Abrir WhatsApp</span>
+                          <span>{tx('openWhatsapp')}</span>
                         </a>
                       )}
                     </div>
@@ -1108,13 +1473,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       <div className="flex items-center gap-3 rounded-lg border border-emerald-200/80 bg-white p-2">
                         <img
                           src={waShareNotice.previewUrl}
-                          alt={`Figura PNG ${plan.volunteer}`}
+                          alt={`PNG ${plan.volunteer}`}
                           className="h-24 w-auto rounded border border-[#E6DDD6] object-contain"
                         />
-                        <div className="text-[11px] text-[#5A6E71]">
-                          Imagem PNG pronta para enviar no WhatsApp (arraste, copie com botão direito
-                          ou anexe o arquivo baixado).
-                        </div>
+                        <div className="text-[11px] text-[#5A6E71]">{tx('pngReadyHint')}</div>
                       </div>
                     )}
                   </div>
@@ -1123,11 +1485,11 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
                   <button
                     type="button"
-                    onClick={() => void downloadAiPlanPng(plan, dayLabel)}
+                    onClick={() => void downloadAiPlanPng(plan, dayLabel, lang)}
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>Baixar PNG</span>
+                    <span>{tx('downloadPng')}</span>
                   </button>
                   <button
                     type="button"
@@ -1139,7 +1501,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>
-                      {sharingWaKey === `preview-${pIdx}` ? 'Preparando...' : 'WhatsApp'}
+                      {sharingWaKey === `preview-${pIdx}` ? tx('preparing') : 'WhatsApp'}
                     </span>
                   </button>
                   <button
@@ -1149,7 +1511,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#325f69] disabled:opacity-60"
                   >
                     <Rocket className="h-3.5 w-3.5" />
-                    <span>Enviar ao Voluntário</span>
+                    <span>{tx('sendToVol')}</span>
                   </button>
                 </div>
               </div>
@@ -1162,13 +1524,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       {publishedPlannings.length > 0 && (
         <div className="space-y-3 border-t border-dashed border-[#E6DDD6] pt-5">
           <div>
-            <h4 className="text-sm font-bold text-[#3E7480]">
-              📡 Figuras Enviadas aos Voluntários (Acompanhamento em Tempo Real)
-            </h4>
-            <p className="text-xs text-[#5A6E71]">
-              Assim que o voluntário marcar a caixinha na figura do app dele, o status muda para ✅
-              Feita aqui automaticamente.
-            </p>
+            <h4 className="text-sm font-bold text-[#3E7480]">{tx('sentTitle')}</h4>
+            <p className="text-xs text-[#5A6E71]">{tx('sentDesc')}</p>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1208,7 +1565,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </div>
 
                   <p className="mb-2.5 text-xs font-bold text-[#5A6E71] tabular-nums">
-                    Progresso em tempo real: {doneCount}/{steps.length} ({perc}%)
+                    {tx('liveProgress')} {doneCount}/{steps.length} ({perc}%)
                   </p>
 
                   <div className="space-y-1.5">
@@ -1249,11 +1606,11 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         >
                           {isDone ? (
                             <>
-                              <CheckCircle2 className="h-3 w-3" /> Feita
+                              <CheckCircle2 className="h-3 w-3" /> {tx('doneBadge')}
                             </>
                           ) : (
                             <>
-                              <Clock className="h-3 w-3" /> Pendente
+                              <Clock className="h-3 w-3" /> {tx('pendingBadge')}
                             </>
                           )}
                         </span>
@@ -1263,14 +1620,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
                   {clonePlanId === p.id && (
                     <div className="mt-3 space-y-2 rounded-xl border border-[#BBD6DC] bg-[#F7FAFB] p-3 text-xs">
-                      <div className="font-bold text-[#3E7480]">Duplicar escala para outro dia/voluntário</div>
+                      <div className="font-bold text-[#3E7480]">{tx('cloneTitle')}</div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <select
                           value={cloneTargetVol}
                           onChange={(e) => setCloneTargetVol(e.target.value)}
                           className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
                         >
-                          <option value="">Todos</option>
+                          <option value="">{tx('allOpt')}</option>
                           {volunteers.map((v) => {
                             const n = (v.nome || v.name || '').trim();
                             return (
@@ -1284,7 +1641,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           type="text"
                           value={cloneDayLabel}
                           onChange={(e) => setCloneDayLabel(e.target.value)}
-                          placeholder="Dia (ex: Martes 17)"
+                          placeholder={tx('dayPh')}
                           className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
                         />
                         <input
@@ -1301,14 +1658,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           onClick={() => void handleConfirmClone(p)}
                           className="cursor-pointer rounded-lg bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
                         >
-                          Criar cópia
+                          {tx('createCopy')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setClonePlanId(null)}
                           className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
                         >
-                          Cancelar
+                          {tx('cancel')}
                         </button>
                       </div>
                     </div>
@@ -1320,7 +1677,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         type="text"
                         value={tplNameInput}
                         onChange={(e) => setTplNameInput(e.target.value)}
-                        placeholder="Nome do modelo (ex: Cozinha padrão)"
+                        placeholder={tx('tplNamePh')}
                         className="min-w-[160px] flex-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs"
                       />
                       <button
@@ -1328,14 +1685,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         onClick={() => void handleConfirmSaveTemplate(p)}
                         className="cursor-pointer rounded-lg bg-[#FAB80E] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
                       >
-                        Guardar
+                        {tx('save')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setSaveTplPlanId(null)}
                         className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
                       >
-                        Cancelar
+                        {tx('cancel')}
                       </button>
                     </div>
                   )}
@@ -1358,7 +1715,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
                           >
                             <MessageCircle className="h-3 w-3" />
-                            <span>Abrir WhatsApp</span>
+                            <span>{tx('openWhatsapp')}</span>
                           </a>
                         )}
                       </div>
@@ -1366,13 +1723,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         <div className="flex items-center gap-3 rounded-lg border border-emerald-200/80 bg-white p-2">
                           <img
                             src={waShareNotice.previewUrl}
-                            alt={`Figura PNG ${p.volunteer}`}
+                            alt={`PNG ${p.volunteer}`}
                             className="h-24 w-auto rounded border border-[#E6DDD6] object-contain"
                           />
-                          <div className="text-[11px] text-[#5A6E71]">
-                            Imagem PNG pronta para enviar no WhatsApp (arraste, copie com botão
-                            direito ou anexe o arquivo baixado).
-                          </div>
+                          <div className="text-[11px] text-[#5A6E71]">{tx('pngReadyHint')}</div>
                         </div>
                       )}
                     </div>
@@ -1385,15 +1739,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       onMouseEnter={() => prewarmPlanPng(p.id, p, p.dayLabel)}
                       onTouchStart={() => prewarmPlanPng(p.id, p, p.dayLabel)}
                       onClick={() => void handleSendPlanWhatsApp(p.id, p, p.dayLabel)}
-                      title="Enviar figura direto para o WhatsApp"
+                      title={tx('whatsappTitle')}
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
-                      <span>{sharingWaKey === p.id ? 'Preparando...' : 'WhatsApp'}</span>
+                      <span>{sharingWaKey === p.id ? tx('preparing') : 'WhatsApp'}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => void downloadAiPlanPng(p, p.dayLabel)}
+                      onClick={() => void downloadAiPlanPng(p, p.dayLabel, lang)}
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
                     >
                       <Download className="h-3.5 w-3.5" />
@@ -1405,7 +1759,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
                     >
                       <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
-                      <span>Duplicar</span>
+                      <span>{tx('duplicateBtn')}</span>
                     </button>
                     <button
                       type="button"
@@ -1413,7 +1767,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
                     >
                       <BookmarkPlus className="h-3.5 w-3.5 text-[#B37E00]" />
-                      <span>Modelo</span>
+                      <span>{tx('templateBtn')}</span>
                     </button>
                     {confirmDelPlanId === p.id ? (
                       <>
@@ -1422,14 +1776,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           onClick={() => void handleDeletePublishedPlan(p.id)}
                           className="min-h-[38px] cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-red-800"
                         >
-                          Confirmar
+                          {tx('confirmBtn')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelPlanId(null)}
                           className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E]"
                         >
-                          Não
+                          {tx('noBtn')}
                         </button>
                       </>
                     ) : (

@@ -53,7 +53,7 @@ interface DashboardViewProps {
 }
 
 const LOCALE_MAP: Record<LangCode, string> = {
-  pt: 'pt-PT',
+  pt: 'pt-BR',
   es: 'es-ES',
   en: 'en-GB',
   ca: 'ca-ES',

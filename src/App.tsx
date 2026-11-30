@@ -372,7 +372,7 @@ export default function App() {
       setUsingCachedData(false);
       setSyncError(false);
       setLastSyncTime(
-        new Date().toLocaleTimeString('pt-PT', {
+        new Date().toLocaleTimeString('pt-BR', {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
@@ -996,7 +996,7 @@ export default function App() {
                           ? 'en-GB'
                           : lang === 'ca'
                           ? 'ca-ES'
-                          : 'pt-PT',
+                          : 'pt-BR',
                         { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }
                       )}`
                     : ''}
@@ -1092,13 +1092,13 @@ export default function App() {
 
         <footer className="mt-10 border-t border-[#E6DDD6] pt-6 text-center">
           <blockquote className="mx-auto max-w-xl font-display text-lg font-medium leading-relaxed text-[#1E2E2E] sm:text-xl">
-            “El propósito de la meditación es pacificar y calmar la mente”
+            {t('quoteText')}
           </blockquote>
           <p className="mt-2.5 text-sm italic text-[#3E7480]">
-            Por el maestro de meditación budista
+            {t('quoteAuthorPrefix')}
           </p>
           <p className="mt-0.5 text-sm font-bold italic text-[#3E7480]">
-            venerable Gueshe Kelsang Gyatso Rimpoché
+            {t('quoteAuthorName')}
           </p>
         </footer>
       </main>

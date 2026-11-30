@@ -290,18 +290,17 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                   );
                 })}
 
-                {/* Turquoise GRACIAS! card identical to Admin PNG/PDF */}
+                {/* Turquoise appreciation card matching selected language */}
                 <div className="flex items-center gap-3.5 rounded-[18px] border-2 border-[#5DAFAF] bg-[#74C2C2] px-4 py-3.5">
                   <div className="shrink-0">
                     <LotusMark />
                   </div>
                   <div className="min-w-0">
                     <h3 className="text-[20px] font-black tracking-wide text-white leading-tight drop-shadow-[0_1px_0_rgba(15,46,46,0.25)]">
-                      GRACIAS!
+                      {t('thanksTitle')}
                     </h3>
                     <p className="mt-0.5 text-[11.5px] font-semibold leading-snug text-[#0F3535]">
-                      Dedica los méritos de haber trabajado por el beneficio de los demás, para
-                      cumplir un deseo virtuoso.
+                      {t('thanksDedication')}
                     </p>
                   </div>
                 </div>
