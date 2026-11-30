@@ -4,7 +4,7 @@ import fs from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type * as WebPush from 'web-push';
 
 const require = createRequire(import.meta.url);
@@ -237,7 +237,10 @@ function isTransientGeminiError(err: unknown): boolean {
   }
   return (
     combined.includes('unavailable') ||
+    combined.includes('no disponible') ||
+    combined.includes('indispon') ||
     combined.includes('high demand') ||
+    combined.includes('alta demanda') ||
     combined.includes('overloaded') ||
     combined.includes('resource_exhausted') ||
     combined.includes('try again later') ||
@@ -263,10 +266,17 @@ function formatGeminiHttpError(err: unknown, fallbackMessage: string): { statusC
       error: 'Permissão negada pela API Gemini. Verifique sua chave em Settings > Secrets.',
     };
   }
-  if (details.code === 503 || lower.includes('unavailable') || lower.includes('high demand') || lower.includes('overloaded')) {
+  if (
+    details.code === 503 ||
+    lower.includes('unavailable') ||
+    lower.includes('no disponible') ||
+    lower.includes('high demand') ||
+    lower.includes('alta demanda') ||
+    lower.includes('overloaded')
+  ) {
     return {
       statusCode: 503,
-      error: 'Os servidores de IA estão com pico temporário de demanda (erro 503). Tentamos automaticamente e também o modelo alternativo — aguarde alguns segundos e tente novamente.',
+      error: 'Os servidores de IA estão com pico temporário de demanda (erro 503). Tentamos automaticamente e também os modelos alternativos — aguarde alguns segundos e tente novamente.',
     };
   }
   if (details.code === 429 || lower.includes('resource_exhausted') || lower.includes('quota')) {
@@ -339,27 +349,52 @@ async function startServer() {
           : 'audio/webm';
 
       const ai = getAiClient();
-      const response = await withExponentialBackoff(
-        () =>
-          ai.models.generateContent({
-            model: 'gemini-3.5-transcribe',
-            contents: {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: safeMimeType,
-                    data: cleanBase64,
-                  },
+      const transcribeWithModel = (model: string) =>
+        ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: safeMimeType,
+                  data: cleanBase64,
                 },
-                {
-                  text: 'Transcreva exatamente o que foi falado neste áudio (em português ou espanhol), preservando nomes de voluntários, horários e tarefas. Retorne apenas a transcrição.',
-                },
-              ],
-            },
-          }),
-        3,
-        900
-      );
+              },
+              {
+                text: 'Transcreva exatamente o que foi falado neste áudio (em português ou espanhol), preservando nomes de voluntários, horários e tarefas. Retorne apenas a transcrição.',
+              },
+            ],
+          },
+        });
+
+      let response;
+      try {
+        response = await withExponentialBackoff(
+          () => transcribeWithModel('gemini-3.5-transcribe'),
+          2,
+          800
+        );
+      } catch (primaryErr) {
+        if (!isTransientGeminiError(primaryErr)) {
+          throw primaryErr;
+        }
+        try {
+          response = await withExponentialBackoff(
+            () => transcribeWithModel('gemini-4-hydrogen'),
+            2,
+            700
+          );
+        } catch (secondaryErr) {
+          if (!isTransientGeminiError(secondaryErr)) {
+            throw secondaryErr;
+          }
+          response = await withExponentialBackoff(
+            () => transcribeWithModel('gemini-3.1-flash-lite'),
+            2,
+            700
+          );
+        }
+      }
 
       const text = (response.text ?? '').trim();
       if (!text) {
@@ -403,11 +438,14 @@ async function startServer() {
         text.trim(),
       ].join('\n');
 
-      const generateForModel = (model: string) =>
+      const generateForModel = (model: string, useLowThinking: boolean) =>
         ai.models.generateContent({
           model,
           contents: prompt,
           config: {
+            ...(useLowThinking
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
             systemInstruction:
               'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário.',
             responseMimeType: 'application/json',
@@ -447,13 +485,21 @@ async function startServer() {
 
       let response;
       try {
-        response = await withExponentialBackoff(() => generateForModel('gemini-4-hydrogen'), 2, 800);
+        response = await withExponentialBackoff(
+          () => generateForModel('gemini-4-hydrogen', true),
+          2,
+          800
+        );
       } catch (primaryErr) {
         if (!isTransientGeminiError(primaryErr)) {
           throw primaryErr;
         }
         // Fallback to secondary free-tier model when primary model hits transient 503/429 high demand
-        response = await withExponentialBackoff(() => generateForModel('gemini-3.1-flash-lite'), 2, 700);
+        response = await withExponentialBackoff(
+          () => generateForModel('gemini-3.1-flash-lite', false),
+          3,
+          800
+        );
       }
 
       const raw = (response.text ?? '{}').trim();

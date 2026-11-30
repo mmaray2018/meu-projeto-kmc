@@ -45,7 +45,28 @@ interface AdminAiTabProps {
 async function readAiJsonResponse<T>(resp: Response): Promise<T & { error?: string }> {
   const raw = await resp.text();
   try {
-    return JSON.parse(raw) as T & { error?: string };
+    const parsed = JSON.parse(raw) as T & { error?: unknown };
+    if (parsed && typeof parsed.error === 'string' && parsed.error.trim().startsWith('{')) {
+      try {
+        const inner = JSON.parse(parsed.error) as {
+          error?: { code?: number; status?: string; message?: string };
+        };
+        const code = inner.error?.code;
+        if (code === 503 || resp.status === 503) {
+          return {
+            ...parsed,
+            error:
+              'Os servidores de IA estão com pico temporário de demanda (erro 503). Aguarde alguns segundos e tente novamente.',
+          };
+        }
+        if (inner.error?.message) {
+          return { ...parsed, error: inner.error.message };
+        }
+      } catch {
+        // Keep parsed.error as string
+      }
+    }
+    return parsed as T & { error?: string };
   } catch {
     if (resp.status === 503) {
       throw new Error(
