@@ -91,6 +91,7 @@ export interface Conteudos {
   programa?: string;
   programa_semanal?: string;
   ai_plannings?: string;
+  ai_plan_templates?: string;
   [key: string]: string | undefined;
 }
 
@@ -114,6 +115,14 @@ export interface AiPlanningCardData {
   dayLabel?: string;
   date?: string;
   volunteer: string;
+  createdAt?: string;
+  steps: AiPlanningStep[];
+}
+
+export interface AiPlanTemplate {
+  id: string;
+  name: string;
+  dayLabel?: string;
   createdAt?: string;
   steps: AiPlanningStep[];
 }

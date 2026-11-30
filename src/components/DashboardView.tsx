@@ -7,6 +7,9 @@ import {
   BellRing,
   FileText,
   AlertCircle,
+  MessageSquarePlus,
+  Send,
+  X,
 } from 'lucide-react';
 import type {
   AiPlanningCardData,
@@ -38,6 +41,7 @@ interface DashboardViewProps {
   unreadCount: number;
   onSeenMessages: () => void;
   onMarkTask: (id: string | number, done: boolean) => Promise<void>;
+  onSendNote?: (text: string, taskTitle?: string) => Promise<void>;
 }
 
 const LOCALE_MAP: Record<LangCode, string> = {
@@ -59,10 +63,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   unreadCount,
   onSeenMessages,
   onMarkTask,
+  onSendNote,
 }) => {
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
   const [taskSuccess, setTaskSuccess] = useState<string | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteTaskTitle, setNoteTaskTitle] = useState<string>('');
+  const [noteText, setNoteText] = useState<string>('');
+  const [sendingNote, setSendingNote] = useState(false);
+  const [noteFeedback, setNoteFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const aiPlannings = useMemo<AiPlanningCardData[]>(() => {
     try {
@@ -116,6 +126,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
+  const openNoteComposer = (taskTitle = '') => {
+    setNoteTaskTitle(taskTitle);
+    setNoteOpen(true);
+    setNoteFeedback(null);
+  };
+
+  const handleSubmitNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onSendNote || !noteText.trim()) return;
+    setSendingNote(true);
+    setNoteFeedback(null);
+    try {
+      await onSendNote(noteText.trim(), noteTaskTitle || undefined);
+      setNoteText('');
+      setNoteTaskTitle('');
+      setNoteFeedback({ ok: true, text: t('noteSentOk') });
+      setNoteOpen(false);
+    } catch {
+      setNoteFeedback({ ok: false, text: t('noteSentErr') });
+    } finally {
+      setSendingNote(false);
+    }
+  };
+
   const contactParts = [
     volunteer.telefone || volunteer.whatsapp || '',
     volunteer.email || '',
@@ -130,7 +164,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           id="volMyCard"
           className="scroll-mt-20 rounded-2xl border border-[#E6DDD6] bg-white p-5 sm:p-6"
         >
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold tracking-wide text-[#3E7480]">
                 {volunteer.funcao || t('volunteerRoleFallback')}
@@ -139,6 +173,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {t('hello')} {nome}
               </h1>
             </div>
+            {onSendNote && (
+              <button
+                type="button"
+                onClick={() => (noteOpen ? setNoteOpen(false) : openNoteComposer(''))}
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] transition-colors hover:border-[#3E7480] hover:bg-[#EAF2F4]/60"
+              >
+                <MessageSquarePlus className="h-3.5 w-3.5 text-[#3E7480]" />
+                <span>{t('sendNoteBtn')}</span>
+              </button>
+            )}
           </div>
 
           {contactParts.length > 0 && (
@@ -159,6 +203,70 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span className="font-mono font-semibold text-[#1E2E2E]">{perc}%</span>
             </div>
           </div>
+
+          {noteFeedback && (
+            <div
+              role="status"
+              className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+                noteFeedback.ok
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : 'border-red-200 bg-red-50 text-red-900'
+              }`}
+            >
+              {noteFeedback.text}
+            </div>
+          )}
+
+          {noteOpen && onSendNote && (
+            <form
+              onSubmit={(e) => void handleSubmitNote(e)}
+              className="mt-4 space-y-2.5 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#1E2E2E]">
+                  {t('noteCardTitle')}
+                  {noteTaskTitle ? ` · ${noteTaskTitle}` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen(false)}
+                  aria-label={t('dismiss')}
+                  className="cursor-pointer rounded-lg p-1 text-[#5A6E71] hover:bg-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[t('noteChipHelp'), t('noteChipSwap'), t('noteChipSupply')].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() =>
+                      setNoteText((prev) => (prev.trim() ? `${prev.trim()} — ${chip}` : chip))
+                    }
+                    className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3E7480] hover:border-[#3E7480]"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder={t('notePlaceholder')}
+                className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sendingNote || !noteText.trim()}
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#3E7480] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-55"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>{sendingNote ? t('marking') : t('sendNoteSubmit')}</span>
+              </button>
+            </form>
+          )}
         </section>
 
         {/* Exclusively AI-Generated Visual Planning Cards + Direct Tasks (with Live Checkboxes) */}
@@ -256,18 +364,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <p className="mt-0.5 text-xs text-[#5A6E71]">{tk.descricao}</p>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleToggleTask(tk.id, !feita)}
-                        className={`min-h-[40px] shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-55 ${
-                          feita
-                            ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
-                            : 'bg-[#FAB80E] text-[#1E2E2E] hover:bg-[#e5a80b]'
-                        }`}
-                      >
-                        {isBusy ? t('marking') : feita ? t('reopen') : t('markDone')}
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {onSendNote && (
+                          <button
+                            type="button"
+                            onClick={() => openNoteComposer(tk.titulo)}
+                            className="min-h-[40px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#5A6E71] hover:border-[#3E7480] hover:text-[#1E2E2E]"
+                          >
+                            {t('addTaskNoteBtn')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleToggleTask(tk.id, !feita)}
+                          className={`min-h-[40px] shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-55 ${
+                            feita
+                              ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+                              : 'bg-[#FAB80E] text-[#1E2E2E] hover:bg-[#e5a80b]'
+                          }`}
+                        >
+                          {isBusy ? t('marking') : feita ? t('reopen') : t('markDone')}
+                        </button>
+                      </div>
                     </li>
                   );
                 })}
@@ -354,7 +473,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <li key={String(m.id)} className="py-3 first:pt-1 last:pb-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
                     <span className="font-bold text-[#1E2E2E]">
-                      {m.recipient_name || t('groupFallback')}
+                      {m.type === 'vol_admin'
+                        ? `↗ ${t('sendNoteSubmit')}`
+                        : m.recipient_name || t('groupFallback')}
                     </span>
                     {m.created_at && (
                       <span className="font-mono text-[11px] text-[#6B7E80] tabular-nums">

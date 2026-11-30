@@ -22,6 +22,7 @@ import {
   Home,
 } from 'lucide-react';
 import type {
+  AiPlanTemplate,
   AiPlanningCardData,
   Categoria,
   Conteudos,
@@ -63,6 +64,7 @@ import { AdminProgramaTab } from './admin/AdminProgramaTab';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import { TRANSLATIONS } from '../i18n/translations';
+import { buildWhatsAppUrl } from '../utils/whatsapp';
 
 type AdminTab =
   | 'admin'
@@ -294,6 +296,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Live change detection refs
   const knownDoneIdsRef = useRef<Set<string> | null>(null);
   const knownPendVolIdsRef = useRef<Set<string> | null>(null);
+  const knownVolNoteIdsRef = useRef<Set<string> | null>(null);
+  const [todayOnlyPending, setTodayOnlyPending] = useState(true);
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
 
@@ -332,7 +336,24 @@ export const AdminView: React.FC<AdminViewProps> = ({
         if (soundOnRef.current) void playBellChime();
       }
     }
-  }, [tasks, volunteers]);
+
+    const volNotes = messages.filter((m) => m.type === 'vol_admin');
+    const volNoteIds = new Set(volNotes.map((m) => String(m.id)));
+    if (knownVolNoteIdsRef.current === null) {
+      knownVolNoteIdsRef.current = volNoteIds;
+    } else {
+      const newlyNotes = volNotes.filter((m) => !knownVolNoteIdsRef.current?.has(String(m.id)));
+      knownVolNoteIdsRef.current = volNoteIds;
+      if (newlyNotes.length > 0) {
+        const n = newlyNotes[0];
+        setLiveBanner({
+          title: `💬 Nota / Pedido de ${n.recipient_name || 'Voluntário'}`,
+          desc: n.message || n.content || '',
+        });
+        if (soundOnRef.current) void playBellChime();
+      }
+    }
+  }, [tasks, volunteers, messages]);
 
   const handleToggleSound = () => {
     unlockAudioContext();
@@ -475,6 +496,76 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
   }, [conteudos.ai_plannings]);
 
+  const planTemplates = useMemo<AiPlanTemplate[]>(() => {
+    try {
+      if (!conteudos.ai_plan_templates) return [];
+      const parsed = JSON.parse(conteudos.ai_plan_templates);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [conteudos.ai_plan_templates]);
+
+  const volFeedbackMessages = useMemo(
+    () => messages.filter((m) => m.type === 'vol_admin'),
+    [messages]
+  );
+
+  const arrivalDepartureRadar = useMemo(() => {
+    const todayStr = hojeISO();
+    const arriving = activeVolunteers.filter((v) => {
+      if (!v.data_entrada) return false;
+      const diff = diasRestantes(v.data_entrada);
+      return v.data_entrada === todayStr || (diff !== null && diff >= 0 && diff <= 2);
+    });
+    const leaving = activeVolunteers.filter((v) => {
+      const diff = diasRestantes(v.data_saida);
+      return diff !== null && diff <= 3;
+    });
+    return { arriving, leaving };
+  }, [activeVolunteers]);
+
+  const buildVolunteerWaLink = (v: Volunteer, volTasks?: Task[]) => {
+    const tel = v.telefone || v.whatsapp || '';
+    if (!tel) return '';
+    const nome = v.nome || v.name || '';
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const list = (volTasks || tasks.filter((tk) => taskBelongsToVolunteer(tk, v, String(v.id))))
+      .filter((tk) => !isTaskDone(tk))
+      .slice(0, 8);
+    const lines = [
+      `Olá ${nome}!`,
+      list.length > 0
+        ? `Atividades pendentes no KMC Barcelona:\n${list
+            .map((tk) => `• ${tk.hora_inicio ? `${tk.hora_inicio} ` : ''}${tk.titulo}`)
+            .join('\n')}`
+        : 'Confira suas atividades no KMC Barcelona:',
+      origin ? `Link: ${origin}/voluntario` : '',
+    ].filter(Boolean);
+    return buildWhatsAppUrl(tel, lines.join('\n\n'));
+  };
+
+  const todaySummary = useMemo(() => {
+    const todayStr = hojeISO();
+    return activeVolunteers
+      .map((v) => {
+        const allMine = tasks.filter((tk) => taskBelongsToVolunteer(tk, v, String(v.id)));
+        const todayMine = allMine.filter((tk) => {
+          const d = tk.data_limite || tk.data;
+          return !d || d === todayStr;
+        });
+        const pendingToday = todayMine.filter((tk) => !isTaskDone(tk));
+        const doneToday = todayMine.filter(isTaskDone);
+        return {
+          volunteer: v,
+          todayTasks: todayMine,
+          pendingToday,
+          doneToday,
+        };
+      })
+      .filter((row) => row.todayTasks.length > 0);
+  }, [activeVolunteers, tasks]);
+
   const allCategoryNames = useMemo(() => {
     const list: string[] = [];
     const seen = new Set<string>();
@@ -527,9 +618,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
         status_aprovacao: 'aprovado',
         notas,
       });
+
+      // Automatic welcome message on approval
+      const volName = v.nome || v.name || 'Voluntário';
+      const welcomeBase = conteudos.bienvenida?.trim() || 'Bem-vindo(a) ao KMC Barcelona!';
+      const recs = conteudos.recomendacoes?.trim();
+      const welcomeBody = recs
+        ? `Olá ${volName}! O seu acesso foi aprovado.\n\n${welcomeBase}\n${recs}`
+        : `Olá ${volName}! O seu acesso foi aprovado.\n\n${welcomeBase}`;
+      try {
+        await postSeguro('mensagens', {
+          volunteer_id: v.id,
+          recipient_name: volName,
+          message: welcomeBody,
+          content: welcomeBody,
+          is_group: false,
+          type: 'individual',
+        });
+      } catch {
+        // Welcome message is secondary; approval succeeded
+      }
+
       setVolStatus({
         ok: true,
-        msg: `✅ ${(v.nome || v.name || '')} aprovado(a) com sucesso!`,
+        msg: `✅ ${volName} aprovado(a) e mensagem de boas-vindas enviada!`,
       });
       await onReload();
     } catch (err) {
@@ -1494,6 +1606,244 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </button>
               </div>
 
+              {/* Radar de Chegadas e Saídas */}
+              {(arrivalDepartureRadar.arriving.length > 0 ||
+                arrivalDepartureRadar.leaving.length > 0) && (
+                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4">
+                  <h2 className="text-sm font-bold text-[#3E7480]">
+                    Radar de Chegadas e Saídas
+                  </h2>
+                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {arrivalDepartureRadar.arriving.map((v) => {
+                      const d = diasRestantes(v.data_entrada);
+                      const waUrl = buildVolunteerWaLink(v);
+                      return (
+                        <div
+                          key={`arr-${v.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs"
+                        >
+                          <div>
+                            <b className="text-[#1E2E2E]">{v.nome || v.name}</b>
+                            <div className="text-emerald-900">
+                              {d === 0
+                                ? 'Chega hoje'
+                                : d === 1
+                                ? 'Chega amanhã'
+                                : `Chegada: ${v.data_entrada}`}
+                            </div>
+                          </div>
+                          {waUrl && (
+                            <a
+                              href={waUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-bold text-emerald-900"
+                            >
+                              WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {arrivalDepartureRadar.leaving.map((v) => {
+                      const d = diasRestantes(v.data_saida);
+                      const waUrl = buildVolunteerWaLink(v);
+                      return (
+                        <div
+                          key={`lv-${v.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs"
+                        >
+                          <div>
+                            <b className="text-[#1E2E2E]">{v.nome || v.name}</b>
+                            <div className="text-amber-900">
+                              {d !== null && d < 0
+                                ? `Saída vencida (${v.data_saida})`
+                                : d === 0
+                                ? 'Sai hoje'
+                                : `Sai em ${d} dia(s) (${v.data_saida})`}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleRenewVolunteer(v)}
+                              className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-[#1E2E2E]"
+                            >
+                              +30 dias
+                            </button>
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-amber-900"
+                              >
+                                WhatsApp
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Avisos / Notas enviadas pelos Voluntários */}
+              {volFeedbackMessages.length > 0 && (
+                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4">
+                  <div className="mb-2 flex items-center justify-between">
+                    <h2 className="text-sm font-bold text-[#3E7480]">
+                      Avisos e Pedidos dos Voluntários ({volFeedbackMessages.length})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => menuGo('mensagens')}
+                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1 text-xs font-bold"
+                    >
+                      Ver em Mensagens
+                    </button>
+                  </div>
+                  <div className="space-y-2">
+                    {volFeedbackMessages.slice(0, 4).map((m) => {
+                      const senderVol = activeVolunteers.find(
+                        (v) =>
+                          (m.volunteer_id != null && String(v.id) === String(m.volunteer_id)) ||
+                          normalizeText(v.nome || v.name) === normalizeText(m.recipient_name)
+                      );
+                      const waReply = senderVol
+                        ? buildWhatsAppUrl(
+                            senderVol.telefone || senderVol.whatsapp,
+                            `Olá ${senderVol.nome || senderVol.name || ''}, recebi seu aviso: "${m.message || m.content || ''}". `
+                          )
+                        : '';
+                      return (
+                        <div
+                          key={`vf-${m.id}`}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-2.5 text-xs"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <b className="text-[#1E2E2E]">{m.recipient_name || 'Voluntário'}</b>
+                            {m.created_at && (
+                              <span className="ml-1.5 text-[11px] text-[#5A6E71]">
+                                · {new Date(m.created_at).toLocaleString('pt-PT')}
+                              </span>
+                            )}
+                            <p className="mt-0.5 text-[#384B4E]">{m.message || m.content}</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {waReply && (
+                              <a
+                                href={waReply}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                              >
+                                💬 Responder
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void execDelete('mensagens', m.id)}
+                              className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E]"
+                            >
+                              Resolver
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Resumo de Hoje — Por Voluntário */}
+              {todaySummary.length > 0 && (
+                <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-[#3E7480]">
+                        Resumo de Hoje — Por Voluntário
+                      </h2>
+                      <p className="text-xs text-[#5A6E71]">
+                        Acompanhe quem ainda tem tarefas pendentes hoje e envie a escala por WhatsApp.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTodayOnlyPending((prev) => !prev)}
+                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                    >
+                      {todayOnlyPending ? 'Mostrar todos de hoje' : 'Só pendentes de hoje'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    {todaySummary
+                      .filter((row) => (todayOnlyPending ? row.pendingToday.length > 0 : true))
+                      .map(({ volunteer, todayTasks, pendingToday, doneToday }) => {
+                        const nome = volunteer.nome || volunteer.name || '—';
+                        const waUrl = buildVolunteerWaLink(volunteer, todayTasks);
+                        return (
+                          <div
+                            key={`ts-${volunteer.id}`}
+                            className="flex flex-col justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3 text-xs"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <b className="text-sm text-[#1E2E2E]">{nome}</b>
+                                <span className="font-mono font-bold text-[#3E7480] tabular-nums">
+                                  {doneToday.length}/{todayTasks.length} feitas
+                                </span>
+                              </div>
+                              {pendingToday.length > 0 ? (
+                                <ul className="mt-1.5 space-y-0.5 text-[#384B4E]">
+                                  {pendingToday.slice(0, 4).map((tk) => (
+                                    <li key={String(tk.id)}>
+                                      • {tk.hora_inicio ? `${tk.hora_inicio} ` : ''}
+                                      {tk.titulo}
+                                    </li>
+                                  ))}
+                                  {pendingToday.length > 4 && (
+                                    <li className="text-[#5A6E71]">
+                                      +{pendingToday.length - 4} tarefa(s)...
+                                    </li>
+                                  )}
+                                </ul>
+                              ) : (
+                                <p className="mt-1 font-semibold text-emerald-800">
+                                  Tudo concluído hoje.
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                                >
+                                  💬 Enviar no WhatsApp
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVolPanelId(String(volunteer.id));
+                                  menuGo('volpanel');
+                                }}
+                                className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 font-bold text-[#3E7480]"
+                              >
+                                Ver Painel
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
               {/* Pending Approvals */}
               {pendingVolunteers.length > 0 && (
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4">
@@ -1797,9 +2147,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           : 0;
                         const dias = diasRestantes(v.data_saida);
                         const tel = v.telefone || v.whatsapp || '';
-                        const wa = tel
-                          ? `https://wa.me/${tel.replace(/[^0-9]/g, '')}`
-                          : '';
+                        const wa = buildVolunteerWaLink(v, minhas);
                         const delKey = `vol-${v.id}`;
 
                         return (
@@ -2256,6 +2604,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     volunteers={activeVolunteers}
                     tasks={tasks}
                     publishedPlannings={publishedPlannings}
+                    planTemplates={planTemplates}
                     onReload={onReload}
                   />
                 )}
@@ -3132,7 +3481,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           className="flex items-start justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3"
                         >
                           <div className="min-w-0">
-                            <b className="text-xs">🔔 {m.recipient_name || 'Todos'}</b>
+                            <b className="text-xs">
+                              {m.type === 'vol_admin'
+                                ? `🙋 Aviso de ${m.recipient_name || 'Voluntário'}`
+                                : `🔔 ${m.recipient_name || 'Todos'}`}
+                            </b>
                             {m.created_at && (
                               <span className="ml-1.5 text-[11px] text-[#5A6E71]">
                                 • {new Date(m.created_at).toLocaleString('pt-PT')}
@@ -3511,10 +3864,22 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs font-semibold text-[#5A6E71]">
-                              {[previewVolunteer.telefone || previewVolunteer.whatsapp, previewVolunteer.email]
-                                .filter(Boolean)
-                                .join(' • ')}
+                            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#5A6E71]">
+                              <span>
+                                {[previewVolunteer.telefone || previewVolunteer.whatsapp, previewVolunteer.email]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </span>
+                              {buildVolunteerWaLink(previewVolunteer, minhas) && (
+                                <a
+                                  href={buildVolunteerWaLink(previewVolunteer, minhas)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                                >
+                                  💬 Enviar Escala no WhatsApp
+                                </a>
+                              )}
                             </div>
                           </div>
                           <div className="mt-1.5 text-xs text-[#5A6E71]">

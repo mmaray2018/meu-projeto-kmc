@@ -11,8 +11,10 @@ import {
   CheckCircle2,
   Clock,
   AlertTriangle,
+  Copy,
+  BookmarkPlus,
 } from 'lucide-react';
-import type { AiPlanningCardData, Task, Volunteer } from '../../types';
+import type { AiPlanTemplate, AiPlanningCardData, Task, Volunteer } from '../../types';
 import { deleteRow, getTable, postSeguro, upsertConfigKey } from '../../services/supabase';
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
@@ -35,7 +37,22 @@ interface AdminAiTabProps {
   volunteers: Volunteer[];
   tasks: Task[];
   publishedPlannings: AiPlanningCardData[];
+  planTemplates: AiPlanTemplate[];
   onReload: () => Promise<void>;
+}
+
+async function readAiJsonResponse<T>(resp: Response): Promise<T & { error?: string }> {
+  const raw = await resp.text();
+  try {
+    return JSON.parse(raw) as T & { error?: string };
+  } catch {
+    if (resp.status === 503) {
+      throw new Error(
+        'Os servidores de IA estão com pico temporário de demanda (503). Aguarde alguns segundos e tente novamente.'
+      );
+    }
+    throw new Error(`Erro HTTP ${resp.status} ao comunicar com o servidor de IA.`);
+  }
 }
 
 const ARROWS_DOWN_SVG = (
@@ -59,6 +76,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   volunteers,
   tasks,
   publishedPlannings,
+  planTemplates,
   onReload,
 }) => {
   const [selectedVolunteer, setSelectedVolunteer] = useState<string>('');
@@ -72,6 +90,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const [aiOnline, setAiOnline] = useState<boolean | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [confirmDelPlanId, setConfirmDelPlanId] = useState<string | null>(null);
+  const [clonePlanId, setClonePlanId] = useState<string | null>(null);
+  const [cloneTargetVol, setCloneTargetVol] = useState<string>('');
+  const [cloneDateIso, setCloneDateIso] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [cloneDayLabel, setCloneDayLabel] = useState<string>(() => getDefaultAiDayLabel());
+  const [saveTplPlanId, setSaveTplPlanId] = useState<string | null>(null);
+  const [tplNameInput, setTplNameInput] = useState<string>('');
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -166,7 +192,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               mimeType: blob.type || 'audio/webm',
             }),
           });
-          const data = (await resp.json()) as { text?: string; error?: string };
+          const data = await readAiJsonResponse<{ text?: string }>(resp);
           if (!resp.ok) {
             throw new Error(data.error || `Erro HTTP ${resp.status}`);
           }
@@ -219,11 +245,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           selectedVolunteer,
         }),
       });
-      const data = (await resp.json()) as {
+      const data = await readAiJsonResponse<{
         dayLabel?: string;
         plans?: GeneratedPlan[];
-        error?: string;
-      };
+      }>(resp);
       if (!resp.ok) {
         throw new Error(data.error || `Erro HTTP ${resp.status}`);
       }
@@ -270,9 +295,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     return { inicio: null, fim: null };
   };
 
-  const publishPlansList = async (plansToPublish: GeneratedPlan[]) => {
-    const dataIso = dateIso || new Date().toISOString().slice(0, 10);
-    const labelFinal = dayLabel.trim() || getDefaultAiDayLabel();
+  const publishPlansList = async (
+    plansToPublish: GeneratedPlan[],
+    overrideDateIso?: string,
+    overrideDayLabel?: string
+  ) => {
+    const dataIso = overrideDateIso || dateIso || new Date().toISOString().slice(0, 10);
+    const labelFinal = (overrideDayLabel ?? dayLabel).trim() || getDefaultAiDayLabel();
     setIsPublishing(true);
     try {
       let count = 0;
@@ -383,6 +412,102 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       setStatus({
         ok: false,
         msg: `❌ ${err instanceof Error ? err.message : 'Erro ao remover figura.'}`,
+      });
+    }
+  };
+
+  const handleOpenClone = (plan: AiPlanningCardData) => {
+    setSaveTplPlanId(null);
+    setConfirmDelPlanId(null);
+    setClonePlanId(plan.id);
+    setCloneTargetVol(plan.volunteer === 'Todos' ? '' : plan.volunteer);
+    setCloneDateIso(dateIso || new Date().toISOString().slice(0, 10));
+    setCloneDayLabel(plan.dayLabel || getDefaultAiDayLabel());
+  };
+
+  const handleConfirmClone = async (plan: AiPlanningCardData) => {
+    const clonedPlan: GeneratedPlan = {
+      volunteer: cloneTargetVol.trim() || 'Todos',
+      tasks: (plan.steps || []).map((st) => ({
+        horario: st.horario || '',
+        titulo: st.titulo || '',
+        categoria: st.categoria || 'Geral',
+        iconKey: st.iconKey || 'general',
+        descricao: st.descricao || '',
+      })),
+    };
+    setClonePlanId(null);
+    await publishPlansList([clonedPlan], cloneDateIso, cloneDayLabel);
+  };
+
+  const handleOpenSaveTemplate = (plan: AiPlanningCardData) => {
+    setClonePlanId(null);
+    setConfirmDelPlanId(null);
+    setSaveTplPlanId(plan.id);
+    setTplNameInput(plan.dayLabel ? `${plan.dayLabel} (${plan.volunteer})` : `Modelo ${plan.volunteer}`);
+  };
+
+  const handleConfirmSaveTemplate = async (plan: AiPlanningCardData) => {
+    const name = tplNameInput.trim();
+    if (!name) return;
+    try {
+      const nextTpl: AiPlanTemplate = {
+        id: `tpl-${Date.now()}`,
+        name,
+        dayLabel: plan.dayLabel,
+        createdAt: new Date().toISOString(),
+        steps: (plan.steps || []).map((st) => ({
+          horario: st.horario || '',
+          titulo: st.titulo,
+          categoria: st.categoria,
+          iconKey: st.iconKey,
+          descricao: st.descricao,
+          paletteIdx: st.paletteIdx,
+        })),
+      };
+      const updated = [nextTpl, ...planTemplates].slice(0, 20);
+      await upsertConfigKey('ai_plan_templates', JSON.stringify(updated));
+      setSaveTplPlanId(null);
+      setTplNameInput('');
+      setStatus({ ok: true, msg: `✅ Modelo "${name}" salvo para reutilização!` });
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao salvar modelo.'}`,
+      });
+    }
+  };
+
+  const handleApplyTemplate = (tpl: AiPlanTemplate) => {
+    const targetVol = selectedVolunteer.trim() || 'Todos';
+    const nextPlan: GeneratedPlan = {
+      volunteer: targetVol,
+      tasks: (tpl.steps || []).map((st) => ({
+        horario: st.horario || '',
+        titulo: st.titulo || '',
+        categoria: st.categoria || 'Geral',
+        iconKey: st.iconKey || 'general',
+        descricao: st.descricao || '',
+      })),
+    };
+    if (tpl.dayLabel) setDayLabel(tpl.dayLabel);
+    setGeneratedPlans([nextPlan]);
+    setStatus({
+      ok: true,
+      msg: `✅ Modelo "${tpl.name}" carregado na prévia para ${targetVol}. Ajuste se precisar e clique em Enviar.`,
+    });
+  };
+
+  const handleDeleteTemplate = async (tplId: string) => {
+    try {
+      const next = planTemplates.filter((t) => t.id !== tplId);
+      await upsertConfigKey('ai_plan_templates', JSON.stringify(next));
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : 'Erro ao remover modelo.'}`,
       });
     }
   };
@@ -586,6 +711,48 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Reusable Saved Planning Templates */}
+      {planTemplates.length > 0 && (
+        <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-bold tracking-wide text-[#3E7480] uppercase">
+                Modelos de Escala Salvos ({planTemplates.length})
+              </h4>
+              <p className="text-xs text-[#5A6E71]">
+                Selecione um voluntário acima e clique em Aplicar para carregar a rotina pronta.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {planTemplates.map((tpl) => (
+              <div
+                key={tpl.id}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs"
+              >
+                <span className="font-bold text-[#1E2E2E]">{tpl.name}</span>
+                <span className="text-[11px] text-[#5A6E71]">({tpl.steps.length})</span>
+                <button
+                  type="button"
+                  onClick={() => handleApplyTemplate(tpl)}
+                  className="ml-1 cursor-pointer rounded-lg bg-[#3E7480] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#315d67]"
+                >
+                  Aplicar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteTemplate(tpl.id)}
+                  title="Remover modelo"
+                  className="cursor-pointer rounded-lg px-1 py-0.5 text-[11px] text-red-700 hover:bg-red-50"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Generated Editable Flowchart Previews */}
       {generatedPlans.length > 0 && (
@@ -837,14 +1004,109 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     ))}
                   </div>
 
-                  <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
+                  {clonePlanId === p.id && (
+                    <div className="mt-3 space-y-2 rounded-xl border border-[#BBD6DC] bg-[#F7FAFB] p-3 text-xs">
+                      <div className="font-bold text-[#3E7480]">Duplicar escala para outro dia/voluntário</div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <select
+                          value={cloneTargetVol}
+                          onChange={(e) => setCloneTargetVol(e.target.value)}
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
+                        >
+                          <option value="">Todos</option>
+                          {volunteers.map((v) => {
+                            const n = (v.nome || v.name || '').trim();
+                            return (
+                              <option key={String(v.id)} value={n}>
+                                {n}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <input
+                          type="text"
+                          value={cloneDayLabel}
+                          onChange={(e) => setCloneDayLabel(e.target.value)}
+                          placeholder="Dia (ex: Martes 17)"
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
+                        />
+                        <input
+                          type="date"
+                          value={cloneDateIso}
+                          onChange={(e) => setCloneDateIso(e.target.value)}
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={isPublishing}
+                          onClick={() => void handleConfirmClone(p)}
+                          className="cursor-pointer rounded-lg bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
+                        >
+                          Criar cópia
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setClonePlanId(null)}
+                          className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {saveTplPlanId === p.id && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3D17A] bg-[#FFFBF2] p-2.5 text-xs">
+                      <input
+                        type="text"
+                        value={tplNameInput}
+                        onChange={(e) => setTplNameInput(e.target.value)}
+                        placeholder="Nome do modelo (ex: Cozinha padrão)"
+                        className="min-w-[160px] flex-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void handleConfirmSaveTemplate(p)}
+                        className="cursor-pointer rounded-lg bg-[#FAB80E] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                      >
+                        Guardar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSaveTplPlanId(null)}
+                        className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-dashed border-[#E6DDD6] pt-3">
                     <button
                       type="button"
                       onClick={() => void downloadAiPlanPng(p, p.dayLabel)}
-                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      <span>Baixar PNG</span>
+                      <span>PNG</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenClone(p)}
+                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                    >
+                      <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
+                      <span>Duplicar</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenSaveTemplate(p)}
+                      className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                    >
+                      <BookmarkPlus className="h-3.5 w-3.5 text-[#B37E00]" />
+                      <span>Modelo</span>
                     </button>
                     {confirmDelPlanId === p.id ? (
                       <>

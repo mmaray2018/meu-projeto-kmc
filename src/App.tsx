@@ -14,7 +14,7 @@ import {
 import type { Categoria, ConfigRow, Conteudos, Horario, LangCode, Message, Task, Volunteer } from './types';
 import { TRANSLATIONS, type TranslationKeys } from './i18n/translations';
 import { KMC_LOGO_PATH } from './constants/programa';
-import { getTable, isPendenteVol, patchTarefa, subscribeToRealtimeChanges } from './services/supabase';
+import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToRealtimeChanges } from './services/supabase';
 import { lsGet, lsRemove, lsSet } from './utils/storage';
 import { playBellChime, unlockAudioContext } from './utils/soundAlert';
 import { messageBelongsToVolunteer, normalizeText, taskBelongsToVolunteer } from './utils/volunteerScope';
@@ -172,8 +172,10 @@ export default function App() {
           newlyArrived.forEach((item) => knownMsgIdsRef.current?.add(String(item.id)));
           const scope = activeScopeRef.current;
           if (scope.isDashboardVisible) {
-            const newlyArrivedForMe = newlyArrived.filter((item) =>
-              messageBelongsToVolunteer(item, scope.volunteer, scope.volId)
+            const newlyArrivedForMe = newlyArrived.filter(
+              (item) =>
+                item.type !== 'vol_admin' &&
+                messageBelongsToVolunteer(item, scope.volunteer, scope.volId)
             );
             if (newlyArrivedForMe.length > 0) {
               setUnreadCount((prev) => prev + newlyArrivedForMe.length);
@@ -406,6 +408,26 @@ export default function App() {
     setTasks((prev) =>
       prev.map((item) => (String(item.id) === String(updatedTask.id) ? updatedTask : item))
     );
+    await loadAll();
+  };
+
+  const handleSendVolunteerNote = async (text: string, taskTitle?: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const senderName = activeVolunteer?.nome || activeVolunteer?.name || volNome || 'Voluntário';
+    const resolvedId =
+      activeVolunteer && !String(activeVolunteer.id).startsWith('nome:')
+        ? activeVolunteer.id
+        : null;
+    const body = taskTitle ? `[${taskTitle}] ${clean}` : clean;
+    await postSeguro('mensagens', {
+      volunteer_id: resolvedId,
+      recipient_name: senderName,
+      message: body,
+      content: body,
+      is_group: false,
+      type: 'vol_admin',
+    });
     await loadAll();
   };
 
@@ -691,6 +713,7 @@ export default function App() {
             unreadCount={unreadCount}
             onSeenMessages={handleSeenMessages}
             onMarkTask={handleMarkTask}
+            onSendNote={handleSendVolunteerNote}
           />
         )}
 
