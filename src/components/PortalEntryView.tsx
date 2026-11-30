@@ -141,7 +141,9 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
   const [showManualLink, setShowManualLink] = useState(false);
   const txt = PORTAL_TEXT[lang] || PORTAL_TEXT.pt;
   const volLinkUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/voluntario` : '/voluntario';
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/voluntario?inicio=1`
+      : '/voluntario?inicio=1';
   const waVolShareUrl = buildVolunteerLinkShareUrl(volLinkUrl, txt.waInvitePrefix);
 
   const handleCopyVolLink = async () => {

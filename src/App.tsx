@@ -68,6 +68,20 @@ function detectModeFromLocation(): AppMode {
   return 'portal';
 }
 
+function hasForceVolunteerEntryParam(): boolean {
+  if (typeof window === 'undefined') return false;
+  const search = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.toLowerCase();
+  return (
+    search.get('inicio') === '1' ||
+    search.get('entrar') === '1' ||
+    search.get('login') === '1' ||
+    search.get('novo') === '1' ||
+    search.get('reset') === '1' ||
+    hash === '#inicio'
+  );
+}
+
 type ActiveTab = 'inicio' | 'tarefas' | 'horarios' | 'mensagens';
 
 const LANG_OPTIONS: { code: LangCode; name: string }[] = [
@@ -84,12 +98,36 @@ export default function App() {
     return 'pt';
   });
 
-  const [volId, setVolId] = useState<string>(() => lsGet('kmc_vol_id') || '');
-  const [volNome, setVolNome] = useState<string>(() => lsGet('kmc_vol_nome') || '');
-  const [pendingId, setPendingId] = useState<string>(() => lsGet('kmc_vol_pendente_id') || '');
-  const [pendingNome, setPendingNome] = useState<string>(
-    () => lsGet('kmc_vol_pendente_nome') || ''
-  );
+  const forceEntryOnBoot = useMemo(() => hasForceVolunteerEntryParam(), []);
+
+  const [volId, setVolId] = useState<string>(() => {
+    if (forceEntryOnBoot) {
+      lsRemove('kmc_vol_id');
+      return '';
+    }
+    return lsGet('kmc_vol_id') || '';
+  });
+  const [volNome, setVolNome] = useState<string>(() => {
+    if (forceEntryOnBoot) {
+      lsRemove('kmc_vol_nome');
+      return '';
+    }
+    return lsGet('kmc_vol_nome') || '';
+  });
+  const [pendingId, setPendingId] = useState<string>(() => {
+    if (forceEntryOnBoot) {
+      lsRemove('kmc_vol_pendente_id');
+      return '';
+    }
+    return lsGet('kmc_vol_pendente_id') || '';
+  });
+  const [pendingNome, setPendingNome] = useState<string>(() => {
+    if (forceEntryOnBoot) {
+      lsRemove('kmc_vol_pendente_nome');
+      return '';
+    }
+    return lsGet('kmc_vol_pendente_nome') || '';
+  });
 
   const [appMode, setAppMode] = useState<AppMode>(() => detectModeFromLocation());
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
@@ -510,8 +548,29 @@ export default function App() {
   }, [loadAll]);
 
   useEffect(() => {
+    if (forceEntryOnBoot && typeof window !== 'undefined') {
+      try {
+        window.history.replaceState({}, '', window.location.pathname || '/voluntario');
+      } catch {
+        // Ignore history errors
+      }
+    }
+  }, [forceEntryOnBoot]);
+
+  useEffect(() => {
     const onPopState = () => {
       setAppMode(detectModeFromLocation());
+      if (hasForceVolunteerEntryParam()) {
+        lsRemove('kmc_vol_id');
+        lsRemove('kmc_vol_nome');
+        lsRemove('kmc_vol_pendente_id');
+        lsRemove('kmc_vol_pendente_nome');
+        setVolId('');
+        setVolNome('');
+        setPendingId('');
+        setPendingNome('');
+        setActiveTab('inicio');
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -649,6 +708,11 @@ export default function App() {
     setActiveTab('inicio');
     resetVolunteerNotifications();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openVolunteerEntry = () => {
+    handleSwitchVolunteer();
+    navigateMode('volunteer');
   };
 
   const handleCheckApproval = async (): Promise<'approved' | 'pending' | 'error'> => {
@@ -794,7 +858,7 @@ export default function App() {
         pendingVolunteersCount={pendingVolsCount}
         onSetLang={handleSetLang}
         onEnterAdmin={() => navigateMode('admin')}
-        onEnterVolunteer={() => navigateMode('volunteer')}
+        onEnterVolunteer={openVolunteerEntry}
       />
     );
   }
@@ -813,7 +877,7 @@ export default function App() {
         syncError={syncError}
         onSetLang={handleSetLang}
         onReload={loadAll}
-        onSwitchToVolunteerApp={() => navigateMode('volunteer')}
+        onSwitchToVolunteerApp={openVolunteerEntry}
         onSwitchToPortal={() => navigateMode('portal')}
       />
     );

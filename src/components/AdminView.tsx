@@ -195,7 +195,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const tr = (key: string) => ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key;
   const volLinkUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/voluntario` : '/voluntario';
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/voluntario?inicio=1`
+      : '/voluntario?inicio=1';
   const waAnyVolLinkUrl = buildVolunteerLinkShareUrl(
     volLinkUrl,
     tr('waInviteVolPrefix'),
