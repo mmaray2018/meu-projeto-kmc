@@ -6,16 +6,26 @@ export interface ParsedErrorDetails {
   message: string;
 }
 
+export type SupportedLang = 'pt' | 'es' | 'en' | 'ca';
+
+export interface LocalizedTaskFields {
+  titulo: string;
+  categoria: string;
+  descricao: string;
+}
+
 export interface ParsedTaskItem {
   horario?: string;
   titulo: string;
   categoria?: string;
   iconKey?: string;
   descricao?: string;
+  translations?: Partial<Record<SupportedLang, Partial<LocalizedTaskFields>>>;
 }
 
 export interface ParsedPlanOutput {
   dayLabel: string;
+  dayLabelTranslations: Record<SupportedLang, string>;
   plans: Array<{
     volunteer: string;
     tasks: Array<{
@@ -24,6 +34,7 @@ export interface ParsedPlanOutput {
       categoria: string;
       iconKey: string;
       descricao: string;
+      translations: Record<SupportedLang, LocalizedTaskFields>;
     }>;
   }>;
 }
@@ -387,7 +398,15 @@ export async function transcribeAudioBase64(
   throw lastErr instanceof Error ? lastErr : new Error('Erro ao transcrever áudio.');
 }
 
-function normalizeParsedPlans(rawJsonText: string, fallbackDayLabel: string): ParsedPlanOutput {
+function normalizeLangCode(lang?: string): SupportedLang {
+  return lang === 'es' || lang === 'en' || lang === 'ca' ? lang : 'pt';
+}
+
+function normalizeParsedPlans(
+  rawJsonText: string,
+  fallbackDayLabel: string,
+  preferredLang: SupportedLang = 'pt'
+): ParsedPlanOutput {
   const cleaned = rawJsonText
     .trim()
     .replace(/^```json\s*/i, '')
@@ -397,10 +416,20 @@ function normalizeParsedPlans(rawJsonText: string, fallbackDayLabel: string): Pa
 
   const parsed = JSON.parse(cleaned || '{}') as {
     dayLabel?: string;
+    dayLabelTranslations?: Partial<Record<SupportedLang, string>>;
     plans?: Array<{
       volunteer?: string;
       tasks?: ParsedTaskItem[];
     }>;
+  };
+
+  const baseDay = String(parsed.dayLabel || fallbackDayLabel || '').trim();
+  const rawDayTrans = parsed.dayLabelTranslations || {};
+  const dayLabelTranslations: Record<SupportedLang, string> = {
+    pt: String(rawDayTrans.pt || baseDay).trim(),
+    es: String(rawDayTrans.es || baseDay).trim(),
+    en: String(rawDayTrans.en || baseDay).trim(),
+    ca: String(rawDayTrans.ca || baseDay).trim(),
   };
 
   const plans = Array.isArray(parsed.plans)
@@ -409,15 +438,35 @@ function normalizeParsedPlans(rawJsonText: string, fallbackDayLabel: string): Pa
         .map((p) => ({
           volunteer: String(p.volunteer || 'Todos').trim() || 'Todos',
           tasks: (p.tasks || [])
-            .filter((t) => t && String(t.titulo || '').trim() !== '')
+            .filter((t) => t && String(t.titulo || t.translations?.[preferredLang]?.titulo || '').trim() !== '')
             .map((t) => {
               const iconCandidate = String(t.iconKey || 'general').trim().toLowerCase();
+              const baseTitle = String(t.titulo || t.translations?.[preferredLang]?.titulo || '').trim();
+              const baseCat = String(t.categoria || t.translations?.[preferredLang]?.categoria || 'Geral').trim() || 'Geral';
+              const baseDesc = String(t.descricao || t.translations?.[preferredLang]?.descricao || '').trim();
+              const rawTr = t.translations || {};
+              const buildLangCopy = (code: SupportedLang): LocalizedTaskFields => {
+                const entry = rawTr[code];
+                return {
+                  titulo: String(entry?.titulo || baseTitle).trim() || baseTitle,
+                  categoria: String(entry?.categoria || baseCat).trim() || baseCat,
+                  descricao: String(entry?.descricao ?? baseDesc).trim(),
+                };
+              };
+              const translations: Record<SupportedLang, LocalizedTaskFields> = {
+                pt: buildLangCopy('pt'),
+                es: buildLangCopy('es'),
+                en: buildLangCopy('en'),
+                ca: buildLangCopy('ca'),
+              };
+              const preferredCopy = translations[preferredLang];
               return {
                 horario: String(t.horario || '').trim(),
-                titulo: String(t.titulo || '').trim(),
-                categoria: String(t.categoria || 'Geral').trim() || 'Geral',
+                titulo: preferredCopy.titulo || baseTitle,
+                categoria: preferredCopy.categoria || baseCat,
                 iconKey: VALID_ICON_KEYS.has(iconCandidate) ? iconCandidate : 'general',
-                descricao: String(t.descricao || '').trim(),
+                descricao: preferredCopy.descricao || baseDesc,
+                translations,
               };
             }),
         }))
@@ -425,7 +474,8 @@ function normalizeParsedPlans(rawJsonText: string, fallbackDayLabel: string): Pa
     : [];
 
   return {
-    dayLabel: String(parsed.dayLabel || fallbackDayLabel || '').trim(),
+    dayLabel: dayLabelTranslations[preferredLang] || baseDay,
+    dayLabelTranslations,
     plans,
   };
 }
@@ -524,8 +574,10 @@ export async function parseTasksWithAi(params: {
   volunteers?: unknown[];
   dayLabel?: string;
   selectedVolunteer?: string;
+  lang?: string;
 }): Promise<ParsedPlanOutput> {
-  const { text, volunteers = [], dayLabel = '', selectedVolunteer = '' } = params;
+  const { text, volunteers = [], dayLabel = '', selectedVolunteer = '', lang } = params;
+  const targetLang = normalizeLangCode(lang);
 
   const geminiKey = getGeminiApiKey();
   const groqKey = getGroqApiKey();
@@ -542,15 +594,18 @@ export async function parseTasksWithAi(params: {
       : 'Detecte os nomes dos voluntários no texto. Se não houver nome específico para uma tarefa, use "Todos".';
 
   const systemPrompt =
-    'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário. Responda estritamente em JSON válido no formato {"dayLabel": string, "plans": [{"volunteer": string, "tasks": [{"horario": string, "titulo": string, "categoria": string, "iconKey": string, "descricao": string}]}]}.';
+    'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário e traduza naturalmente cada título, categoria, descrição e rótulo do dia para os 4 idiomas do app (pt = Português do Brasil, es = Español, en = English, ca = Català). Responda estritamente em JSON válido no formato {"dayLabel": string, "dayLabelTranslations": {"pt": string, "es": string, "en": string, "ca": string}, "plans": [{"volunteer": string, "tasks": [{"horario": string, "titulo": string, "categoria": string, "iconKey": string, "descricao": string, "translations": {"pt": {"titulo": string, "categoria": string, "descricao": string}, "es": {"titulo": string, "categoria": string, "descricao": string}, "en": {"titulo": string, "categoria": string, "descricao": string}, "ca": {"titulo": string, "categoria": string, "descricao": string}}}]}]}.';
 
   const prompt = [
     'Organize o texto abaixo em cartazes diários de tarefas por voluntário para o centro KMC Barcelona.',
+    `Idioma principal selecionado no painel: "${targetLang}"`,
     `Rótulo do dia sugerido: "${dayLabel || ''}"`,
     `Voluntários cadastrados: ${volunteerList.length ? volunteerList.join(', ') : 'nenhum informado'}`,
     targetNote,
     'Regras:',
-    '- Extraia cada tarefa com: horario (ex: "10-14h", "15h", "19:15h", ou "" se não houver horário), titulo curto e claro, categoria (ex: Cozinha, Panelas, Templo, Tapetes, Banheiros, Quartos, Lavandería, Comedor, Exteriores, Capela, Oficina, Limpeza Geral, Café de la Paz, Técnica), iconKey e descricao curta.',
+    '- Extraia cada tarefa com: horario (ex: "10-14h", "15h", "19:15h", ou "" se não houver horário), titulo curto e claro, categoria, iconKey e descricao curta.',
+    '- TRADUÇÃO AUTOMÁTICA OBRIGATÓRIA: Preencha "dayLabelTranslations" e "translations" de CADA tarefa nos 4 idiomas: pt (Português), es (Espanhol), en (Inglês) e ca (Catalão), mantendo nomes próprios de voluntários e horários sem alteração.',
+    `- Coloque em "dayLabel", "titulo", "categoria" e "descricao" principais a versão no idioma "${targetLang}".`,
     '- Escolha iconKey estritamente entre: pots, kitchen, dining, temple, mats, shrine, bath, rooms, laundry, garden, office, library, cafe, stairs, tech, general.',
     '- Se um nome citado se parecer com um voluntário cadastrado, use o nome exato do voluntário cadastrado.',
     '- Retorne apenas JSON válido.',
@@ -560,6 +615,16 @@ export async function parseTasksWithAi(params: {
   ].join('\n');
 
   let lastErr: unknown;
+
+  const localizedTaskSchema = {
+    type: Type.OBJECT,
+    properties: {
+      titulo: { type: Type.STRING },
+      categoria: { type: Type.STRING },
+      descricao: { type: Type.STRING },
+    },
+    required: ['titulo', 'categoria', 'descricao'],
+  };
 
   if (geminiKey) {
     const ai = getAiClient();
@@ -577,6 +642,16 @@ export async function parseTasksWithAi(params: {
               type: Type.OBJECT,
               properties: {
                 dayLabel: { type: Type.STRING },
+                dayLabelTranslations: {
+                  type: Type.OBJECT,
+                  properties: {
+                    pt: { type: Type.STRING },
+                    es: { type: Type.STRING },
+                    en: { type: Type.STRING },
+                    ca: { type: Type.STRING },
+                  },
+                  required: ['pt', 'es', 'en', 'ca'],
+                },
                 plans: {
                   type: Type.ARRAY,
                   items: {
@@ -593,8 +668,25 @@ export async function parseTasksWithAi(params: {
                             categoria: { type: Type.STRING },
                             iconKey: { type: Type.STRING },
                             descricao: { type: Type.STRING },
+                            translations: {
+                              type: Type.OBJECT,
+                              properties: {
+                                pt: localizedTaskSchema,
+                                es: localizedTaskSchema,
+                                en: localizedTaskSchema,
+                                ca: localizedTaskSchema,
+                              },
+                              required: ['pt', 'es', 'en', 'ca'],
+                            },
                           },
-                          required: ['horario', 'titulo', 'categoria', 'iconKey', 'descricao'],
+                          required: [
+                            'horario',
+                            'titulo',
+                            'categoria',
+                            'iconKey',
+                            'descricao',
+                            'translations',
+                          ],
                         },
                       },
                     },
@@ -602,7 +694,7 @@ export async function parseTasksWithAi(params: {
                   },
                 },
               },
-              required: ['dayLabel', 'plans'],
+              required: ['dayLabel', 'dayLabelTranslations', 'plans'],
             },
           },
         }),
@@ -611,13 +703,13 @@ export async function parseTasksWithAi(params: {
 
     try {
       const response = await generateForModel('gemini-4-hydrogen', true);
-      return normalizeParsedPlans(response.text ?? '{}', dayLabel);
+      return normalizeParsedPlans(response.text ?? '{}', dayLabel, targetLang);
     } catch (primaryErr) {
       lastErr = primaryErr;
       if (isModelFallbackError(primaryErr)) {
         try {
           const response = await generateForModel('gemini-3.1-flash-lite', false);
-          return normalizeParsedPlans(response.text ?? '{}', dayLabel);
+          return normalizeParsedPlans(response.text ?? '{}', dayLabel, targetLang);
         } catch (secondaryErr) {
           lastErr = secondaryErr;
         }
@@ -642,7 +734,7 @@ export async function parseTasksWithAi(params: {
           systemPrompt,
           userPrompt: prompt,
         });
-        return normalizeParsedPlans(raw, dayLabel);
+        return normalizeParsedPlans(raw, dayLabel, targetLang);
       } catch (groqErr) {
         lastErr = groqErr;
       }
@@ -658,7 +750,7 @@ export async function parseTasksWithAi(params: {
           systemPrompt,
           userPrompt: prompt,
         });
-        return normalizeParsedPlans(raw, dayLabel);
+        return normalizeParsedPlans(raw, dayLabel, targetLang);
       } catch (groqErr) {
         lastErr = groqErr;
       }
@@ -674,7 +766,7 @@ export async function parseTasksWithAi(params: {
         systemPrompt,
         userPrompt: prompt,
       });
-      return normalizeParsedPlans(raw, dayLabel);
+      return normalizeParsedPlans(raw, dayLabel, targetLang);
     } catch (xaiErr) {
       lastErr = xaiErr;
     }

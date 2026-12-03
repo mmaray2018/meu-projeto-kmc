@@ -19,8 +19,9 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { AiPlanningCardData, AiPlanningStep, Task, Volunteer } from '../types';
+import type { AiPlanningCardData, AiPlanningStep, LangCode, Task, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
+import { resolveLocalizedDayLabel, resolveLocalizedStep } from '../utils/planI18n';
 import {
   normalizeText,
   planningBelongsToVolunteer,
@@ -34,6 +35,7 @@ interface AiPlanningSectionProps {
   volunteer: Volunteer | null;
   volId: string;
   busyTaskId: string | null;
+  lang?: LangCode;
   t: (key: TranslationKeys) => string;
   onToggleTask: (taskId: string | number, done: boolean) => Promise<void>;
 }
@@ -174,6 +176,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
   volunteer,
   volId,
   busyTaskId,
+  lang = 'pt',
   t,
   onToggleTask,
 }) => {
@@ -199,6 +202,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
             Boolean(findMatchingTask(st, tasks, volunteer, volId))
           );
           if (visibleSteps.length === 0) return null;
+          const localizedDay = resolveLocalizedDayLabel(plan, lang);
 
           return (
             <article
@@ -211,7 +215,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                   className="text-[24px] font-bold italic leading-none text-[#2B6CB0]"
                   style={{ fontFamily: '"Segoe Script", "Bradley Hand", Georgia, cursive' }}
                 >
-                  {plan.dayLabel || plan.date || ''}
+                  {localizedDay}
                 </span>
                 <span className="text-[24px] font-black tracking-wider text-[#D81B60] uppercase leading-none">
                   {plan.volunteer}
@@ -229,9 +233,10 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                   const isBusy = taskId != null && busyTaskId === String(taskId);
                   const pal = STEP_PALETTE[(step.paletteIdx ?? idx) % STEP_PALETTE.length];
                   const StepIcon = resolveStepIcon(step);
+                  const locStep = resolveLocalizedStep(step, lang);
 
                   return (
-                    <React.Fragment key={`${plan.id}-${idx}-${String(taskId ?? step.titulo)}`}>
+                    <React.Fragment key={`${plan.id}-${idx}-${String(taskId ?? locStep.titulo)}`}>
                       <div
                         className="flex items-center gap-3.5 rounded-[18px] border-2 px-4 py-3.5 transition-opacity"
                         style={{
@@ -259,7 +264,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                               feita ? 'line-through opacity-65' : ''
                             }`}
                           >
-                            {step.titulo}
+                            {locStep.titulo}
                           </div>
                         </div>
 
@@ -269,7 +274,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                             type="button"
                             role="checkbox"
                             aria-checked={feita}
-                            aria-label={`${step.horario ? step.horario + ' ' : ''}${step.titulo} - ${
+                            aria-label={`${step.horario ? step.horario + ' ' : ''}${locStep.titulo} - ${
                               feita ? t('doneLabel') : t('markDone')
                             }`}
                             disabled={isBusy}

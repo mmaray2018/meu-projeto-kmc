@@ -100,6 +100,15 @@ export interface ProgramaSemanal {
   rows: string[][];
 }
 
+export interface LocalizedTaskCopy {
+  titulo: string;
+  categoria?: string;
+  descricao?: string;
+}
+
+export type MultilingualTextMap = Partial<Record<LangCode, string>>;
+export type MultilingualTaskMap = Partial<Record<LangCode, LocalizedTaskCopy>>;
+
 export interface AiPlanningStep {
   taskId?: string | number | null;
   horario?: string;
@@ -108,11 +117,13 @@ export interface AiPlanningStep {
   iconKey?: string;
   descricao?: string;
   paletteIdx?: number;
+  translations?: MultilingualTaskMap;
 }
 
 export interface AiPlanningCardData {
   id: string;
   dayLabel?: string;
+  dayLabelTranslations?: MultilingualTextMap;
   date?: string;
   volunteer: string;
   createdAt?: string;
@@ -123,6 +134,33 @@ export interface AiPlanTemplate {
   id: string;
   name: string;
   dayLabel?: string;
+  dayLabelTranslations?: MultilingualTextMap;
   createdAt?: string;
   steps: AiPlanningStep[];
+}
+
+export type VolunteerHistoryStatus = 'pendente' | 'ativo' | 'concluido' | 'removido';
+
+export interface VolunteerHistoryRecord {
+  historyId: string;
+  volunteerId?: string | number | null;
+  nome: string;
+  funcao?: string;
+  telefone?: string | null;
+  whatsapp?: string | null;
+  email?: string | null;
+  fotoPerfil?: string | null;
+  fotoDocumento?: string | null;
+  notas?: string | null;
+  dataEntrada?: string | null;
+  dataSaida?: string | null;
+  status: VolunteerHistoryStatus;
+  origem: 'auto_cadastro' | 'admin';
+  registeredAt: string;
+  updatedAt: string;
+  archivedAt?: string | null;
+  archivedReason?: string | null;
+  tasksCompletedCount?: number;
+  tasksTotalCount?: number;
+  tasksSnapshot?: string[];
 }

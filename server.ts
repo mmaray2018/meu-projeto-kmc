@@ -57,7 +57,13 @@ async function startServer() {
 
   app.post('/api/ai/parse-tasks', async (req, res) => {
     try {
-      const { text, volunteers = [], dayLabel = '', selectedVolunteer = '' } = req.body ?? {};
+      const {
+        text,
+        volunteers = [],
+        dayLabel = '',
+        selectedVolunteer = '',
+        lang = 'pt',
+      } = req.body ?? {};
       if (!text || typeof text !== 'string' || !text.trim()) {
         res.status(400).json({ error: 'Texto das tarefas é obrigatório.' });
         return;
@@ -68,6 +74,7 @@ async function startServer() {
         volunteers: Array.isArray(volunteers) ? volunteers : [],
         dayLabel: typeof dayLabel === 'string' ? dayLabel : '',
         selectedVolunteer: typeof selectedVolunteer === 'string' ? selectedVolunteer : '',
+        lang: typeof lang === 'string' ? lang : 'pt',
       });
 
       res.json(result);

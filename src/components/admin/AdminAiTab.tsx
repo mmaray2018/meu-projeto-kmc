@@ -19,6 +19,8 @@ import type {
   AiPlanTemplate,
   AiPlanningCardData,
   LangCode,
+  MultilingualTaskMap,
+  MultilingualTextMap,
   Task,
   Volunteer,
 } from '../../types';
@@ -32,6 +34,11 @@ import {
 } from '../../services/supabase';
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
+import {
+  localizeExportablePlan,
+  resolveLocalizedDayLabel,
+  resolveLocalizedStep,
+} from '../../utils/planI18n';
 import {
   downloadAiPlanPng,
   getDefaultAiDayLabel,
@@ -51,10 +58,12 @@ interface GeneratedPlanTask {
   categoria: string;
   iconKey: string;
   descricao: string;
+  translations?: MultilingualTaskMap;
 }
 
 interface GeneratedPlan {
   volunteer: string;
+  dayLabelTranslations?: MultilingualTextMap;
   tasks: GeneratedPlanTask[];
 }
 
@@ -501,6 +510,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     >
   >(new Map());
 
+  const prevLangRef = useRef<LangCode>(lang);
+
   useEffect(() => {
     const cache = pngCacheRef.current;
     return () => {
@@ -508,6 +519,23 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       cache.clear();
     };
   }, []);
+
+  useEffect(() => {
+    if (prevLangRef.current === lang) return;
+    const prevLang = prevLangRef.current;
+    prevLangRef.current = lang;
+    const prevDefault = getDefaultAiDayLabel(prevLang);
+    const nextDefault = getDefaultAiDayLabel(lang);
+    const translatedDayFromPlans = generatedPlans.find(
+      (p) => p.dayLabelTranslations?.[lang]
+    )?.dayLabelTranslations?.[lang];
+
+    setDayLabel((curr) => {
+      if (translatedDayFromPlans) return translatedDayFromPlans;
+      if (!curr.trim() || curr === prevDefault) return nextDefault;
+      return curr;
+    });
+  }, [lang, generatedPlans]);
 
   useEffect(() => {
     let mounted = true;
@@ -650,6 +678,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             volunteers: volNames,
             dayLabel: labelToUse,
             selectedVolunteer,
+            lang,
           }),
         });
 
@@ -672,13 +701,21 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       const data = await readAiJsonResponse<{
         dayLabel?: string;
+        dayLabelTranslations?: MultilingualTextMap;
         plans?: GeneratedPlan[];
       }>(resp);
       if (!resp.ok) {
         throw new Error(data.error || `HTTP ${resp.status}`);
       }
-      const nextPlans = Array.isArray(data.plans) ? data.plans : [];
-      if (data.dayLabel) setDayLabel(data.dayLabel);
+      const nextPlans = (Array.isArray(data.plans) ? data.plans : []).map((p) => ({
+        ...p,
+        dayLabelTranslations: data.dayLabelTranslations || p.dayLabelTranslations,
+      }));
+      if (data.dayLabelTranslations?.[lang]) {
+        setDayLabel(data.dayLabelTranslations[lang]!);
+      } else if (data.dayLabel) {
+        setDayLabel(data.dayLabel);
+      }
       setGeneratedPlans(nextPlans);
       const total = nextPlans.reduce((acc, p) => acc + p.tasks.length, 0);
       setStatus({
@@ -741,24 +778,33 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       for (const plan of plansToPublish) {
         const respName = resolveExactVolunteer(plan.volunteer);
-        const validTasks = plan.tasks.filter((tk) => tk.titulo.trim().length > 0);
+        const resolvedDayLabel =
+          overrideDayLabel?.trim() ||
+          plan.dayLabelTranslations?.[lang]?.trim() ||
+          labelFinal;
+        const validTasks = plan.tasks.filter(
+          (tk) => resolveLocalizedStep(tk, lang).titulo.length > 0
+        );
         const steps = await Promise.all(
           validTasks.map(async (task, i) => {
-            const baseTitle = task.titulo.trim();
+            const loc = resolveLocalizedStep(task, lang);
+            const baseTitle = loc.titulo || task.titulo.trim();
+            const baseCat = loc.categoria || task.categoria || tx('generalCat');
+            const baseDesc = loc.descricao || task.descricao || '';
             const horario = (task.horario || '').trim();
             const tituloSaved = horario ? `${horario} · ${baseTitle}` : baseTitle;
-            const vis = getTaskVisual(baseTitle, task.categoria, task.iconKey);
+            const vis = getTaskVisual(baseTitle, baseCat, task.iconKey);
             const bounds = parseHourBounds(horario);
 
             const createdRows = await postSeguro<Task>('tarefas', {
               titulo: tituloSaved,
-              categoria: task.categoria || vis.catAuto || null,
+              categoria: baseCat || vis.catAuto || null,
               responsavel: respName,
               data_limite: dataIso,
               data: dataIso,
               hora_inicio: bounds.inicio,
               hora_fim: bounds.fim,
-              descricao: task.descricao || vis.descAuto || null,
+              descricao: baseDesc || vis.descAuto || null,
               status: 'pendente',
               concluida: false,
             });
@@ -768,10 +814,11 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               taskId: createdId,
               horario,
               titulo: baseTitle,
-              categoria: task.categoria || vis.catAuto || tx('generalCat'),
+              categoria: baseCat || vis.catAuto || tx('generalCat'),
               iconKey: vis.key || task.iconKey || 'general',
-              descricao: task.descricao || vis.descAuto || '',
+              descricao: baseDesc || vis.descAuto || '',
               paletteIdx: i % PLAN_STEP_PALETTE.length,
+              translations: task.translations,
             };
           })
         );
@@ -779,7 +826,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         if (steps.length > 0) {
           newCards.push({
             id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            dayLabel: labelFinal,
+            dayLabel: resolvedDayLabel,
+            dayLabelTranslations: plan.dayLabelTranslations,
             date: dataIso,
             volunteer: respName || 'Todos',
             createdAt: new Date().toISOString(),
@@ -871,18 +919,26 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     setClonePlanId(plan.id);
     setCloneTargetVol(plan.volunteer === 'Todos' ? '' : plan.volunteer);
     setCloneDateIso(dateIso || new Date().toISOString().slice(0, 10));
-    setCloneDayLabel(plan.dayLabel || getDefaultAiDayLabel(lang));
+    setCloneDayLabel(resolveLocalizedDayLabel(plan, lang) || getDefaultAiDayLabel(lang));
   };
 
   const handleConfirmClone = async (plan: AiPlanningCardData) => {
+    const originalLocalizedDay = resolveLocalizedDayLabel(plan, lang);
+    const sameDay = cloneDayLabel.trim() === originalLocalizedDay;
     const clonedPlan: GeneratedPlan = {
       volunteer: cloneTargetVol.trim() || 'Todos',
+      dayLabelTranslations: sameDay
+        ? plan.dayLabelTranslations
+        : plan.dayLabelTranslations
+        ? { ...plan.dayLabelTranslations, [lang]: cloneDayLabel.trim() }
+        : undefined,
       tasks: (plan.steps || []).map((st) => ({
         horario: st.horario || '',
         titulo: st.titulo || '',
         categoria: st.categoria || tx('generalCat'),
         iconKey: st.iconKey || 'general',
         descricao: st.descricao || '',
+        translations: st.translations,
       })),
     };
     setClonePlanId(null);
@@ -893,7 +949,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     setClonePlanId(null);
     setConfirmDelPlanId(null);
     setSaveTplPlanId(plan.id);
-    setTplNameInput(plan.dayLabel ? `${plan.dayLabel} (${plan.volunteer})` : `${tx('templateBtn')} ${plan.volunteer}`);
+    const localizedDay = resolveLocalizedDayLabel(plan, lang);
+    setTplNameInput(localizedDay ? `${localizedDay} (${plan.volunteer})` : `${tx('templateBtn')} ${plan.volunteer}`);
   };
 
   const handleConfirmSaveTemplate = async (plan: AiPlanningCardData) => {
@@ -904,6 +961,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         id: `tpl-${Date.now()}`,
         name,
         dayLabel: plan.dayLabel,
+        dayLabelTranslations: plan.dayLabelTranslations,
         createdAt: new Date().toISOString(),
         steps: (plan.steps || []).map((st) => ({
           horario: st.horario || '',
@@ -912,6 +970,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           iconKey: st.iconKey,
           descricao: st.descricao,
           paletteIdx: st.paletteIdx,
+          translations: st.translations,
         })),
       };
       const updated = [nextTpl, ...planTemplates].slice(0, 20);
@@ -942,15 +1001,18 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     const targetVol = selectedVolunteer.trim() || 'Todos';
     const nextPlan: GeneratedPlan = {
       volunteer: targetVol,
+      dayLabelTranslations: tpl.dayLabelTranslations,
       tasks: (tpl.steps || []).map((st) => ({
         horario: st.horario || '',
         titulo: st.titulo || '',
         categoria: st.categoria || tx('generalCat'),
         iconKey: st.iconKey || 'general',
         descricao: st.descricao || '',
+        translations: st.translations,
       })),
     };
-    if (tpl.dayLabel) setDayLabel(tpl.dayLabel);
+    const localizedTplDay = resolveLocalizedDayLabel(tpl, lang);
+    if (localizedTplDay) setDayLabel(localizedTplDay);
     setGeneratedPlans([nextPlan]);
     setStatus({
       ok: true,
@@ -989,7 +1051,22 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         if (i !== pIdx) return plan;
         return {
           ...plan,
-          tasks: plan.tasks.map((tk, j) => (j === tIdx ? { ...tk, [field]: value } : tk)),
+          tasks: plan.tasks.map((tk, j) => {
+            if (j !== tIdx) return tk;
+            if (field === 'titulo') {
+              const nextTranslations = tk.translations
+                ? {
+                    ...tk.translations,
+                    [lang]: {
+                      ...(tk.translations[lang] || {}),
+                      titulo: value,
+                    },
+                  }
+                : undefined;
+              return { ...tk, titulo: value, translations: nextTranslations };
+            }
+            return { ...tk, [field]: value };
+          }),
         };
       })
     );
@@ -1477,7 +1554,12 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {generatedPlans.map((plan, pIdx) => (
+            {generatedPlans.map((plan, pIdx) => {
+              const previewExportPlan = localizeExportablePlan(plan, lang, dayLabel);
+              const previewDayText =
+                previewExportPlan.dayLabel || getDefaultAiDayLabel(lang);
+
+              return (
               <div
                 key={`${plan.volunteer}-${pIdx}`}
                 className="flex flex-col rounded-[22px] border border-[#E6DDD6] bg-white p-4 shadow-xs"
@@ -1487,7 +1569,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     className="text-xl font-bold italic text-[#2B6CB0]"
                     style={{ fontFamily: '"Segoe Script", "Bradley Hand", Georgia, cursive' }}
                   >
-                    {dayLabel || getDefaultAiDayLabel(lang)}
+                    {previewDayText}
                   </span>
                   <span className="text-xl font-black tracking-wider text-[#D81B60] uppercase">
                     {plan.volunteer}
@@ -1497,7 +1579,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 <div className="flex flex-col items-stretch">
                   {plan.tasks.map((task, tIdx) => {
                     const pal = PLAN_STEP_PALETTE[tIdx % PLAN_STEP_PALETTE.length];
-                    const vis = getTaskVisual(task.titulo, task.categoria, task.iconKey);
+                    const locTask = resolveLocalizedStep(task, lang);
+                    const vis = getTaskVisual(locTask.titulo, locTask.categoria, task.iconKey);
                     return (
                       <React.Fragment key={tIdx}>
                         <div
@@ -1523,14 +1606,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                             />
                             <input
                               type="text"
-                              value={task.titulo}
+                              value={locTask.titulo}
                               onChange={(e) =>
                                 updateStepField(pIdx, tIdx, 'titulo', e.target.value)
                               }
                               className="mt-0.5 w-full rounded bg-transparent px-1 text-xs font-bold text-[#1E2E2E] focus:bg-white/85 focus:outline-none"
                             />
                             <div className="px-1 text-[11px] font-semibold text-[#1E2E2E]/70">
-                              {task.categoria || vis.catAuto || tx('generalCat')}
+                              {locTask.categoria || vis.catAuto || tx('generalCat')}
                             </div>
                           </div>
                           <button
@@ -1615,7 +1698,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
                   <button
                     type="button"
-                    onClick={() => void downloadAiPlanPng(plan, dayLabel, lang)}
+                    onClick={() => void downloadAiPlanPng(previewExportPlan, previewDayText, lang)}
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -1624,9 +1707,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   <button
                     type="button"
                     disabled={sharingWaKey === `preview-${pIdx}`}
-                    onMouseEnter={() => prewarmPlanPng(`preview-${pIdx}`, plan, dayLabel)}
-                    onTouchStart={() => prewarmPlanPng(`preview-${pIdx}`, plan, dayLabel)}
-                    onClick={() => void handleSendPlanWhatsApp(`preview-${pIdx}`, plan, dayLabel)}
+                    onMouseEnter={() =>
+                      prewarmPlanPng(`preview-${pIdx}`, previewExportPlan, previewDayText)
+                    }
+                    onTouchStart={() =>
+                      prewarmPlanPng(`preview-${pIdx}`, previewExportPlan, previewDayText)
+                    }
+                    onClick={() =>
+                      void handleSendPlanWhatsApp(
+                        `preview-${pIdx}`,
+                        previewExportPlan,
+                        previewDayText
+                      )
+                    }
                     className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
@@ -1645,7 +1738,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -1661,10 +1755,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {publishedPlannings.slice(0, 12).map((p) => {
               const steps = Array.isArray(p.steps) ? p.steps : [];
+              const localizedPlan = localizeExportablePlan(p, lang);
+              const localizedDay = resolveLocalizedDayLabel(p, lang);
               let doneCount = 0;
               const rows = steps.map((st, idx) => {
                 const pal = PLAN_STEP_PALETTE[idx % PLAN_STEP_PALETTE.length];
-                const vis = getTaskVisual(st.titulo, st.categoria, st.iconKey);
+                const locStep = resolveLocalizedStep(st, lang);
+                const vis = getTaskVisual(locStep.titulo, locStep.categoria, st.iconKey);
                 const liveTask =
                   st.taskId != null
                     ? tasks.find((tk) => String(tk.id) === String(st.taskId))
@@ -1673,7 +1770,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   liveTask && (liveTask.status === 'concluida' || liveTask.concluida === true)
                 );
                 if (isDone) doneCount++;
-                return { st, pal, vis, isDone, idx };
+                return { st, locStep, pal, vis, isDone, idx };
               });
               const perc = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
 
@@ -1687,7 +1784,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       className="text-lg font-bold italic text-[#2B6CB0]"
                       style={{ fontFamily: '"Segoe Script", "Bradley Hand", Georgia, cursive' }}
                     >
-                      {p.dayLabel || ''}
+                      {localizedDay}
                     </span>
                     <span className="text-lg font-black tracking-wider text-[#D81B60] uppercase">
                       {p.volunteer || 'Todos'}
@@ -1699,7 +1796,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </p>
 
                   <div className="space-y-1.5">
-                    {rows.map(({ st, pal, vis, isDone, idx }) => (
+                    {rows.map(({ st, locStep, pal, vis, isDone, idx }) => (
                       <div
                         key={idx}
                         className="flex items-center gap-2.5 rounded-xl border p-2.5"
@@ -1724,7 +1821,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                               isDone ? 'line-through opacity-75' : ''
                             }`}
                           >
-                            {st.titulo}
+                            {locStep.titulo}
                           </div>
                         </div>
                         <span
@@ -1878,9 +1975,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     <button
                       type="button"
                       disabled={sharingWaKey === p.id}
-                      onMouseEnter={() => prewarmPlanPng(p.id, p, p.dayLabel)}
-                      onTouchStart={() => prewarmPlanPng(p.id, p, p.dayLabel)}
-                      onClick={() => void handleSendPlanWhatsApp(p.id, p, p.dayLabel)}
+                      onMouseEnter={() =>
+                        prewarmPlanPng(p.id, localizedPlan, localizedDay || undefined)
+                      }
+                      onTouchStart={() =>
+                        prewarmPlanPng(p.id, localizedPlan, localizedDay || undefined)
+                      }
+                      onClick={() =>
+                        void handleSendPlanWhatsApp(p.id, localizedPlan, localizedDay || undefined)
+                      }
                       title={tx('whatsappTitle')}
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
                     >
@@ -1889,7 +1992,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void downloadAiPlanPng(p, p.dayLabel, lang)}
+                      onClick={() =>
+                        void downloadAiPlanPng(localizedPlan, localizedDay || undefined, lang)
+                      }
                       className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
                     >
                       <Download className="h-3.5 w-3.5" />

@@ -17,8 +17,9 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       volunteers?: unknown;
       dayLabel?: unknown;
       selectedVolunteer?: unknown;
+      lang?: unknown;
     }>(req);
-    const { text, volunteers = [], dayLabel = '', selectedVolunteer = '' } = body;
+    const { text, volunteers = [], dayLabel = '', selectedVolunteer = '', lang = 'pt' } = body;
 
     if (!text || typeof text !== 'string' || !text.trim()) {
       res.status(400).json({ error: 'Texto das tarefas é obrigatório.' });
@@ -30,6 +31,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       volunteers: Array.isArray(volunteers) ? volunteers : [],
       dayLabel: typeof dayLabel === 'string' ? dayLabel : '',
       selectedVolunteer: typeof selectedVolunteer === 'string' ? selectedVolunteer : '',
+      lang: typeof lang === 'string' ? lang : 'pt',
     });
 
     res.status(200).json(result);

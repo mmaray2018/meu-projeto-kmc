@@ -23,6 +23,7 @@ import type {
 } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
+import { buildTaskTranslationLookup } from '../utils/planI18n';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import {
   getCurrentPushState,
@@ -118,6 +119,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return [];
     }
   }, [conteudos.ai_plannings]);
+
+  const taskTranslationMap = useMemo(
+    () => buildTaskTranslationLookup(aiPlannings),
+    [aiPlannings]
+  );
 
   if (!volunteer) {
     return (
@@ -406,6 +412,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             volunteer={volunteer}
             volId={volId}
             busyTaskId={busyTaskId}
+            lang={lang}
             t={t}
             onToggleTask={handleToggleTask}
           />
@@ -430,6 +437,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {nonAiTasks.map((tk) => {
                   const feita = tk.status === 'concluida' || tk.concluida === true;
                   const isBusy = busyTaskId === String(tk.id);
+                  const locTr = taskTranslationMap.get(String(tk.id))?.[lang];
+                  const displayTitle = locTr?.titulo || tk.titulo;
+                  const displayCat = locTr?.categoria || tk.categoria;
+                  const displayDesc = locTr?.descricao ?? tk.descricao;
                   const horarioLabel =
                     tk.hora_inicio || tk.hora_fim
                       ? `${tk.hora_inicio || ''}${tk.hora_fim ? ` - ${tk.hora_fim}` : ''}`
@@ -445,9 +456,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          {tk.categoria && (
+                          {displayCat && (
                             <span className="rounded-md bg-[#EAF2F4] px-2 py-0.5 text-[11px] font-bold text-[#3E7480]">
-                              {tk.categoria}
+                              {displayCat}
                             </span>
                           )}
                           {(tk.data_limite || tk.data) && (
@@ -466,17 +477,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             feita ? 'line-through opacity-65' : ''
                           }`}
                         >
-                          {tk.titulo}
+                          {displayTitle}
                         </p>
-                        {tk.descricao && (
-                          <p className="mt-0.5 text-xs text-[#5A6E71]">{tk.descricao}</p>
+                        {displayDesc && (
+                          <p className="mt-0.5 text-xs text-[#5A6E71]">{displayDesc}</p>
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {onSendNote && (
                           <button
                             type="button"
-                            onClick={() => openNoteComposer(tk.titulo)}
+                            onClick={() => openNoteComposer(displayTitle)}
                             className="min-h-[40px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#5A6E71] hover:border-[#3E7480] hover:text-[#1E2E2E]"
                           >
                             {t('addTaskNoteBtn')}

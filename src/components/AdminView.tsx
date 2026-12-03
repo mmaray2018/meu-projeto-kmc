@@ -21,6 +21,10 @@ import {
   Copy,
   Home,
   MessageCircle,
+  Archive,
+  RotateCcw,
+  ShieldCheck,
+  CheckCircle2,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -32,6 +36,8 @@ import type {
   Message,
   Task,
   Volunteer,
+  VolunteerHistoryRecord,
+  VolunteerHistoryStatus,
 } from '../types';
 import { KMC_LOGO_PATH } from '../constants/programa';
 import {
@@ -42,6 +48,14 @@ import {
   uploadFoto,
   upsertConfigKey,
 } from '../services/supabase';
+import {
+  archiveVolunteerInHistory,
+  cleanVolunteerReadableNotes,
+  parseVolunteerHistory,
+  reactivateVolunteerFromHistory,
+  recordVolunteerHistory,
+  syncVolunteersToHistory,
+} from '../services/volunteerHistory';
 import { playBellChime, unlockAudioContext } from '../utils/soundAlert';
 import { lsGet, lsSet } from '../utils/storage';
 import {
@@ -82,6 +96,7 @@ import {
 type AdminTab =
   | 'admin'
   | 'voluntarios'
+  | 'historico'
   | 'atividades'
   | 'horarios'
   | 'tarefas-semanais'
@@ -405,8 +420,23 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [ctNota, setCtNota] = useState(conteudos.nota || '');
   const [ctStatus, setCtStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  // Volunteer preview state
+  // Volunteer preview & permanent admin-only history state
   const [volPanelId, setVolPanelId] = useState('');
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | VolunteerHistoryStatus>(
+    'all'
+  );
+  const [confirmFinishVolKey, setConfirmFinishVolKey] = useState<string | null>(null);
+  const [reactivatingHistoryId, setReactivatingHistoryId] = useState<string | null>(null);
+  const [historyActionStatus, setHistoryActionStatus] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
+
+  const volunteerHistory = useMemo<VolunteerHistoryRecord[]>(
+    () => parseVolunteerHistory(conteudos.voluntarios_historico_admin),
+    [conteudos.voluntarios_historico_admin]
+  );
 
   // Sync loaded contents when props change
   useEffect(() => {
@@ -428,6 +458,52 @@ export const AdminView: React.FC<AdminViewProps> = ({
     () => volunteers.filter(isPendenteVol),
     [volunteers]
   );
+
+  const lastHistorySyncSigRef = useRef<string>('');
+  useEffect(() => {
+    if (volunteers.length === 0) return;
+    const sig = JSON.stringify({
+      v: volunteers.map((x) => [
+        x.id,
+        x.nome || x.name,
+        x.funcao,
+        x.telefone || x.whatsapp,
+        x.email,
+        x.data_entrada,
+        x.data_saida,
+        x.status_aprovacao,
+        x.aprovado,
+        x.notas,
+      ]),
+      t: tasks.map((tk) => [tk.id, tk.responsavel, tk.status, tk.concluida, tk.titulo]),
+      hLen: volunteerHistory.length,
+    });
+    if (lastHistorySyncSigRef.current === sig) return;
+    lastHistorySyncSigRef.current = sig;
+
+    let active = true;
+    void syncVolunteersToHistory(
+      volunteers,
+      tasks,
+      conteudos.voluntarios_historico_admin ?? ''
+    )
+      .then((res) => {
+        if (active && res.changed) {
+          void onReload();
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [
+    volunteers,
+    tasks,
+    conteudos.voluntarios_historico_admin,
+    volunteerHistory.length,
+    onReload,
+  ]);
 
   useEffect(() => {
     if (!msgVolId && activeVolunteers.length > 0) {
@@ -555,7 +631,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const execDelete = async (table: string, id: string | number) => {
     setConfirmDeleteKey(null);
+    setConfirmFinishVolKey(null);
     try {
+      if (table === 'voluntarios') {
+        const targetVol = volunteers.find((x) => String(x.id) === String(id));
+        if (targetVol) {
+          await archiveVolunteerInHistory(
+            targetVol,
+            tasks,
+            'removido',
+            isPendenteVol(targetVol)
+              ? 'Cadastro pendente rejeitado/removido'
+              : 'Removido da lista ativa pelo Admin'
+          );
+        }
+      }
       await deleteRow(table, id);
       await onReload();
     } catch (err) {
@@ -563,6 +653,44 @@ export const AdminView: React.FC<AdminViewProps> = ({
         ok: false,
         msg: `❌ ${err instanceof Error ? err.message : tr('errDelete')}`,
       });
+    }
+  };
+
+  const handleFinishVolunteerStay = async (v: Volunteer) => {
+    setConfirmFinishVolKey(null);
+    setConfirmDeleteKey(null);
+    try {
+      await archiveVolunteerInHistory(
+        v,
+        tasks,
+        'concluido',
+        `Estadia concluída em ${hojeISO()}`
+      );
+      await deleteRow('voluntarios', v.id);
+      setVolStatus({ ok: true, msg: tr('stayConcludedOk') });
+      await onReload();
+    } catch (err) {
+      setVolStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errDelete')}`,
+      });
+    }
+  };
+
+  const handleReactivateFromHistory = async (record: VolunteerHistoryRecord) => {
+    setReactivatingHistoryId(record.historyId);
+    setHistoryActionStatus(null);
+    try {
+      await reactivateVolunteerFromHistory(record);
+      setHistoryActionStatus({ ok: true, msg: tr('reactivatedOk') });
+      await onReload();
+    } catch (err) {
+      setHistoryActionStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errReactivate')}`,
+      });
+    } finally {
+      setReactivatingHistoryId(null);
     }
   };
 
@@ -576,6 +704,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
         status_aprovacao: 'aprovado',
         notas,
       });
+
+      void recordVolunteerHistory(
+        {
+          ...v,
+          ativo: true,
+          aprovado: true,
+          status_aprovacao: 'aprovado',
+          notas,
+        },
+        { status: 'ativo', tasks }
+      ).catch(() => {});
 
       // Automatic welcome message on approval
       const volName = v.nome || v.name || 'Voluntário';
@@ -678,10 +817,19 @@ export const AdminView: React.FC<AdminViewProps> = ({
         status_aprovacao: 'aprovado',
       };
       if (editVolId != null) {
-        await patchSeguro('voluntarios', editVolId, payload);
+        const updatedRows = await patchSeguro<Volunteer>('voluntarios', editVolId, payload);
+        const savedRow =
+          (Array.isArray(updatedRows) && updatedRows[0]) || { id: editVolId, ...payload };
+        void recordVolunteerHistory(savedRow, { status: 'ativo', tasks }).catch(() => {});
         setVolStatus({ ok: true, msg: tr('okVolUpdated') });
       } else {
-        await postSeguro('voluntarios', payload);
+        const createdRows = await postSeguro<Volunteer>('voluntarios', payload);
+        const savedRow = (Array.isArray(createdRows) && createdRows[0]) || payload;
+        void recordVolunteerHistory(savedRow, {
+          status: 'ativo',
+          origem: 'admin',
+          tasks,
+        }).catch(() => {});
         setVolStatus({ ok: true, msg: tr('okVolSaved') });
       }
       cancelVolunteerEdit();
@@ -702,6 +850,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
     const nova = base.toISOString().slice(0, 10);
     try {
       await patchSeguro('voluntarios', v.id, { data_saida: nova });
+      void recordVolunteerHistory(
+        { ...v, data_saida: nova },
+        { status: isPendenteVol(v) ? 'pendente' : 'ativo', tasks }
+      ).catch(() => {});
       setVolStatus({ ok: true, msg: `${tr('okRenewedUntil')} ${nova}` });
       await onReload();
     } catch (err) {
@@ -1223,6 +1375,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
         badge: pendingVolunteers.length > 0 ? pendingVolunteers.length : undefined,
       },
       {
+        tab: 'historico',
+        label: tr('histNav'),
+        icon: <Archive className="h-4 w-4" />,
+        badge: volunteerHistory.length > 0 ? volunteerHistory.length : undefined,
+      },
+      {
         tab: 'atividades',
         label: tr('taskNav'),
         icon: <ClipboardCheck className="h-4 w-4" />,
@@ -1497,6 +1655,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 tab: 'voluntarios' as AdminTab,
                 label: tr('volNav'),
                 count: activeVolunteers.length,
+              },
+              {
+                tab: 'historico' as AdminTab,
+                label: tr('histNav'),
+                count: volunteerHistory.length,
               },
               { tab: 'atividades' as AdminTab, label: tr('taskNav'), count: openTasks.length },
               { tab: 'horarios' as AdminTab, label: tr('horNav'), count: horarios.length },
@@ -2163,12 +2326,33 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
                 {/* Volunteer List */}
                 <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5 lg:col-span-7">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#3E7480]">{tr('volsListTitle')}</h2>
-                    <span className="rounded-lg bg-[#EAF2F4] px-2.5 py-0.5 text-xs font-extrabold text-[#3E7480]">
-                      {filteredVolunteers.length}
-                    </span>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-bold text-[#3E7480]">{tr('volsListTitle')}</h2>
+                      <span className="rounded-lg bg-[#EAF2F4] px-2.5 py-0.5 text-xs font-extrabold text-[#3E7480]">
+                        {filteredVolunteers.length}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => menuGo('historico')}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#BBD6DC] bg-[#EAF2F4] px-3 py-1.5 text-xs font-bold text-[#3E7480] hover:bg-[#dce9ec]"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      <span>{tr('histShortcutBtn')} ({volunteerHistory.length})</span>
+                    </button>
                   </div>
+                  {volStatus && (
+                    <div
+                      className={`mb-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+                        volStatus.ok
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                          : 'border-red-200 bg-red-50 text-red-900'
+                      }`}
+                    >
+                      {volStatus.msg}
+                    </div>
+                  )}
                   <input
                     type="text"
                     value={searchVol}
@@ -2194,6 +2378,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         const tel = v.telefone || v.whatsapp || '';
                         const wa = buildVolunteerWaLink(v, minhas);
                         const delKey = `vol-${v.id}`;
+                        const finishKey = `fin-${v.id}`;
 
                         return (
                           <div
@@ -2249,6 +2434,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               >
                                 🔄 {tr('plus30Days')}
                               </button>
+                              {confirmFinishVolKey === finishKey ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleFinishVolunteerStay(v)}
+                                    className="cursor-pointer rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900"
+                                  >
+                                    {tr('confirmFinishStay')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmFinishVolKey(null)}
+                                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                                  >
+                                    {tr('cancelBtn')}
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setConfirmDeleteKey(null);
+                                    setConfirmFinishVolKey(finishKey);
+                                  }}
+                                  className="cursor-pointer rounded-xl border border-[#BBD6DC] bg-[#EAF2F4] px-2.5 py-1.5 text-xs font-bold text-[#3E7480] hover:bg-[#dce9ec]"
+                                >
+                                  {tr('finishStayBtn')}
+                                </button>
+                              )}
                               {confirmDeleteKey === delKey ? (
                                 <>
                                   <button
@@ -2269,7 +2483,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               ) : (
                                 <button
                                   type="button"
-                                  onClick={() => setConfirmDeleteKey(delKey)}
+                                  onClick={() => {
+                                    setConfirmFinishVolKey(null);
+                                    setConfirmDeleteKey(delKey);
+                                  }}
                                   className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-800"
                                 >
                                   🗑️
@@ -4026,6 +4243,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             volunteer={previewVolunteer}
                             volId={String(previewVolunteer.id)}
                             busyTaskId={null}
+                            lang={lang}
                             t={tVol}
                             onToggleTask={async (taskId) => {
                               const found = minhas.find((x) => String(x.id) === String(taskId));
@@ -4171,6 +4389,319 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   })()}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* TAB 10: BANCO HISTÓRICO PERMANENTE DE VOLUNTÁRIOS (EXCLUSIVO ADMIN) */}
+          {abaAtual === 'historico' && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="mb-1 inline-flex items-center gap-1.5 rounded-lg border border-[#BBD6DC] bg-[#EAF2F4] px-2.5 py-0.5 text-[11px] font-bold text-[#3E7480]">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      <span>{tr('histOnlyBadge')}</span>
+                    </div>
+                    <h2 className="text-base font-bold text-[#1E2E2E]">{tr('histTitle')}</h2>
+                    <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('histDesc')}</p>
+                  </div>
+                  <span className="rounded-xl bg-[#EAF2F4] px-3 py-1.5 text-sm font-extrabold text-[#3E7480] tabular-nums">
+                    {volunteerHistory.length}
+                  </span>
+                </div>
+
+                {historyActionStatus && (
+                  <div
+                    className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+                      historyActionStatus.ok
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-red-200 bg-red-50 text-red-900'
+                    }`}
+                  >
+                    {historyActionStatus.msg}
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <input
+                    type="text"
+                    value={historySearch}
+                    onChange={(e) => setHistorySearch(e.target.value)}
+                    placeholder={tr('histSearchPh')}
+                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm sm:max-w-md"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        {
+                          key: 'all' as const,
+                          label: tr('histFilterAll'),
+                          count: volunteerHistory.length,
+                        },
+                        {
+                          key: 'ativo' as const,
+                          label: tr('histFilterActive'),
+                          count: volunteerHistory.filter((r) => r.status === 'ativo').length,
+                        },
+                        {
+                          key: 'pendente' as const,
+                          label: tr('histFilterPending'),
+                          count: volunteerHistory.filter((r) => r.status === 'pendente').length,
+                        },
+                        {
+                          key: 'concluido' as const,
+                          label: tr('histFilterFinished'),
+                          count: volunteerHistory.filter((r) => r.status === 'concluido').length,
+                        },
+                        {
+                          key: 'removido' as const,
+                          label: tr('histFilterRemoved'),
+                          count: volunteerHistory.filter((r) => r.status === 'removido').length,
+                        },
+                      ] as const
+                    ).map((f) => {
+                      const active = historyStatusFilter === f.key;
+                      return (
+                        <button
+                          key={f.key}
+                          type="button"
+                          onClick={() => setHistoryStatusFilter(f.key)}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                            active
+                              ? 'border-[#3E7480] bg-[#3E7480] text-white'
+                              : 'border-[#E6DDD6] bg-[#FFFBF2] text-[#1E2E2E] hover:border-[#3E7480]'
+                          }`}
+                        >
+                          <span>{f.label}</span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                              active ? 'bg-white/20 text-white' : 'bg-black/8 text-[#3E7480]'
+                            }`}
+                          >
+                            {f.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {(() => {
+                const q = normalizeText(historySearch);
+                const list = volunteerHistory.filter((rec) => {
+                  if (historyStatusFilter !== 'all' && rec.status !== historyStatusFilter) {
+                    return false;
+                  }
+                  if (!q) return true;
+                  return normalizeText(
+                    `${rec.nome} ${rec.funcao || ''} ${rec.telefone || ''} ${rec.whatsapp || ''} ${
+                      rec.email || ''
+                    } ${rec.notas || ''}`
+                  ).includes(q);
+                });
+
+                if (list.length === 0) {
+                  return (
+                    <div className="rounded-2xl border border-[#E6DDD6] bg-white p-6 text-center text-xs text-[#5A6E71]">
+                      {tr('histEmpty')}
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                    {list.map((rec) => {
+                      const cleanNotes = cleanVolunteerReadableNotes(rec.notas);
+                      const statusMeta =
+                        rec.status === 'ativo'
+                          ? {
+                              label: tr('histFilterActive'),
+                              cls: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                            }
+                          : rec.status === 'pendente'
+                          ? {
+                              label: tr('histFilterPending'),
+                              cls: 'border-amber-200 bg-amber-50 text-amber-900',
+                            }
+                          : rec.status === 'concluido'
+                          ? {
+                              label: tr('histFilterFinished'),
+                              cls: 'border-[#BBD6DC] bg-[#EAF2F4] text-[#3E7480]',
+                            }
+                          : {
+                              label: tr('histFilterRemoved'),
+                              cls: 'border-red-200 bg-red-50 text-red-800',
+                            };
+                      const tel = rec.telefone || rec.whatsapp || '';
+                      const waUrl = tel
+                        ? buildWhatsAppUrl(tel, `${tr('waHello')} ${rec.nome}!`)
+                        : '';
+                      const isArchived = rec.status === 'concluido' || rec.status === 'removido';
+
+                      return (
+                        <div
+                          key={rec.historyId}
+                          className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DDD6] bg-white p-4 shadow-xs"
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex min-w-0 items-center gap-3">
+                                {rec.fotoPerfil ? (
+                                  <img
+                                    src={rec.fotoPerfil}
+                                    alt={rec.nome}
+                                    className="h-12 w-12 shrink-0 rounded-xl border border-[#E6DDD6] object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#3E7480] text-sm font-extrabold text-white">
+                                    {initials(rec.nome)}
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <h3 className="truncate text-sm font-extrabold text-[#1E2E2E]">
+                                    {rec.nome}
+                                  </h3>
+                                  <div className="text-xs font-medium text-[#5A6E71]">
+                                    {trRole(rec.funcao)} ·{' '}
+                                    {rec.origem === 'auto_cadastro'
+                                      ? tr('histOriginSelf')
+                                      : tr('histOriginAdmin')}
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${statusMeta.cls}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-2.5 text-xs text-[#384B4E]">
+                              {(tel || rec.email) && (
+                                <div className="font-medium text-[#1E2E2E]">
+                                  {[tel, rec.email].filter(Boolean).join(' • ')}
+                                </div>
+                              )}
+                              <div>
+                                <b>{tr('histRegisteredLabel')}</b>{' '}
+                                {new Date(rec.registeredAt).toLocaleDateString(localeCode)}
+                                {(rec.dataEntrada || rec.dataSaida) && (
+                                  <>
+                                    {' '}
+                                    · <b>{tr('histStayLabel')}</b> {rec.dataEntrada || '—'} →{' '}
+                                    {rec.dataSaida || '—'}
+                                  </>
+                                )}
+                              </div>
+                              {rec.archivedAt && (
+                                <div className="text-[#5A6E71]">
+                                  <b>{tr('histArchivedLabel')}</b>{' '}
+                                  {new Date(rec.archivedAt).toLocaleDateString(localeCode)}
+                                  {rec.archivedReason ? ` (${rec.archivedReason})` : ''}
+                                </div>
+                              )}
+                              {cleanNotes && (
+                                <div className="text-[#5A6E71]">{cleanNotes}</div>
+                              )}
+                            </div>
+
+                            {(rec.tasksTotalCount ?? 0) > 0 && (
+                              <div className="rounded-xl border border-[#E6DDD6] bg-[#F7FAFB] p-2.5 text-xs">
+                                <div className="flex items-center justify-between font-bold text-[#3E7480]">
+                                  <span className="inline-flex items-center gap-1">
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    {tr('histTasksSummary')}
+                                  </span>
+                                  <span className="tabular-nums">
+                                    {rec.tasksCompletedCount ?? 0}/{rec.tasksTotalCount ?? 0}
+                                  </span>
+                                </div>
+                                {rec.tasksSnapshot && rec.tasksSnapshot.length > 0 && (
+                                  <ul className="mt-1.5 max-h-24 space-y-0.5 overflow-y-auto text-[11px] text-[#384B4E]">
+                                    {rec.tasksSnapshot.map((line, i) => (
+                                      <li key={i} className="truncate">
+                                        {line}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </div>
+                            )}
+
+                            {(rec.fotoPerfil || rec.fotoDocumento) && (
+                              <div className="space-y-1">
+                                <div className="text-[11px] font-bold text-[#5A6E71]">
+                                  {tr('histDocsLabel')}
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  {rec.fotoPerfil && (
+                                    <a
+                                      href={rec.fotoPerfil}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] px-2 py-1 text-[11px] font-bold text-[#3E7480] hover:border-[#3E7480]"
+                                    >
+                                      <img
+                                        src={rec.fotoPerfil}
+                                        alt={tr('histProfilePhoto')}
+                                        className="h-7 w-7 rounded object-cover"
+                                      />
+                                      <span>{tr('histProfilePhoto')}</span>
+                                    </a>
+                                  )}
+                                  {rec.fotoDocumento && (
+                                    <a
+                                      href={rec.fotoDocumento}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] px-2 py-1 text-[11px] font-bold text-[#3E7480] hover:border-[#3E7480]"
+                                    >
+                                      <img
+                                        src={rec.fotoDocumento}
+                                        alt={tr('histDocPhoto')}
+                                        className="h-7 w-10 rounded object-cover"
+                                      />
+                                      <span>{tr('histDocPhoto')}</span>
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {(waUrl || isArchived) && (
+                            <div className="flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-2.5">
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              )}
+                              {isArchived && (
+                                <button
+                                  type="button"
+                                  disabled={reactivatingHistoryId === rec.historyId}
+                                  onClick={() => void handleReactivateFromHistory(rec)}
+                                  className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <span>{tr('reactivateBtn')}</span>
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </main>

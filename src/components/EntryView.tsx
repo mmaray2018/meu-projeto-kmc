@@ -3,6 +3,7 @@ import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X } fro
 import type { Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
+import { recordVolunteerHistory } from '../services/volunteerHistory';
 import { lsSet } from '../utils/storage';
 import { normalizeText } from '../utils/volunteerScope';
 import { KMC_LOGO_PATH } from '../constants/programa';
@@ -158,8 +159,31 @@ export const EntryView: React.FC<EntryViewProps> = ({
       };
 
       const criado = await postSeguroVol<Volunteer>('voluntarios', payload);
+      const createdRow = Array.isArray(criado) && criado[0] ? criado[0] : null;
       const id =
-        criado && criado[0] && criado[0].id ? String(criado[0].id) : `nome:${nome}`;
+        createdRow && createdRow.id ? String(createdRow.id) : `nome:${nome}`;
+
+      void recordVolunteerHistory(
+        createdRow || {
+          id,
+          nome,
+          funcao: 'Voluntário',
+          telefone: tel,
+          whatsapp: tel,
+          email: email || null,
+          notas,
+          ativo: false,
+          aprovado: false,
+          status_aprovacao: 'pendente',
+          data_entrada: hoje,
+        },
+        {
+          status: 'pendente',
+          origem: 'auto_cadastro',
+          fotoPerfil: fotoPerfilUrl || null,
+          fotoDocumento: fotoDocUrl || null,
+        }
+      ).catch(() => {});
 
       lsSet('kmc_vol_pendente_id', id);
       lsSet('kmc_vol_pendente_nome', nome);
