@@ -11,6 +11,52 @@ export const supabaseClient: SupabaseClient = createClient(SUPABASE_URL, SUPABAS
   realtime: { params: { eventsPerSecond: 10 } },
 });
 
+const SYNC_CHANNEL_NAME = 'kmc-barcelona-live-sync';
+const SYNC_LS_KEY = 'kmc_live_sync_pulse';
+
+export function broadcastSync(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if ('BroadcastChannel' in window) {
+      const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      ch.postMessage({ ts: Date.now() });
+      ch.close();
+    }
+  } catch {
+    // Ignore BroadcastChannel unavailability
+  }
+  try {
+    window.localStorage.setItem(SYNC_LS_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function subscribeToLocalSync(onSync: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let ch: BroadcastChannel | null = null;
+  try {
+    if ('BroadcastChannel' in window) {
+      ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
+      ch.onmessage = () => onSync();
+    }
+  } catch {
+    ch = null;
+  }
+  const onStorage = (ev: StorageEvent) => {
+    if (ev.key === SYNC_LS_KEY) onSync();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    try {
+      ch?.close();
+    } catch {
+      // Ignore close error
+    }
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
 function supabaseHeaders(): Record<string, string> {
   return {
     apikey: SUPABASE_KEY,
@@ -52,6 +98,7 @@ export async function postSeguro<T>(
       body: JSON.stringify(atual),
     });
     if (res.ok) {
+      broadcastSync();
       return (await res.json()) as T[];
     }
     const txt = await res.text();
@@ -118,6 +165,7 @@ export async function patchSeguro<T>(
       }
     );
     if (res.ok) {
+      broadcastSync();
       return (await res.json()) as T[];
     }
     const txt = await res.text();
@@ -173,9 +221,14 @@ export async function upsertConfigKey(chave: string, valor: string): Promise<voi
   } else {
     await postSeguro('configuracoes', { chave, valor, descricao: chave });
   }
+  broadcastSync();
 }
 
-export async function deleteRow(table: string, id: string | number): Promise<void> {
+export async function deleteRow(
+  table: string,
+  id: string | number,
+  options?: { skipPlanCleanup?: boolean }
+): Promise<void> {
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
     {
@@ -187,7 +240,7 @@ export async function deleteRow(table: string, id: string | number): Promise<voi
   if (!res.ok) {
     throw new Error(await res.text());
   }
-  if (table === 'tarefas') {
+  if (table === 'tarefas' && !options?.skipPlanCleanup) {
     try {
       const cfg = await getTable<ConfigRow>('configuracoes').catch(() => []);
       const row = cfg.find((r) => r.chave === 'ai_plannings');
@@ -212,6 +265,7 @@ export async function deleteRow(table: string, id: string | number): Promise<voi
       // Ignore secondary cleanup error
     }
   }
+  broadcastSync();
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {

@@ -1,4 +1,9 @@
-import { formatGeminiHttpError, parseTasksWithAi } from '../_lib/ai.js';
+import {
+  formatGeminiHttpError,
+  parseTasksWithAi,
+  translatePlansWithAi,
+  type PlanToTranslateInput,
+} from '../_lib/ai.js';
 import {
   parseJsonBody,
   type VercelLikeRequest,
@@ -13,12 +18,24 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
 
   try {
     const body = parseJsonBody<{
+      mode?: unknown;
+      plans?: unknown;
       text?: unknown;
       volunteers?: unknown;
       dayLabel?: unknown;
       selectedVolunteer?: unknown;
       lang?: unknown;
     }>(req);
+
+    if (body.mode === 'translate') {
+      const plansInput = Array.isArray(body.plans)
+        ? (body.plans as PlanToTranslateInput[])
+        : [];
+      const translated = await translatePlansWithAi(plansInput);
+      res.status(200).json(translated);
+      return;
+    }
+
     const { text, volunteers = [], dayLabel = '', selectedVolunteer = '', lang = 'pt' } = body;
 
     if (!text || typeof text !== 'string' || !text.trim()) {

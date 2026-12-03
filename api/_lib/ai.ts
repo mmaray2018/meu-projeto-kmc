@@ -774,3 +774,271 @@ export async function parseTasksWithAi(params: {
 
   throw lastErr instanceof Error ? lastErr : new Error('Erro ao organizar tarefas com IA.');
 }
+
+export interface PlanToTranslateInput {
+  id: string;
+  dayLabel?: string;
+  steps: Array<{
+    titulo: string;
+    categoria?: string;
+    descricao?: string;
+  }>;
+}
+
+export interface TranslatedPlanResult {
+  id: string;
+  dayLabelTranslations: Record<SupportedLang, string>;
+  steps: Array<{
+    translations: Record<SupportedLang, LocalizedTaskFields>;
+  }>;
+}
+
+function normalizeTranslatedPlansResponse(
+  rawJsonText: string,
+  inputPlans: PlanToTranslateInput[]
+): { plans: TranslatedPlanResult[] } {
+  const cleaned = rawJsonText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const parsed = JSON.parse(cleaned || '{}') as {
+    plans?: Array<{
+      id?: string;
+      dayLabelTranslations?: Partial<Record<SupportedLang, string>>;
+      steps?: Array<{
+        translations?: Partial<Record<SupportedLang, Partial<LocalizedTaskFields>>>;
+      }>;
+    }>;
+  };
+
+  const outList = Array.isArray(parsed.plans) ? parsed.plans : [];
+
+  return {
+    plans: inputPlans.map((src, pIdx) => {
+      const candidate =
+        outList.find((item) => item && String(item.id || '') === String(src.id)) ||
+        outList[pIdx] ||
+        {};
+      const rawDay = src.dayLabel || '';
+      const rawDayTr = candidate.dayLabelTranslations || {};
+      const dayLabelTranslations: Record<SupportedLang, string> = {
+        pt: String(rawDayTr.pt || rawDay).trim(),
+        es: String(rawDayTr.es || rawDay).trim(),
+        en: String(rawDayTr.en || rawDay).trim(),
+        ca: String(rawDayTr.ca || rawDay).trim(),
+      };
+      const candidateSteps = Array.isArray(candidate.steps) ? candidate.steps : [];
+      const steps = src.steps.map((st, sIdx) => {
+        const candStep = candidateSteps[sIdx] || {};
+        const tr = candStep.translations || {};
+        const buildLang = (code: SupportedLang): LocalizedTaskFields => ({
+          titulo: String(tr[code]?.titulo || st.titulo).trim() || st.titulo,
+          categoria: String(tr[code]?.categoria || st.categoria || 'Geral').trim() || 'Geral',
+          descricao: String(tr[code]?.descricao ?? st.descricao ?? '').trim(),
+        });
+        return {
+          translations: {
+            pt: buildLang('pt'),
+            es: buildLang('es'),
+            en: buildLang('en'),
+            ca: buildLang('ca'),
+          },
+        };
+      });
+
+      return {
+        id: src.id,
+        dayLabelTranslations,
+        steps,
+      };
+    }),
+  };
+}
+
+export async function translatePlansWithAi(
+  plans: PlanToTranslateInput[]
+): Promise<{ plans: TranslatedPlanResult[] }> {
+  const safePlans = plans
+    .filter((p) => p && p.id && Array.isArray(p.steps) && p.steps.length > 0)
+    .slice(0, 12);
+
+  if (safePlans.length === 0) {
+    return { plans: [] };
+  }
+
+  const geminiKey = getGeminiApiKey();
+  const groqKey = getGroqApiKey();
+  const xaiKey = getXaiApiKey();
+
+  if (!geminiKey && !groqKey && !xaiKey) {
+    throw new Error('Nenhuma chave de IA configurada no servidor.');
+  }
+
+  const systemPrompt =
+    'Você é um tradutor especializado do centro budista Kadampa KMC Barcelona. Traduza naturalmente rótulos de dia, títulos, categorias e descrições de tarefas de voluntariado para os 4 idiomas (pt = Português do Brasil, es = Español, en = English, ca = Català). Preserve números, datas e nomes próprios de lugares/programas (ex: Tushita, KMC, Café de la Paz). Nunca devolva o texto sem traduzir nos idiomas diferentes do idioma de origem. Responda estritamente em JSON válido no formato {"plans": [{"id": string, "dayLabelTranslations": {"pt": string, "es": string, "en": string, "ca": string}, "steps": [{"translations": {"pt": {"titulo": string, "categoria": string, "descricao": string}, "es": {"titulo": string, "categoria": string, "descricao": string}, "en": {"titulo": string, "categoria": string, "descricao": string}, "ca": {"titulo": string, "categoria": string, "descricao": string}}}]}]}.';
+
+  const userPrompt = [
+    'Traduza fielmente TODOS os planos abaixo para pt, es, en e ca mantendo exatamente os mesmos "id" e a mesma quantidade e ordem de "steps":',
+    JSON.stringify(
+      safePlans.map((p) => ({
+        id: p.id,
+        dayLabel: p.dayLabel || '',
+        steps: p.steps.map((st) => ({
+          titulo: st.titulo,
+          categoria: st.categoria || '',
+          descricao: st.descricao || '',
+        })),
+      }))
+    ),
+  ].join('\n');
+
+  let lastErr: unknown;
+
+  const localizedTaskSchema = {
+    type: Type.OBJECT,
+    properties: {
+      titulo: { type: Type.STRING },
+      categoria: { type: Type.STRING },
+      descricao: { type: Type.STRING },
+    },
+    required: ['titulo', 'categoria', 'descricao'],
+  };
+
+  if (geminiKey) {
+    const ai = getAiClient();
+    const geminiTimeoutMs = groqKey || xaiKey ? 6000 : 9000;
+    const runGemini = (model: string, useLowThinking: boolean) =>
+      withTimeout(
+        ai.models.generateContent({
+          model,
+          contents: userPrompt,
+          config: {
+            ...(useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+            systemInstruction: systemPrompt,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                plans: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      id: { type: Type.STRING },
+                      dayLabelTranslations: {
+                        type: Type.OBJECT,
+                        properties: {
+                          pt: { type: Type.STRING },
+                          es: { type: Type.STRING },
+                          en: { type: Type.STRING },
+                          ca: { type: Type.STRING },
+                        },
+                        required: ['pt', 'es', 'en', 'ca'],
+                      },
+                      steps: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            translations: {
+                              type: Type.OBJECT,
+                              properties: {
+                                pt: localizedTaskSchema,
+                                es: localizedTaskSchema,
+                                en: localizedTaskSchema,
+                                ca: localizedTaskSchema,
+                              },
+                              required: ['pt', 'es', 'en', 'ca'],
+                            },
+                          },
+                          required: ['translations'],
+                        },
+                      },
+                    },
+                    required: ['id', 'dayLabelTranslations', 'steps'],
+                  },
+                },
+              },
+              required: ['plans'],
+            },
+          },
+        }),
+        geminiTimeoutMs
+      );
+
+    try {
+      const response = await runGemini('gemini-4-hydrogen', true);
+      return normalizeTranslatedPlansResponse(response.text ?? '{}', safePlans);
+    } catch (primaryErr) {
+      lastErr = primaryErr;
+      if (isModelFallbackError(primaryErr)) {
+        try {
+          const response = await runGemini('gemini-3.1-flash-lite', false);
+          return normalizeTranslatedPlansResponse(response.text ?? '{}', safePlans);
+        } catch (secondaryErr) {
+          lastErr = secondaryErr;
+        }
+      } else if (!groqKey && !xaiKey) {
+        throw primaryErr;
+      }
+    }
+  }
+
+  if (groqKey) {
+    const preferredGroqModels = [
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'qwen/qwen3.8-27b',
+    ];
+    for (const groqModel of preferredGroqModels) {
+      try {
+        const raw = await callOpenAiCompatibleJson({
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: groqModel,
+          systemPrompt,
+          userPrompt,
+        });
+        return normalizeTranslatedPlansResponse(raw, safePlans);
+      } catch (groqErr) {
+        lastErr = groqErr;
+      }
+    }
+    const discoveredModels = await listActiveGroqChatModels(groqKey);
+    for (const dynamicModel of discoveredModels.filter((m) => !preferredGroqModels.includes(m)).slice(0, 2)) {
+      try {
+        const raw = await callOpenAiCompatibleJson({
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: dynamicModel,
+          systemPrompt,
+          userPrompt,
+        });
+        return normalizeTranslatedPlansResponse(raw, safePlans);
+      } catch (groqErr) {
+        lastErr = groqErr;
+      }
+    }
+  }
+
+  if (xaiKey) {
+    try {
+      const raw = await callOpenAiCompatibleJson({
+        endpoint: 'https://api.x.ai/v1/chat/completions',
+        apiKey: xaiKey,
+        model: 'grok-3-mini',
+        systemPrompt,
+        userPrompt,
+      });
+      return normalizeTranslatedPlansResponse(raw, safePlans);
+    } catch (xaiErr) {
+      lastErr = xaiErr;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Erro ao traduzir tarefas com IA.');
+}
+

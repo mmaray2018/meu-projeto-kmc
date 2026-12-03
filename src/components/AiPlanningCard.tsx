@@ -2,12 +2,14 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import type { AiPlanningCardData, AiPlanningStep, LangCode, Task, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
-import { resolveLocalizedDayLabel, resolveLocalizedStep } from '../utils/planI18n';
+import {
+  findLiveTaskForStep,
+  resolveLocalizedDayLabel,
+  resolveLocalizedStep,
+} from '../utils/planI18n';
 import { getScopedTaskSvg, getTaskVisual } from '../utils/taskVisuals';
 import {
-  normalizeText,
   planningBelongsToVolunteer,
-  taskBelongsToVolunteer,
 } from '../utils/volunteerScope';
 
 interface AiPlanningSectionProps {
@@ -32,26 +34,6 @@ const STEP_PALETTE = [
   { bg: '#FADCC1', border: '#F1BE93', iconColor: '#AD6329' },
 ];
 
-function findMatchingTask(
-  step: AiPlanningStep,
-  tasks: Task[],
-  volunteer: Volunteer | null,
-  volId: string
-): Task | undefined {
-  const scopedTasks = tasks.filter((tk) => taskBelongsToVolunteer(tk, volunteer, volId));
-  if (step.taskId != null && String(step.taskId).trim() !== '') {
-    return scopedTasks.find((tk) => String(tk.id) === String(step.taskId));
-  }
-  const stepTitleNorm = normalizeText(step.titulo);
-  const fullNorm = normalizeText(
-    step.horario ? `${step.horario} ${step.titulo}` : step.titulo
-  );
-  return scopedTasks.find((tk) => {
-    const tkNorm = normalizeText(tk.titulo);
-    return tkNorm === stepTitleNorm || tkNorm === fullNorm;
-  });
-}
-
 export function collectPlanningTaskIds(
   plannings: AiPlanningCardData[],
   tasks: Task[],
@@ -63,7 +45,7 @@ export function collectPlanningTaskIds(
     if (!planningBelongsToVolunteer(plan.volunteer, volunteer, volId)) continue;
     const steps = Array.isArray(plan.steps) ? plan.steps : [];
     for (const st of steps) {
-      const match = findMatchingTask(st, tasks, volunteer, volId);
+      const match = findLiveTaskForStep(st, tasks, volunteer, volId);
       if (match) ids.add(String(match.id));
     }
   }
@@ -102,7 +84,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
   const myPlannings = plannings.filter((plan) => {
     if (!planningBelongsToVolunteer(plan.volunteer, volunteer, volId)) return false;
     const steps = Array.isArray(plan.steps) ? plan.steps : [];
-    return steps.some((st) => Boolean(findMatchingTask(st, tasks, volunteer, volId)));
+    return steps.some((st) => Boolean(findLiveTaskForStep(st, tasks, volunteer, volId)));
   });
 
   if (myPlannings.length === 0) {
@@ -118,7 +100,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
       >
         {myPlannings.map((plan) => {
           const visibleSteps = (plan.steps || []).filter((st) =>
-            Boolean(findMatchingTask(st, tasks, volunteer, volId))
+            Boolean(findLiveTaskForStep(st, tasks, volunteer, volId))
           );
           if (visibleSteps.length === 0) return null;
           const localizedDay = resolveLocalizedDayLabel(plan, lang);
@@ -144,7 +126,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
               {/* Pastel flowchart blocks matching Admin PNG */}
               <div className="flex flex-col items-stretch">
                 {visibleSteps.map((step, idx) => {
-                  const liveTask = findMatchingTask(step, tasks, volunteer, volId);
+                  const liveTask = findLiveTaskForStep(step, tasks, volunteer, volId);
                   const taskId = liveTask ? liveTask.id : step.taskId;
                   const feita = Boolean(
                     liveTask && (liveTask.status === 'concluida' || liveTask.concluida === true)

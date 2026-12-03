@@ -7,6 +7,8 @@ import {
   getConfiguredAiProviders,
   parseTasksWithAi,
   transcribeAudioBase64,
+  translatePlansWithAi,
+  type PlanToTranslateInput,
 } from './api/_lib/ai.ts';
 import {
   dispatchWebPushNotifications,
@@ -58,12 +60,22 @@ async function startServer() {
   app.post('/api/ai/parse-tasks', async (req, res) => {
     try {
       const {
+        mode,
+        plans,
         text,
         volunteers = [],
         dayLabel = '',
         selectedVolunteer = '',
         lang = 'pt',
       } = req.body ?? {};
+
+      if (mode === 'translate') {
+        const plansInput = Array.isArray(plans) ? (plans as PlanToTranslateInput[]) : [];
+        const translated = await translatePlansWithAi(plansInput);
+        res.json(translated);
+        return;
+      }
+
       if (!text || typeof text !== 'string' || !text.trim()) {
         res.status(400).json({ error: 'Texto das tarefas é obrigatório.' });
         return;

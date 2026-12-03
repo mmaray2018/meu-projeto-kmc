@@ -35,9 +35,13 @@ import {
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, getScopedTaskSvg, getTaskVisual } from '../../utils/taskVisuals';
 import {
+  findMatchingTasksForStepByVolunteer,
   localizeExportablePlan,
+  planNeedsAiTranslation,
   resolveLocalizedDayLabel,
   resolveLocalizedStep,
+  translateDayLabelFallback,
+  translateTaskTextFallback,
 } from '../../utils/planI18n';
 import {
   downloadAiPlanPng,
@@ -125,6 +129,8 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     sendAllPrefix: 'Enviar Tudo ao Voluntário',
     horarioPh: 'Horário (opcional, ex: 10-14h)',
     removeTaskTitle: 'Remover tarefa',
+    deleteStepTitle: 'Deletar esta tarefa imediatamente para o voluntário',
+    removeStepSuccess: '🗑️ Tarefa deletada instantaneamente da figura e do perfil do voluntário.',
     openWhatsapp: 'Abrir WhatsApp',
     pngReadyHint:
       'Imagem PNG pronta para enviar no WhatsApp (arraste, copie com o botão direito ou anexe o arquivo baixado).',
@@ -203,6 +209,8 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     sendAllPrefix: 'Enviar Todo al Voluntario',
     horarioPh: 'Horario (opcional, ej: 10-14h)',
     removeTaskTitle: 'Eliminar tarea',
+    deleteStepTitle: 'Eliminar esta tarea al instante para el voluntario',
+    removeStepSuccess: '🗑️ Tarea eliminada al instante de la figura y del perfil del voluntario.',
     openWhatsapp: 'Abrir WhatsApp',
     pngReadyHint:
       'Imagen PNG lista para enviar por WhatsApp (arrastra, copia con clic derecho o adjunta el archivo descargado).',
@@ -281,6 +289,8 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     sendAllPrefix: 'Send All to Volunteer',
     horarioPh: 'Time (optional, e.g. 10-14h)',
     removeTaskTitle: 'Remove task',
+    deleteStepTitle: 'Delete this task immediately for the volunteer',
+    removeStepSuccess: '🗑️ Task deleted instantly from the card and volunteer profile.',
     openWhatsapp: 'Open WhatsApp',
     pngReadyHint:
       'PNG image ready to send on WhatsApp (drag, right-click to copy, or attach the downloaded file).',
@@ -359,6 +369,8 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     sendAllPrefix: 'Enviar Tot al Voluntari',
     horarioPh: 'Horari (opcional, ex: 10-14h)',
     removeTaskTitle: 'Eliminar tasca',
+    deleteStepTitle: 'Eliminar aquesta tasca a l’instant per al voluntari',
+    removeStepSuccess: '🗑️ Tasca eliminada a l’instant de la figura i del perfil del voluntari.',
     openWhatsapp: 'Obrir WhatsApp',
     pngReadyHint:
       'Imatge PNG llesta per enviar per WhatsApp (arrossega, copia amb el botó dret o adjunta el fitxer descarregat).',
@@ -483,6 +495,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const [cloneDayLabel, setCloneDayLabel] = useState<string>(() => getDefaultAiDayLabel(lang));
   const [saveTplPlanId, setSaveTplPlanId] = useState<string | null>(null);
   const [tplNameInput, setTplNameInput] = useState<string>('');
+  const [deletingStepKey, setDeletingStepKey] = useState<string | null>(null);
   const [sharingWaKey, setSharingWaKey] = useState<string | null>(null);
   const [waShareNotice, setWaShareNotice] = useState<{
     key: string;
@@ -497,6 +510,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const attemptedAdminBackfillRef = useRef<Set<string>>(new Set());
   const pngCacheRef = useRef<
     Map<
       string,
@@ -551,6 +565,91 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    const missing = publishedPlannings.filter((plan) => {
+      if (!planNeedsAiTranslation(plan)) return false;
+      const sig = `${plan.id}:${plan.dayLabel || ''}:${(plan.steps || []).map((s) => s.titulo).join('|')}`;
+      return !attemptedAdminBackfillRef.current.has(sig);
+    });
+    if (missing.length === 0) return;
+
+    missing.forEach((plan) => {
+      const sig = `${plan.id}:${plan.dayLabel || ''}:${(plan.steps || []).map((s) => s.titulo).join('|')}`;
+      attemptedAdminBackfillRef.current.add(sig);
+    });
+
+    let active = true;
+    void fetch('/api/ai/parse-tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'translate',
+        plans: missing.slice(0, 8).map((p) => ({
+          id: p.id,
+          dayLabel: p.dayLabel || '',
+          steps: (p.steps || []).map((s) => ({
+            titulo: s.titulo,
+            categoria: s.categoria || '',
+            descricao: s.descricao || '',
+          })),
+        })),
+      }),
+    })
+      .then(async (resp) => {
+        if (!resp.ok) return null;
+        return (await resp.json()) as {
+          plans?: Array<{
+            id: string;
+            dayLabelTranslations?: AiPlanningCardData['dayLabelTranslations'];
+            steps?: Array<{
+              translations?: AiPlanningCardData['steps'][number]['translations'];
+            }>;
+          }>;
+        };
+      })
+      .then(async (data) => {
+        if (!active || !data || !Array.isArray(data.plans) || data.plans.length === 0) return;
+        const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+          'configuracoes'
+        ).catch(() => []);
+        const row = cfg.find((r) => r.chave === 'ai_plannings');
+        let currentList: AiPlanningCardData[] = publishedPlannings;
+        if (row?.valor) {
+          try {
+            const parsed = JSON.parse(row.valor);
+            if (Array.isArray(parsed)) currentList = parsed;
+          } catch {
+            // fallback to prop list
+          }
+        }
+        let changed = false;
+        const updatedList = currentList.map((plan) => {
+          const trPlan = data.plans?.find((item) => item.id === plan.id);
+          if (!trPlan) return plan;
+          changed = true;
+          return {
+            ...plan,
+            dayLabelTranslations: trPlan.dayLabelTranslations || plan.dayLabelTranslations,
+            steps: (plan.steps || []).map((st, idx) => ({
+              ...st,
+              translations: trPlan.steps?.[idx]?.translations || st.translations,
+            })),
+          };
+        });
+        if (changed && active) {
+          await upsertConfigKey('ai_plannings', JSON.stringify(updatedList.slice(0, 40)));
+          await onReload();
+        }
+      })
+      .catch(() => {
+        // Silent retry guard
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [publishedPlannings, onReload]);
 
   const handleUseExample = () => {
     if (selectedVolunteer) {
@@ -778,10 +877,25 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       for (const plan of plansToPublish) {
         const respName = resolveExactVolunteer(plan.volunteer);
+        const manualDayChanged =
+          Boolean(overrideDayLabel?.trim()) ||
+          (Boolean(labelFinal) && labelFinal !== (plan.dayLabelTranslations?.[lang]?.trim() || ''));
         const resolvedDayLabel =
           overrideDayLabel?.trim() ||
+          labelFinal ||
           plan.dayLabelTranslations?.[lang]?.trim() ||
-          labelFinal;
+          getDefaultAiDayLabel(lang);
+        const normalizedDayTranslations: MultilingualTextMap =
+          plan.dayLabelTranslations && !manualDayChanged
+            ? plan.dayLabelTranslations
+            : {
+                pt: translateDayLabelFallback(resolvedDayLabel, 'pt'),
+                es: translateDayLabelFallback(resolvedDayLabel, 'es'),
+                en: translateDayLabelFallback(resolvedDayLabel, 'en'),
+                ca: translateDayLabelFallback(resolvedDayLabel, 'ca'),
+              };
+        normalizedDayTranslations[lang] = resolvedDayLabel;
+
         const validTasks = plan.tasks.filter(
           (tk) => resolveLocalizedStep(tk, lang).titulo.length > 0
         );
@@ -827,7 +941,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           newCards.push({
             id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             dayLabel: resolvedDayLabel,
-            dayLabelTranslations: plan.dayLabelTranslations,
+            dayLabelTranslations: normalizedDayTranslations,
             date: dataIso,
             volunteer: respName || 'Todos',
             createdAt: new Date().toISOString(),
@@ -891,14 +1005,35 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     try {
       const target = publishedPlannings.find((p) => p.id === planId);
       if (target && Array.isArray(target.steps)) {
-        const taskIds = target.steps
-          .map((st) => st.taskId)
-          .filter((id) => id != null && String(id).trim() !== '');
+        const idsToDelete = new Set<string>();
+        for (const st of target.steps) {
+          if (st.taskId != null && String(st.taskId).trim() !== '') {
+            idsToDelete.add(String(st.taskId));
+          }
+          const matchedRows = findMatchingTasksForStepByVolunteer(st, tasks, target.volunteer);
+          matchedRows.forEach((tk) => idsToDelete.add(String(tk.id)));
+        }
         await Promise.all(
-          taskIds.map((tid) => deleteRow('tarefas', tid as string | number).catch(() => {}))
+          Array.from(idsToDelete).map((tid) =>
+            deleteRow('tarefas', tid, { skipPlanCleanup: true }).catch(() => {})
+          )
         );
       }
-      const next = publishedPlannings.filter((p) => p.id !== planId);
+
+      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+        'configuracoes'
+      ).catch(() => []);
+      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      let latestList: AiPlanningCardData[] = publishedPlannings;
+      if (row?.valor) {
+        try {
+          const parsed = JSON.parse(row.valor);
+          if (Array.isArray(parsed)) latestList = parsed;
+        } catch {
+          // Keep current prop list
+        }
+      }
+      const next = latestList.filter((p) => p.id !== planId);
       await upsertConfigKey('ai_plannings', JSON.stringify(next.slice(0, 40)));
       setStatus({
         ok: true,
@@ -910,6 +1045,73 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         ok: false,
         msg: `❌ ${err instanceof Error ? err.message : tx('removeErr')}`,
       });
+    }
+  };
+
+  const handleDeleteSingleStep = async (plan: AiPlanningCardData, stepIdx: number) => {
+    const step = plan.steps?.[stepIdx];
+    if (!step) return;
+    const stepKey = `${plan.id}:${stepIdx}`;
+    setDeletingStepKey(stepKey);
+    try {
+      const matchedRows = findMatchingTasksForStepByVolunteer(step, tasks, plan.volunteer);
+      const idsToDelete = new Set<string>();
+      if (step.taskId != null && String(step.taskId).trim() !== '') {
+        idsToDelete.add(String(step.taskId));
+      }
+      matchedRows.forEach((tk) => idsToDelete.add(String(tk.id)));
+
+      await Promise.all(
+        Array.from(idsToDelete).map((tid) =>
+          deleteRow('tarefas', tid, { skipPlanCleanup: true }).catch(() => {})
+        )
+      );
+
+      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+        'configuracoes'
+      ).catch(() => []);
+      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      let latestList: AiPlanningCardData[] = publishedPlannings;
+      if (row?.valor) {
+        try {
+          const parsed = JSON.parse(row.valor);
+          if (Array.isArray(parsed)) latestList = parsed;
+        } catch {
+          // Keep current prop list
+        }
+      }
+
+      const updated = latestList
+        .map((p) => {
+          if (p.id !== plan.id) return p;
+          const keptSteps = (p.steps || []).filter((st, idx) => {
+            if (idx === stepIdx) return false;
+            if (
+              step.taskId != null &&
+              st.taskId != null &&
+              String(st.taskId) === String(step.taskId)
+            ) {
+              return false;
+            }
+            return true;
+          });
+          return { ...p, steps: keptSteps };
+        })
+        .filter((p) => Array.isArray(p.steps) && p.steps.length > 0);
+
+      await upsertConfigKey('ai_plannings', JSON.stringify(updated.slice(0, 40)));
+      setStatus({
+        ok: true,
+        msg: tx('removeStepSuccess'),
+      });
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : tx('removeErr')}`,
+      });
+    } finally {
+      setDeletingStepKey(null);
     }
   };
 
@@ -1054,15 +1256,30 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           tasks: plan.tasks.map((tk, j) => {
             if (j !== tIdx) return tk;
             if (field === 'titulo') {
-              const nextTranslations = tk.translations
-                ? {
-                    ...tk.translations,
-                    [lang]: {
-                      ...(tk.translations[lang] || {}),
-                      titulo: value,
-                    },
-                  }
-                : undefined;
+              const baseCat = tk.categoria || tx('generalCat');
+              const baseDesc = tk.descricao || '';
+              const nextTranslations: MultilingualTaskMap = {
+                pt: {
+                  titulo: lang === 'pt' ? value : translateTaskTextFallback(value, 'pt', 'titulo'),
+                  categoria: translateTaskTextFallback(baseCat, 'pt', 'categoria'),
+                  descricao: translateTaskTextFallback(baseDesc, 'pt', 'descricao'),
+                },
+                es: {
+                  titulo: lang === 'es' ? value : translateTaskTextFallback(value, 'es', 'titulo'),
+                  categoria: translateTaskTextFallback(baseCat, 'es', 'categoria'),
+                  descricao: translateTaskTextFallback(baseDesc, 'es', 'descricao'),
+                },
+                en: {
+                  titulo: lang === 'en' ? value : translateTaskTextFallback(value, 'en', 'titulo'),
+                  categoria: translateTaskTextFallback(baseCat, 'en', 'categoria'),
+                  descricao: translateTaskTextFallback(baseDesc, 'en', 'descricao'),
+                },
+                ca: {
+                  titulo: lang === 'ca' ? value : translateTaskTextFallback(value, 'ca', 'titulo'),
+                  categoria: translateTaskTextFallback(baseCat, 'ca', 'categoria'),
+                  descricao: translateTaskTextFallback(baseDesc, 'ca', 'descricao'),
+                },
+              };
               return { ...tk, titulo: value, translations: nextTranslations };
             }
             return { ...tk, [field]: value };
@@ -1761,10 +1978,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 const pal = PLAN_STEP_PALETTE[idx % PLAN_STEP_PALETTE.length];
                 const locStep = resolveLocalizedStep(st, lang);
                 const vis = getTaskVisual(locStep.titulo, locStep.categoria, st.iconKey);
-                const liveTask =
-                  st.taskId != null
-                    ? tasks.find((tk) => String(tk.id) === String(st.taskId))
-                    : undefined;
+                const liveTask = findMatchingTasksForStepByVolunteer(st, tasks, p.volunteer)[0];
                 const isDone = Boolean(
                   liveTask && (liveTask.status === 'concluida' || liveTask.concluida === true)
                 );
@@ -1795,52 +2009,66 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </p>
 
                   <div className="space-y-1.5">
-                    {rows.map(({ st, locStep, pal, vis, isDone, idx }) => (
-                      <div
-                        key={idx}
-                        className="flex items-center gap-2.5 rounded-xl border p-2.5"
-                        style={{
-                          backgroundColor: isDone ? '#E9F7EE' : pal.bg,
-                          borderColor: isDone ? '#86EFAC' : pal.border,
-                        }}
-                      >
+                    {rows.map(({ st, locStep, pal, vis, isDone, idx }) => {
+                      const stepKey = `${p.id}:${idx}`;
+                      const isDeletingStep = deletingStepKey === stepKey;
+                      return (
                         <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/75 bg-white/90 p-1 shadow-xs"
-                          dangerouslySetInnerHTML={{
-                            __html: getScopedTaskSvg(vis.key, `adm-pub-${p.id}-${idx}`),
+                          key={idx}
+                          className="flex items-center gap-2.5 rounded-xl border p-2.5"
+                          style={{
+                            backgroundColor: isDone ? '#E9F7EE' : pal.bg,
+                            borderColor: isDone ? '#86EFAC' : pal.border,
                           }}
-                        />
-                        <div className="min-w-0 flex-1">
-                          {st.horario && (
-                            <div className="text-xs font-black text-[#1E2E2E]">{st.horario}</div>
-                          )}
+                        >
                           <div
-                            className={`text-xs font-bold text-[#1E2E2E] ${
-                              isDone ? 'line-through opacity-75' : ''
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/75 bg-white/90 p-1 shadow-xs"
+                            dangerouslySetInnerHTML={{
+                              __html: getScopedTaskSvg(vis.key, `adm-pub-${p.id}-${idx}`),
+                            }}
+                          />
+                          <div className="min-w-0 flex-1">
+                            {st.horario && (
+                              <div className="text-xs font-black text-[#1E2E2E]">{st.horario}</div>
+                            )}
+                            <div
+                              className={`text-xs font-bold text-[#1E2E2E] ${
+                                isDone ? 'line-through opacity-75' : ''
+                              }`}
+                            >
+                              {locStep.titulo}
+                            </div>
+                          </div>
+                          <span
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                              isDone
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
                             }`}
                           >
-                            {locStep.titulo}
-                          </div>
+                            {isDone ? (
+                              <>
+                                <CheckCircle2 className="h-3 w-3" /> {tx('doneBadge')}
+                              </>
+                            ) : (
+                              <>
+                                <Clock className="h-3 w-3" /> {tx('pendingBadge')}
+                              </>
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isDeletingStep}
+                            onClick={() => void handleDeleteSingleStep(p, idx)}
+                            title={tx('deleteStepTitle')}
+                            aria-label={`${tx('deleteStepTitle')}: ${locStep.titulo}`}
+                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white/90 text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
-                        <span
-                          className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
-                            isDone
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                              : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
-                          }`}
-                        >
-                          {isDone ? (
-                            <>
-                              <CheckCircle2 className="h-3 w-3" /> {tx('doneBadge')}
-                            </>
-                          ) : (
-                            <>
-                              <Clock className="h-3 w-3" /> {tx('pendingBadge')}
-                            </>
-                          )}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {clonePlanId === p.id && (

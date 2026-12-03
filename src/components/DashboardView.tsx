@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
@@ -23,7 +23,11 @@ import type {
 } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
-import { buildTaskTranslationLookup } from '../utils/planI18n';
+import {
+  buildTaskTranslationLookup,
+  planNeedsAiTranslation,
+  resolveLocalizedDirectTask,
+} from '../utils/planI18n';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import {
   getCurrentPushState,
@@ -110,7 +114,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     };
   }, [volId, volDisplayName]);
 
-  const aiPlannings = useMemo<AiPlanningCardData[]>(() => {
+  const [backfilledPlansById, setBackfilledPlansById] = useState<
+    Record<string, Partial<AiPlanningCardData>>
+  >({});
+  const attemptedTranslateRef = useRef<Set<string>>(new Set());
+
+  const rawAiPlannings = useMemo<AiPlanningCardData[]>(() => {
     try {
       if (!conteudos.ai_plannings) return [];
       const parsed = JSON.parse(conteudos.ai_plannings);
@@ -119,6 +128,87 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return [];
     }
   }, [conteudos.ai_plannings]);
+
+  const aiPlannings = useMemo<AiPlanningCardData[]>(() => {
+    return rawAiPlannings.map((plan) => {
+      const patch = backfilledPlansById[plan.id];
+      if (!patch) return plan;
+      return {
+        ...plan,
+        dayLabelTranslations: patch.dayLabelTranslations || plan.dayLabelTranslations,
+        steps: patch.steps || plan.steps,
+      };
+    });
+  }, [rawAiPlannings, backfilledPlansById]);
+
+  useEffect(() => {
+    const missing = aiPlannings.filter((plan) => {
+      if (!planNeedsAiTranslation(plan)) return false;
+      const sig = `${plan.id}:${plan.dayLabel || ''}:${(plan.steps || []).map((s) => s.titulo).join('|')}`;
+      return !attemptedTranslateRef.current.has(sig);
+    });
+    if (missing.length === 0) return;
+
+    missing.forEach((plan) => {
+      const sig = `${plan.id}:${plan.dayLabel || ''}:${(plan.steps || []).map((s) => s.titulo).join('|')}`;
+      attemptedTranslateRef.current.add(sig);
+    });
+
+    let active = true;
+    void fetch('/api/ai/parse-tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'translate',
+        plans: missing.slice(0, 8).map((p) => ({
+          id: p.id,
+          dayLabel: p.dayLabel || '',
+          steps: (p.steps || []).map((s) => ({
+            titulo: s.titulo,
+            categoria: s.categoria || '',
+            descricao: s.descricao || '',
+          })),
+        })),
+      }),
+    })
+      .then(async (resp) => {
+        if (!resp.ok) return null;
+        return (await resp.json()) as {
+          plans?: Array<{
+            id: string;
+            dayLabelTranslations?: AiPlanningCardData['dayLabelTranslations'];
+            steps?: Array<{
+              translations?: AiPlanningCardData['steps'][number]['translations'];
+            }>;
+          }>;
+        };
+      })
+      .then((data) => {
+        if (!active || !data || !Array.isArray(data.plans)) return;
+        setBackfilledPlansById((prev) => {
+          const next = { ...prev };
+          for (const trPlan of data.plans || []) {
+            const orig = rawAiPlannings.find((p) => p.id === trPlan.id);
+            if (!orig) continue;
+            next[trPlan.id] = {
+              dayLabelTranslations: trPlan.dayLabelTranslations || orig.dayLabelTranslations,
+              steps: (orig.steps || []).map((st, idx) => ({
+                ...st,
+                translations: trPlan.steps?.[idx]?.translations || st.translations,
+              })),
+            };
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        // Silent fallback: client-side dictionary translations still apply
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [aiPlannings, rawAiPlannings]);
 
   const taskTranslationMap = useMemo(
     () => buildTaskTranslationLookup(aiPlannings),
@@ -437,10 +527,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {nonAiTasks.map((tk) => {
                   const feita = tk.status === 'concluida' || tk.concluida === true;
                   const isBusy = busyTaskId === String(tk.id);
-                  const locTr = taskTranslationMap.get(String(tk.id))?.[lang];
-                  const displayTitle = locTr?.titulo || tk.titulo;
-                  const displayCat = locTr?.categoria || tk.categoria;
-                  const displayDesc = locTr?.descricao ?? tk.descricao;
+                  const locTask = resolveLocalizedDirectTask(tk, taskTranslationMap, lang);
+                  const displayTitle = locTask.titulo || tk.titulo;
+                  const displayCat = locTask.categoria || tk.categoria;
+                  const displayDesc = locTask.descricao ?? tk.descricao;
                   const horarioLabel =
                     tk.hora_inicio || tk.hora_fim
                       ? `${tk.hora_inicio || ''}${tk.hora_fim ? ` - ${tk.hora_fim}` : ''}`

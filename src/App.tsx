@@ -15,7 +15,7 @@ import {
 import type { Categoria, ConfigRow, Conteudos, Horario, LangCode, Message, Task, Volunteer } from './types';
 import { TRANSLATIONS, type TranslationKeys } from './i18n/translations';
 import { KMC_LOGO_PATH } from './constants/programa';
-import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToRealtimeChanges } from './services/supabase';
+import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToLocalSync, subscribeToRealtimeChanges } from './services/supabase';
 import { lsGet, lsRemove, lsSet } from './utils/storage';
 import {
   applyPendingTogglesToTasks,
@@ -164,6 +164,8 @@ export default function App() {
     isDashboardVisible: boolean;
   }>({ volId: '', volNome: '', volunteer: null, isDashboardVisible: false });
   const hasHydratedStateRef = useRef<boolean>(false);
+  const loadInFlightRef = useRef<boolean>(false);
+  const loadQueuedRef = useRef<boolean>(false);
   const latestDataRef = useRef({
     volunteers,
     tasks,
@@ -313,6 +315,11 @@ export default function App() {
   );
 
   const loadAll = useCallback(async () => {
+    if (loadInFlightRef.current) {
+      loadQueuedRef.current = true;
+      return;
+    }
+    loadInFlightRef.current = true;
     setRefreshing(true);
     const currentVolId = lsGet('kmc_vol_id') || activeScopeRef.current.volId;
     const currentVolNome = lsGet('kmc_vol_nome') || activeScopeRef.current.volNome;
@@ -490,8 +497,13 @@ export default function App() {
         await hydrateFromOfflineCache(currentVolId, currentVolNome);
       }
     } finally {
+      loadInFlightRef.current = false;
       setLoading(false);
       setRefreshing(false);
+      if (loadQueuedRef.current) {
+        loadQueuedRef.current = false;
+        void loadAll();
+      }
     }
   }, [flushPendingOfflineToggles, hydrateFromOfflineCache]);
 
@@ -510,6 +522,9 @@ export default function App() {
   useEffect(() => {
     void loadAll();
     const unsubscribeRealtime = subscribeToRealtimeChanges(() => {
+      void loadAll();
+    });
+    const unsubscribeLocalSync = subscribeToLocalSync(() => {
       void loadAll();
     });
     const handleVisibilityOrFocus = () => {
@@ -535,10 +550,11 @@ export default function App() {
       if (!document.hidden && (typeof navigator === 'undefined' || navigator.onLine)) {
         void loadAll();
       }
-    }, 5000);
+    }, 2500);
 
     return () => {
       unsubscribeRealtime();
+      unsubscribeLocalSync();
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('online', handleOnline);
