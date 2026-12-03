@@ -273,34 +273,44 @@ async function transcribeWithGroqWhisper(
 ): Promise<string> {
   const audioBuffer = Buffer.from(cleanBase64, 'base64');
   const ext = extensionFromMimeType(safeMimeType);
-  const form = new FormData();
-  const audioBlob = new Blob([audioBuffer], { type: safeMimeType });
-  form.append('file', audioBlob, `audio.${ext}`);
-  form.append('model', 'whisper-large-v3-turbo');
-  form.append('response_format', 'json');
+  let lastErr: unknown;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
-  try {
-    const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-      },
-      body: form,
-      signal: controller.signal,
-    });
-    const raw = await resp.text();
-    if (!resp.ok) {
-      const err = new Error(raw || `Groq Whisper HTTP ${resp.status}`) as Error & { status?: number };
-      err.status = resp.status;
-      throw err;
+  for (const whisperModel of ['whisper-large-v3-turbo', 'whisper-large-v3']) {
+    const form = new FormData();
+    const audioBlob = new Blob([audioBuffer], { type: safeMimeType });
+    form.append('file', audioBlob, `audio.${ext}`);
+    form.append('model', whisperModel);
+    form.append('response_format', 'json');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 14000);
+    try {
+      const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: form,
+        signal: controller.signal,
+      });
+      const raw = await resp.text();
+      if (!resp.ok) {
+        const err = new Error(raw || `Groq Whisper HTTP ${resp.status}`) as Error & {
+          status?: number;
+        };
+        err.status = resp.status;
+        throw err;
+      }
+      const parsed = JSON.parse(raw) as { text?: string };
+      return (parsed.text ?? '').trim();
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      clearTimeout(timer);
     }
-    const parsed = JSON.parse(raw) as { text?: string };
-    return (parsed.text ?? '').trim();
-  } finally {
-    clearTimeout(timer);
   }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Erro ao transcrever áudio na Groq.');
 }
 
 export async function transcribeAudioBase64(
@@ -324,6 +334,7 @@ export async function transcribeAudioBase64(
 
   if (geminiKey) {
     const ai = getAiClient();
+    const geminiTimeoutMs = groqKey ? 6000 : 10000;
     const transcribeWithModel = (model: string) =>
       withTimeout(
         ai.models.generateContent({
@@ -342,7 +353,7 @@ export async function transcribeAudioBase64(
             ],
           },
         }),
-        11000
+        geminiTimeoutMs
       );
 
     try {
@@ -428,38 +439,83 @@ async function callOpenAiCompatibleJson(params: {
   timeoutMs?: number;
 }): Promise<string> {
   const { endpoint, apiKey, model, systemPrompt, userPrompt, timeoutMs = 10000 } = params;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
+
+  const attemptRequest = async (useJsonFormat: boolean): Promise<string> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const bodyPayload: Record<string, unknown> = {
         model,
         temperature: 0.2,
-        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt },
         ],
-      }),
-      signal: controller.signal,
-    });
-    const raw = await resp.text();
-    if (!resp.ok) {
-      const err = new Error(raw || `HTTP ${resp.status}`) as Error & { status?: number };
-      err.status = resp.status;
-      throw err;
+      };
+      if (useJsonFormat) {
+        bodyPayload.response_format = { type: 'json_object' };
+      }
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(bodyPayload),
+        signal: controller.signal,
+      });
+      const raw = await resp.text();
+      if (!resp.ok) {
+        const err = new Error(raw || `HTTP ${resp.status}`) as Error & { status?: number };
+        err.status = resp.status;
+        throw err;
+      }
+      const data = JSON.parse(raw) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
+      return (data.choices?.[0]?.message?.content ?? '{}').trim();
+    } finally {
+      clearTimeout(timer);
     }
-    const data = JSON.parse(raw) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    return (data.choices?.[0]?.message?.content ?? '{}').trim();
-  } finally {
-    clearTimeout(timer);
+  };
+
+  try {
+    return await attemptRequest(true);
+  } catch (err) {
+    const status =
+      typeof err === 'object' && err !== null && 'status' in err
+        ? Number((err as { status?: number }).status)
+        : 0;
+    if (status === 400) {
+      return await attemptRequest(false);
+    }
+    throw err;
+  }
+}
+
+async function listActiveGroqChatModels(groqKey: string): Promise<string[]> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const resp = await fetch('https://api.groq.com/openai/v1/models', {
+        headers: { Authorization: `Bearer ${groqKey}` },
+        signal: controller.signal,
+      });
+      if (!resp.ok) return [];
+      const data = (await resp.json()) as { data?: Array<{ id?: string; active?: boolean }> };
+      return (data.data || [])
+        .filter((m) => m && m.id && m.active !== false)
+        .map((m) => String(m.id))
+        .filter(
+          (id) =>
+            !/whisper|guard|orpheus|tts|speech|audio|embed|compound/i.test(id)
+        );
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return [];
   }
 }
 
@@ -507,6 +563,7 @@ export async function parseTasksWithAi(params: {
 
   if (geminiKey) {
     const ai = getAiClient();
+    const geminiTimeoutMs = groqKey || xaiKey ? 6000 : 9000;
     const generateForModel = (model: string, useLowThinking: boolean) =>
       withTimeout(
         ai.models.generateContent({
@@ -549,7 +606,7 @@ export async function parseTasksWithAi(params: {
             },
           },
         }),
-        8500
+        geminiTimeoutMs
       );
 
     try {
@@ -571,12 +628,33 @@ export async function parseTasksWithAi(params: {
   }
 
   if (groqKey) {
-    for (const groqModel of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+    const preferredGroqModels = [
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'qwen/qwen3.8-27b',
+    ];
+    for (const groqModel of preferredGroqModels) {
       try {
         const raw = await callOpenAiCompatibleJson({
           endpoint: 'https://api.groq.com/openai/v1/chat/completions',
           apiKey: groqKey,
           model: groqModel,
+          systemPrompt,
+          userPrompt: prompt,
+        });
+        return normalizeParsedPlans(raw, dayLabel);
+      } catch (groqErr) {
+        lastErr = groqErr;
+      }
+    }
+
+    const discoveredModels = await listActiveGroqChatModels(groqKey);
+    for (const dynamicModel of discoveredModels.filter((m) => !preferredGroqModels.includes(m)).slice(0, 3)) {
+      try {
+        const raw = await callOpenAiCompatibleJson({
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: dynamicModel,
           systemPrompt,
           userPrompt: prompt,
         });
