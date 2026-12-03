@@ -34,6 +34,7 @@ import type {
   Horario,
   LangCode,
   Message,
+  MultilingualTaskMap,
   Task,
   Volunteer,
   VolunteerHistoryRecord,
@@ -42,6 +43,7 @@ import type {
 import { KMC_LOGO_PATH } from '../constants/programa';
 import {
   deleteRow,
+  getTable,
   isPendenteVol,
   patchSeguro,
   postSeguro,
@@ -86,7 +88,20 @@ import {
 } from '../i18n/adminTranslations';
 import { TRANSLATIONS } from '../i18n/translations';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { buildVolunteerLinkShareUrl, buildWhatsAppUrl } from '../utils/whatsapp';
+import {
+  splitSchedulePrefix,
+  translateTaskTextFallback,
+} from '../utils/planI18n';
+import {
+  buildVolunteerLinkShareUrl,
+  buildWhatsAppUrl,
+  getWhatsAppLinkTarget,
+  getWhatsAppOpenMode,
+  hasContactedWhatsApp,
+  markWhatsAppContacted,
+  setWhatsAppOpenMode,
+  type WhatsAppOpenMode,
+} from '../utils/whatsapp';
 import {
   getPushStats,
   sendPushNotification,
@@ -207,6 +222,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [copiedVolLink, setCopiedVolLink] = useState(false);
   const [showManualVolLink, setShowManualVolLink] = useState(false);
   const [customWaPhone, setCustomWaPhone] = useState('');
+  const [waMode, setWaMode] = useState<WhatsAppOpenMode>(() => getWhatsAppOpenMode());
+  const [waTick, setWaTick] = useState(0);
 
   const tr = (key: string) => ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key;
   const volLinkUrl =
@@ -219,6 +236,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
     customWaPhone
   );
   const waSidebarVolLinkUrl = buildVolunteerLinkShareUrl(volLinkUrl, tr('waInviteVolPrefix'));
+
+  const handleChangeWaMode = (next: WhatsAppOpenMode) => {
+    setWaMode(next);
+    setWhatsAppOpenMode(next);
+  };
 
   const handleCopyVolLink = async () => {
     const ok = await copyTextToClipboard(volLinkUrl);
@@ -560,8 +582,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
   }, [activeVolunteers]);
 
   const buildVolunteerWaLink = (v: Volunteer, volTasks?: Task[]) => {
+    void waTick;
     const tel = v.telefone || v.whatsapp || '';
     if (!tel) return '';
+    if (hasContactedWhatsApp(tel)) {
+      return buildWhatsAppUrl(tel, undefined, waMode);
+    }
     const nome = v.nome || v.name || '';
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const list = (volTasks || tasks.filter((tk) => taskBelongsToVolunteer(tk, v, String(v.id))))
@@ -576,7 +602,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
         : tr('waCheckIntro'),
       origin ? `Link: ${origin}/voluntario` : '',
     ].filter(Boolean);
-    return buildWhatsAppUrl(tel, lines.join('\n\n'));
+    return buildWhatsAppUrl(tel, lines.join('\n\n'), waMode);
   };
 
   const todaySummary = useMemo(() => {
@@ -959,6 +985,86 @@ export const AdminView: React.FC<AdminViewProps> = ({
     try {
       if (editTaskId != null) {
         await patchSeguro('tarefas', editTaskId, payload);
+        try {
+          const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+            'configuracoes'
+          ).catch(() => []);
+          const row = cfg.find((r) => r.chave === 'ai_plannings');
+          if (row?.valor) {
+            const parsed = JSON.parse(row.valor) as AiPlanningCardData[];
+            if (Array.isArray(parsed)) {
+              const split = splitSchedulePrefix(payload.titulo);
+              const cleanTitle = split.body.trim() || payload.titulo;
+              const horarioFromFields =
+                tInicio || tFim
+                  ? `${tInicio || ''}${tFim ? `-${tFim}` : 'h'}`
+                  : split.prefix.replace(/\s*[·\-:]\s*$/, '').trim();
+              const nextCat = String(payload.categoria || 'Geral');
+              const nextDesc = String(payload.descricao || '');
+              const newVis = getTaskVisual(cleanTitle, nextCat);
+              const nextTranslations: MultilingualTaskMap = {
+                pt: {
+                  titulo:
+                    lang === 'pt'
+                      ? cleanTitle
+                      : translateTaskTextFallback(cleanTitle, 'pt', 'titulo'),
+                  categoria: translateTaskTextFallback(nextCat, 'pt', 'categoria'),
+                  descricao: translateTaskTextFallback(nextDesc, 'pt', 'descricao'),
+                },
+                es: {
+                  titulo:
+                    lang === 'es'
+                      ? cleanTitle
+                      : translateTaskTextFallback(cleanTitle, 'es', 'titulo'),
+                  categoria: translateTaskTextFallback(nextCat, 'es', 'categoria'),
+                  descricao: translateTaskTextFallback(nextDesc, 'es', 'descricao'),
+                },
+                en: {
+                  titulo:
+                    lang === 'en'
+                      ? cleanTitle
+                      : translateTaskTextFallback(cleanTitle, 'en', 'titulo'),
+                  categoria: translateTaskTextFallback(nextCat, 'en', 'categoria'),
+                  descricao: translateTaskTextFallback(nextDesc, 'en', 'descricao'),
+                },
+                ca: {
+                  titulo:
+                    lang === 'ca'
+                      ? cleanTitle
+                      : translateTaskTextFallback(cleanTitle, 'ca', 'titulo'),
+                  categoria: translateTaskTextFallback(nextCat, 'ca', 'categoria'),
+                  descricao: translateTaskTextFallback(nextDesc, 'ca', 'descricao'),
+                },
+              };
+
+              let changedPlan = false;
+              const nextPlans = parsed.map((plan) => {
+                let touched = false;
+                const nextSteps = (plan.steps || []).map((st) => {
+                  if (String(st.taskId ?? '') !== String(editTaskId)) return st;
+                  touched = true;
+                  changedPlan = true;
+                  return {
+                    ...st,
+                    horario: horarioFromFields || st.horario || '',
+                    titulo: cleanTitle,
+                    categoria: nextCat,
+                    iconKey: newVis.key || st.iconKey || 'general',
+                    descricao: nextDesc,
+                    translations: nextTranslations,
+                  };
+                });
+                return touched ? { ...plan, steps: nextSteps } : plan;
+              });
+
+              if (changedPlan) {
+                await upsertConfigKey('ai_plannings', JSON.stringify(nextPlans.slice(0, 40)));
+              }
+            }
+          }
+        } catch {
+          // Non-fatal: task row itself already updated
+        }
         setTarStatus({ ok: true, msg: tr('okTaskUpdated') });
       } else {
         await postSeguro('tarefas', payload);
@@ -1510,7 +1616,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           )}
           <a
             href={waSidebarVolLinkUrl}
-            target="_blank"
+            target={getWhatsAppLinkTarget(waSidebarVolLinkUrl)}
             rel="noopener noreferrer"
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-500/30"
           >
@@ -1924,10 +2030,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           (m.volunteer_id != null && String(v.id) === String(m.volunteer_id)) ||
                           normalizeText(v.nome || v.name) === normalizeText(m.recipient_name)
                       );
-                      const waReply = senderVol
+                      const senderTel = senderVol?.telefone || senderVol?.whatsapp || '';
+                      const waReply = senderVol && senderTel
                         ? buildWhatsAppUrl(
-                            senderVol.telefone || senderVol.whatsapp,
-                            `Olá ${senderVol.nome || senderVol.name || ''}: "${m.message || m.content || ''}" `
+                            senderTel,
+                            hasContactedWhatsApp(senderTel)
+                              ? undefined
+                              : `Olá ${senderVol.nome || senderVol.name || ''}: "${m.message || m.content || ''}" `,
+                            waMode
                           )
                         : '';
                       return (
@@ -1950,8 +2060,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             {waReply && (
                               <a
                                 href={waReply}
-                                target="_blank"
+                                target={getWhatsAppLinkTarget(waReply)}
                                 rel="noopener noreferrer"
+                                onClick={() => {
+                                  markWhatsAppContacted(senderTel);
+                                  setWaTick((n) => n + 1);
+                                }}
                                 className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                               >
                                 {tr('replyBtn')}
@@ -2351,13 +2465,50 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       {volStatus.msg}
                     </div>
                   )}
-                  <input
-                    type="text"
-                    value={searchVol}
-                    onChange={(e) => setSearchVol(e.target.value)}
-                    placeholder={tr('searchVolPh')}
-                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
-                  />
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      type="text"
+                      value={searchVol}
+                      onChange={(e) => setSearchVol(e.target.value)}
+                      placeholder={tr('searchVolPh')}
+                      className="min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                    />
+                    <div
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-1 text-[11px] font-bold"
+                      title={
+                        lang === 'es'
+                          ? 'Elige cómo abrir los chats directos de WhatsApp'
+                          : lang === 'en'
+                          ? 'Choose how direct WhatsApp chats open'
+                          : lang === 'ca'
+                          ? 'Tria com obrir els xats directes de WhatsApp'
+                          : 'Escolha como abrir as conversas diretas no WhatsApp'
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleChangeWaMode('web')}
+                        className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
+                          waMode === 'web'
+                            ? 'bg-[#3E7480] text-white'
+                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                        }`}
+                      >
+                        WhatsApp Web
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleChangeWaMode('app')}
+                        className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
+                          waMode === 'app'
+                            ? 'bg-[#16A34A] text-white'
+                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                        }`}
+                      >
+                        App WhatsApp
+                      </button>
+                    </div>
+                  </div>
 
                   {filteredVolunteers.length === 0 ? (
                     <p className="mt-3 text-xs text-[#5A6E71]">{tr('noVol')}</p>
@@ -2411,9 +2562,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               {wa && (
                                 <a
                                   href={wa}
-                                  target="_blank"
+                                  target={getWhatsAppLinkTarget(wa)}
                                   rel="noopener noreferrer"
-                                  className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                                  onClick={() => {
+                                    markWhatsAppContacted(tel);
+                                    setWaTick((n) => n + 1);
+                                  }}
+                                  title={
+                                    hasContactedWhatsApp(tel)
+                                      ? lang === 'es'
+                                        ? 'Abrir chat directo en WhatsApp'
+                                        : lang === 'en'
+                                        ? 'Open direct WhatsApp chat'
+                                        : lang === 'ca'
+                                        ? 'Obrir xat directe a WhatsApp'
+                                        : 'Abrir conversa direta no WhatsApp'
+                                      : lang === 'es'
+                                      ? 'Primer contacto: enviar enlace y abrir chat'
+                                      : lang === 'en'
+                                      ? 'First contact: send link & open chat'
+                                      : lang === 'ca'
+                                      ? 'Primer contacte: enviar enllaç i obrir xat'
+                                      : 'Primeiro contato: enviar link e abrir conversa'
+                                  }
+                                  className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                                 >
                                   💬 WhatsApp
                                 </a>
@@ -4122,8 +4294,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   />
                   <a
                     href={waAnyVolLinkUrl}
-                    target="_blank"
+                    target={getWhatsAppLinkTarget(waAnyVolLinkUrl)}
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      if (customWaPhone.trim()) {
+                        markWhatsAppContacted(customWaPhone);
+                        setWaTick((n) => n + 1);
+                      }
+                    }}
                     className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
@@ -4528,7 +4706,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             };
                       const tel = rec.telefone || rec.whatsapp || '';
                       const waUrl = tel
-                        ? buildWhatsAppUrl(tel, `${tr('waHello')} ${rec.nome}!`)
+                        ? buildWhatsAppUrl(
+                            tel,
+                            hasContactedWhatsApp(tel)
+                              ? undefined
+                              : `${tr('waHello')} ${rec.nome}!`,
+                            waMode
+                          )
                         : '';
                       const isArchived = rec.status === 'concluido' || rec.status === 'removido';
 
@@ -4668,8 +4852,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               {waUrl && (
                                 <a
                                   href={waUrl}
-                                  target="_blank"
+                                  target={getWhatsAppLinkTarget(waUrl)}
                                   rel="noopener noreferrer"
+                                  onClick={() => {
+                                    markWhatsAppContacted(tel);
+                                    setWaTick((n) => n + 1);
+                                  }}
                                   className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
                                 >
                                   <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />

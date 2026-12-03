@@ -1,25 +1,137 @@
 import type { LangCode } from '../types';
 
+export type WhatsAppOpenMode = 'web' | 'app';
+
+const WA_CONTACTED_STORAGE_KEY = 'kmc_wa_contacted_phones_v1';
+const WA_OPEN_MODE_STORAGE_KEY = 'kmc_wa_open_mode_v1';
+export const WA_WINDOW_NAME = 'kmc_whatsapp_chat';
+
 export function formatWhatsAppPhone(phone?: string | null): string {
   return String(phone || '').replace(/[^0-9]/g, '');
 }
 
-export function buildWhatsAppUrl(phone?: string | null, message?: string): string {
+function getPhoneMemoryKey(phone?: string | null): string {
   const digits = formatWhatsAppPhone(phone);
   if (!digits) return '';
-  if (!message || !message.trim()) {
-    return `https://wa.me/${digits}`;
-  }
-  return `https://wa.me/${digits}?text=${encodeURIComponent(message.trim())}`;
+  return digits.length > 9 ? digits.slice(-9) : digits;
 }
 
-export function buildWhatsAppShareUrl(phone?: string | null, message?: string): string {
-  const digits = formatWhatsAppPhone(phone);
-  const textParam = message && message.trim() ? `?text=${encodeURIComponent(message.trim())}` : '';
-  if (digits) {
-    return `https://wa.me/${digits}${textParam}`;
+function isMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent || ''
+  );
+}
+
+export function getWhatsAppOpenMode(): WhatsAppOpenMode {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem(WA_OPEN_MODE_STORAGE_KEY);
+      if (saved === 'web' || saved === 'app') return saved;
+    } catch {
+      // Ignore storage access errors
+    }
   }
-  return `https://wa.me/${textParam}`;
+  return isMobileBrowser() ? 'app' : 'web';
+}
+
+export function setWhatsAppOpenMode(mode: WhatsAppOpenMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(WA_OPEN_MODE_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function readContactedSet(): Set<string> {
+  if (typeof window === 'undefined') return new Set();
+  try {
+    const raw = window.localStorage.getItem(WA_CONTACTED_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.map((item) => String(item || '').trim()).filter(Boolean));
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return new Set();
+}
+
+export function hasContactedWhatsApp(phone?: string | null): boolean {
+  const key = getPhoneMemoryKey(phone);
+  if (!key) return false;
+  return readContactedSet().has(key);
+}
+
+export function markWhatsAppContacted(phone?: string | null): void {
+  const key = getPhoneMemoryKey(phone);
+  if (!key || typeof window === 'undefined') return;
+  try {
+    const set = readContactedSet();
+    set.add(key);
+    window.localStorage.setItem(
+      WA_CONTACTED_STORAGE_KEY,
+      JSON.stringify(Array.from(set).slice(-300))
+    );
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function getWhatsAppLinkTarget(url: string): string | undefined {
+  if (!url || url.startsWith('whatsapp://')) return undefined;
+  return WA_WINDOW_NAME;
+}
+
+export function openWhatsAppDirect(url: string): void {
+  if (!url || typeof document === 'undefined') return;
+  const link = document.createElement('a');
+  link.href = url;
+  const target = getWhatsAppLinkTarget(url);
+  if (target) {
+    link.target = target;
+    link.rel = 'noopener noreferrer';
+  }
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+export function buildWhatsAppUrl(
+  phone?: string | null,
+  message?: string,
+  modeOverride?: WhatsAppOpenMode
+): string {
+  const digits = formatWhatsAppPhone(phone);
+  if (!digits) return '';
+  const mode = modeOverride || getWhatsAppOpenMode();
+  const textParam =
+    message && message.trim() ? `&text=${encodeURIComponent(message.trim())}` : '';
+  if (mode === 'app') {
+    return `whatsapp://send?phone=${digits}${textParam}`;
+  }
+  return `https://web.whatsapp.com/send?phone=${digits}${textParam}`;
+}
+
+export function buildWhatsAppShareUrl(
+  phone?: string | null,
+  message?: string,
+  modeOverride?: WhatsAppOpenMode
+): string {
+  const digits = formatWhatsAppPhone(phone);
+  const mode = modeOverride || getWhatsAppOpenMode();
+  if (digits) {
+    return buildWhatsAppUrl(digits, message, mode);
+  }
+  const textParam =
+    message && message.trim() ? `?text=${encodeURIComponent(message.trim())}` : '';
+  if (mode === 'app') {
+    return `whatsapp://send${textParam}`;
+  }
+  return `https://web.whatsapp.com/send${textParam}`;
 }
 
 export function buildVolunteerLinkShareUrl(

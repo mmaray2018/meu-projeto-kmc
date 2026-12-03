@@ -14,6 +14,8 @@ import {
   Copy,
   BookmarkPlus,
   MessageCircle,
+  Pencil,
+  Check,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -28,6 +30,7 @@ import { TRANSLATIONS } from '../../i18n/translations';
 import {
   deleteRow,
   getTable,
+  patchSeguro,
   postSeguro,
   uploadAiPlanImage,
   upsertConfigKey,
@@ -54,6 +57,10 @@ import { sendPushNotification } from '../../utils/pushNotifications';
 import {
   buildAiPlanWhatsAppMessage,
   buildWhatsAppShareUrl,
+  getWhatsAppLinkTarget,
+  hasContactedWhatsApp,
+  markWhatsAppContacted,
+  openWhatsAppDirect,
 } from '../../utils/whatsapp';
 
 interface GeneratedPlanTask {
@@ -131,6 +138,12 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     removeTaskTitle: 'Remover tarefa',
     deleteStepTitle: 'Deletar esta tarefa imediatamente para o voluntário',
     removeStepSuccess: '🗑️ Tarefa deletada instantaneamente da figura e do perfil do voluntário.',
+    editStepTitle: 'Editar tarefa em tempo real para o voluntário',
+    editCardTitle: 'Editar dia ou voluntário da figura',
+    saveChanges: 'Salvar',
+    editStepSuccess: '✅ Tarefa atualizada em tempo real no perfil do voluntário!',
+    editCardSuccess: '✅ Figura atualizada em tempo real para o voluntário!',
+    taskTitlePh: 'Título da tarefa',
     openWhatsapp: 'Abrir WhatsApp',
     pngReadyHint:
       'Imagem PNG pronta para enviar no WhatsApp (arraste, copie com o botão direito ou anexe o arquivo baixado).',
@@ -211,6 +224,12 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     removeTaskTitle: 'Eliminar tarea',
     deleteStepTitle: 'Eliminar esta tarea al instante para el voluntario',
     removeStepSuccess: '🗑️ Tarea eliminada al instante de la figura y del perfil del voluntario.',
+    editStepTitle: 'Editar tarea en tiempo real para el voluntario',
+    editCardTitle: 'Editar día o voluntario de la figura',
+    saveChanges: 'Guardar',
+    editStepSuccess: '✅ ¡Tarea actualizada en tiempo real en el perfil del voluntario!',
+    editCardSuccess: '✅ ¡Figura actualizada en tiempo real para el voluntario!',
+    taskTitlePh: 'Título de la tarea',
     openWhatsapp: 'Abrir WhatsApp',
     pngReadyHint:
       'Imagen PNG lista para enviar por WhatsApp (arrastra, copia con clic derecho o adjunta el archivo descargado).',
@@ -291,6 +310,12 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     removeTaskTitle: 'Remove task',
     deleteStepTitle: 'Delete this task immediately for the volunteer',
     removeStepSuccess: '🗑️ Task deleted instantly from the card and volunteer profile.',
+    editStepTitle: 'Edit task live for the volunteer',
+    editCardTitle: 'Edit card day or volunteer',
+    saveChanges: 'Save',
+    editStepSuccess: '✅ Task updated live on the volunteer profile!',
+    editCardSuccess: '✅ Card updated live for the volunteer!',
+    taskTitlePh: 'Task title',
     openWhatsapp: 'Open WhatsApp',
     pngReadyHint:
       'PNG image ready to send on WhatsApp (drag, right-click to copy, or attach the downloaded file).',
@@ -371,6 +396,12 @@ const AI_TRAD: Record<LangCode, Record<string, string>> = {
     removeTaskTitle: 'Eliminar tasca',
     deleteStepTitle: 'Eliminar aquesta tasca a l’instant per al voluntari',
     removeStepSuccess: '🗑️ Tasca eliminada a l’instant de la figura i del perfil del voluntari.',
+    editStepTitle: 'Editar tasca en temps real per al voluntari',
+    editCardTitle: 'Editar dia o voluntari de la figura',
+    saveChanges: 'Desar',
+    editStepSuccess: '✅ Tasca actualitzada en temps real al perfil del voluntari!',
+    editCardSuccess: '✅ Figura actualitzada en temps real per al voluntari!',
+    taskTitlePh: 'Títol de la tasca',
     openWhatsapp: 'Obrir WhatsApp',
     pngReadyHint:
       'Imatge PNG llesta per enviar per WhatsApp (arrossega, copia amb el botó dret o adjunta el fitxer descarregat).',
@@ -496,6 +527,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const [saveTplPlanId, setSaveTplPlanId] = useState<string | null>(null);
   const [tplNameInput, setTplNameInput] = useState<string>('');
   const [deletingStepKey, setDeletingStepKey] = useState<string | null>(null);
+  const [editingStepKey, setEditingStepKey] = useState<string | null>(null);
+  const [editStepHorario, setEditStepHorario] = useState<string>('');
+  const [editStepTitulo, setEditStepTitulo] = useState<string>('');
+  const [savingEditStep, setSavingEditStep] = useState<boolean>(false);
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
+  const [editPlanDay, setEditPlanDay] = useState<string>('');
+  const [editPlanVol, setEditPlanVol] = useState<string>('');
+  const [savingEditPlan, setSavingEditPlan] = useState<boolean>(false);
   const [sharingWaKey, setSharingWaKey] = useState<string | null>(null);
   const [waShareNotice, setWaShareNotice] = useState<{
     key: string;
@@ -1115,6 +1154,226 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     }
   };
 
+  const startEditPublishedStep = (
+    plan: AiPlanningCardData,
+    stepIdx: number,
+    localizedTitle: string
+  ) => {
+    const step = plan.steps?.[stepIdx];
+    if (!step) return;
+    setEditingPlanId(null);
+    setEditingStepKey(`${plan.id}:${stepIdx}`);
+    setEditStepHorario(step.horario || '');
+    setEditStepTitulo(localizedTitle || step.titulo || '');
+  };
+
+  const handleSaveEditedStep = async (plan: AiPlanningCardData, stepIdx: number) => {
+    const step = plan.steps?.[stepIdx];
+    const cleanTitle = editStepTitulo.trim();
+    if (!step || !cleanTitle) return;
+    setSavingEditStep(true);
+    try {
+      const cleanHorario = editStepHorario.trim();
+      const baseCat = step.categoria || tx('generalCat');
+      const vis = getTaskVisual(cleanTitle, baseCat);
+      const nextCat = vis.catAuto || baseCat;
+      const nextDesc = vis.descAuto || step.descricao || '';
+      const bounds = parseHourBounds(cleanHorario);
+      const tituloSaved = cleanHorario ? `${cleanHorario} · ${cleanTitle}` : cleanTitle;
+      const respName = plan.volunteer === 'Todos' ? null : resolveExactVolunteer(plan.volunteer);
+
+      const matchedRows = findMatchingTasksForStepByVolunteer(step, tasks, plan.volunteer);
+      const idsToPatch = new Set<string>();
+      if (step.taskId != null && String(step.taskId).trim() !== '') {
+        idsToPatch.add(String(step.taskId));
+      }
+      matchedRows.forEach((tk) => idsToPatch.add(String(tk.id)));
+
+      let resolvedTaskId: string | number | null = step.taskId ?? null;
+      if (idsToPatch.size > 0) {
+        await Promise.all(
+          Array.from(idsToPatch).map((tid) =>
+            patchSeguro('tarefas', tid, {
+              titulo: tituloSaved,
+              categoria: nextCat,
+              hora_inicio: bounds.inicio,
+              hora_fim: bounds.fim,
+              descricao: nextDesc || null,
+            }).catch(() => {})
+          )
+        );
+      } else {
+        const createdRows = await postSeguro<Task>('tarefas', {
+          titulo: tituloSaved,
+          categoria: nextCat || null,
+          responsavel: respName,
+          data_limite: plan.date || dateIso || new Date().toISOString().slice(0, 10),
+          data: plan.date || dateIso || new Date().toISOString().slice(0, 10),
+          hora_inicio: bounds.inicio,
+          hora_fim: bounds.fim,
+          descricao: nextDesc || null,
+          status: 'pendente',
+          concluida: false,
+        });
+        if (Array.isArray(createdRows) && createdRows[0]) {
+          resolvedTaskId = createdRows[0].id;
+        }
+      }
+
+      const nextTranslations: MultilingualTaskMap = {
+        pt: {
+          titulo: lang === 'pt' ? cleanTitle : translateTaskTextFallback(cleanTitle, 'pt', 'titulo'),
+          categoria: translateTaskTextFallback(nextCat, 'pt', 'categoria'),
+          descricao: translateTaskTextFallback(nextDesc, 'pt', 'descricao'),
+        },
+        es: {
+          titulo: lang === 'es' ? cleanTitle : translateTaskTextFallback(cleanTitle, 'es', 'titulo'),
+          categoria: translateTaskTextFallback(nextCat, 'es', 'categoria'),
+          descricao: translateTaskTextFallback(nextDesc, 'es', 'descricao'),
+        },
+        en: {
+          titulo: lang === 'en' ? cleanTitle : translateTaskTextFallback(cleanTitle, 'en', 'titulo'),
+          categoria: translateTaskTextFallback(nextCat, 'en', 'categoria'),
+          descricao: translateTaskTextFallback(nextDesc, 'en', 'descricao'),
+        },
+        ca: {
+          titulo: lang === 'ca' ? cleanTitle : translateTaskTextFallback(cleanTitle, 'ca', 'titulo'),
+          categoria: translateTaskTextFallback(nextCat, 'ca', 'categoria'),
+          descricao: translateTaskTextFallback(nextDesc, 'ca', 'descricao'),
+        },
+      };
+
+      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+        'configuracoes'
+      ).catch(() => []);
+      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      let latestList: AiPlanningCardData[] = publishedPlannings;
+      if (row?.valor) {
+        try {
+          const parsed = JSON.parse(row.valor);
+          if (Array.isArray(parsed)) latestList = parsed;
+        } catch {
+          // Keep prop list
+        }
+      }
+
+      const updatedList = latestList.map((p) => {
+        if (p.id !== plan.id) return p;
+        return {
+          ...p,
+          steps: (p.steps || []).map((st, idx) => {
+            const sameByTaskId =
+              step.taskId != null &&
+              st.taskId != null &&
+              String(st.taskId) === String(step.taskId);
+            if (idx !== stepIdx && !sameByTaskId) return st;
+            return {
+              ...st,
+              taskId: resolvedTaskId ?? st.taskId,
+              horario: cleanHorario,
+              titulo: cleanTitle,
+              categoria: nextCat,
+              iconKey: vis.key || st.iconKey || 'general',
+              descricao: nextDesc,
+              translations: nextTranslations,
+            };
+          }),
+        };
+      });
+
+      await upsertConfigKey('ai_plannings', JSON.stringify(updatedList.slice(0, 40)));
+      pngCacheRef.current.delete(plan.id);
+      setEditingStepKey(null);
+      setStatus({ ok: true, msg: tx('editStepSuccess') });
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : tx('publishErr')}`,
+      });
+    } finally {
+      setSavingEditStep(false);
+    }
+  };
+
+  const startEditPublishedPlan = (plan: AiPlanningCardData) => {
+    setEditingStepKey(null);
+    setClonePlanId(null);
+    setSaveTplPlanId(null);
+    setEditingPlanId(plan.id);
+    setEditPlanDay(resolveLocalizedDayLabel(plan, lang) || getDefaultAiDayLabel(lang));
+    setEditPlanVol(plan.volunteer === 'Todos' ? '' : plan.volunteer);
+  };
+
+  const handleSaveEditedPlanHeader = async (plan: AiPlanningCardData) => {
+    const cleanDay = editPlanDay.trim() || getDefaultAiDayLabel(lang);
+    const resolvedVol = editPlanVol.trim() ? resolveExactVolunteer(editPlanVol.trim()) || editPlanVol.trim() : 'Todos';
+    setSavingEditPlan(true);
+    try {
+      const respName = resolvedVol === 'Todos' ? null : resolvedVol;
+      if (normalizeText(resolvedVol) !== normalizeText(plan.volunteer)) {
+        const idsToPatch = new Set<string>();
+        for (const st of plan.steps || []) {
+          if (st.taskId != null && String(st.taskId).trim() !== '') {
+            idsToPatch.add(String(st.taskId));
+          }
+          const matchedRows = findMatchingTasksForStepByVolunteer(st, tasks, plan.volunteer);
+          matchedRows.forEach((tk) => idsToPatch.add(String(tk.id)));
+        }
+        await Promise.all(
+          Array.from(idsToPatch).map((tid) =>
+            patchSeguro('tarefas', tid, { responsavel: respName }).catch(() => {})
+          )
+        );
+      }
+
+      const nextDayTranslations: MultilingualTextMap = {
+        pt: lang === 'pt' ? cleanDay : translateDayLabelFallback(cleanDay, 'pt'),
+        es: lang === 'es' ? cleanDay : translateDayLabelFallback(cleanDay, 'es'),
+        en: lang === 'en' ? cleanDay : translateDayLabelFallback(cleanDay, 'en'),
+        ca: lang === 'ca' ? cleanDay : translateDayLabelFallback(cleanDay, 'ca'),
+      };
+
+      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
+        'configuracoes'
+      ).catch(() => []);
+      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      let latestList: AiPlanningCardData[] = publishedPlannings;
+      if (row?.valor) {
+        try {
+          const parsed = JSON.parse(row.valor);
+          if (Array.isArray(parsed)) latestList = parsed;
+        } catch {
+          // Keep prop list
+        }
+      }
+
+      const updatedList = latestList.map((p) =>
+        p.id === plan.id
+          ? {
+              ...p,
+              dayLabel: cleanDay,
+              dayLabelTranslations: nextDayTranslations,
+              volunteer: resolvedVol,
+            }
+          : p
+      );
+
+      await upsertConfigKey('ai_plannings', JSON.stringify(updatedList.slice(0, 40)));
+      pngCacheRef.current.delete(plan.id);
+      setEditingPlanId(null);
+      setStatus({ ok: true, msg: tx('editCardSuccess') });
+      await onReload();
+    } catch (err) {
+      setStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : tx('publishErr')}`,
+      });
+    } finally {
+      setSavingEditPlan(false);
+    }
+  };
+
   const handleOpenClone = (plan: AiPlanningCardData) => {
     setSaveTplPlanId(null);
     setConfirmDelPlanId(null);
@@ -1309,13 +1568,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   };
 
   const openExternalWhatsAppTab = (url: string) => {
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    openWhatsAppDirect(url);
   };
 
   const getPlanSignature = (plan: ExportablePlan, customDay?: string): string => {
@@ -1382,12 +1635,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel(lang);
     const volLabel = (plan.volunteer || '').trim();
     const phone = findVolunteerPhone(volLabel);
+    const alreadyContacted = phone ? hasContactedWhatsApp(phone) : false;
     const planTasks = (plan.tasks || plan.steps || []).map((st) => ({
       horario: st.horario || '',
       titulo: st.titulo || '',
     }));
     const volunteerAppUrl =
-      typeof window !== 'undefined' ? `${window.location.origin}/voluntario?inicio=1` : '';
+      !alreadyContacted && typeof window !== 'undefined'
+        ? `${window.location.origin}/voluntario?inicio=1`
+        : '';
 
     try {
       const { blob, filename, previewUrl, cdnUrl } = await getOrCreatePlanPng(
@@ -1419,6 +1675,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             title: `${volLabel || tx('allOpt')} · ${dayText}`,
             text: formattedMessage,
           });
+          if (phone) markWhatsAppContacted(phone);
           setWaShareNotice({
             key: cardKey,
             ok: true,
@@ -1446,6 +1703,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         try {
           await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
           openExternalWhatsAppTab(waUrl);
+          if (phone) markWhatsAppContacted(phone);
           setWaShareNotice({
             key: cardKey,
             ok: true,
@@ -1478,6 +1736,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       if (cdnUrl) {
         openExternalWhatsAppTab(waUrl);
+        if (phone) markWhatsAppContacted(phone);
       } else {
         triggerBlobDownload(blob, filename);
       }
@@ -1999,10 +2258,68 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     >
                       {localizedDay}
                     </span>
-                    <span className="text-lg font-black tracking-wider text-[#D81B60] uppercase">
-                      {p.volunteer || 'Todos'}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-lg font-black tracking-wider text-[#D81B60] uppercase">
+                        {p.volunteer || 'Todos'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => startEditPublishedPlan(p)}
+                        title={tx('editCardTitle')}
+                        aria-label={tx('editCardTitle')}
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-[#E6DDD6] bg-white text-[#3E7480] hover:border-[#3E7480] hover:bg-[#EAF2F4]"
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </button>
+                    </div>
                   </div>
+
+                  {editingPlanId === p.id && (
+                    <div className="mb-2.5 space-y-2 rounded-xl border border-[#BBD6DC] bg-[#F7FAFB] p-2.5 text-xs">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <input
+                          type="text"
+                          value={editPlanDay}
+                          onChange={(e) => setEditPlanDay(e.target.value)}
+                          placeholder={tx('dayPh')}
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                        />
+                        <select
+                          value={editPlanVol}
+                          onChange={(e) => setEditPlanVol(e.target.value)}
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                        >
+                          <option value="">{tx('allOpt')}</option>
+                          {volunteers.map((v) => {
+                            const n = (v.nome || v.name || '').trim();
+                            return (
+                              <option key={String(v.id)} value={n}>
+                                {n}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          disabled={savingEditPlan}
+                          onClick={() => void handleSaveEditedPlanHeader(p)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#3E7480] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>{tx('saveChanges')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingPlanId(null)}
+                          className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold text-[#1E2E2E]"
+                        >
+                          {tx('cancel')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <p className="mb-2.5 text-xs font-bold text-[#5A6E71] tabular-nums">
                     {tx('liveProgress')} {doneCount}/{steps.length} ({perc}%)
@@ -2012,60 +2329,109 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     {rows.map(({ st, locStep, pal, vis, isDone, idx }) => {
                       const stepKey = `${p.id}:${idx}`;
                       const isDeletingStep = deletingStepKey === stepKey;
+                      const isEditingStep = editingStepKey === stepKey;
                       return (
                         <div
                           key={idx}
-                          className="flex items-center gap-2.5 rounded-xl border p-2.5"
+                          className="rounded-xl border p-2.5"
                           style={{
                             backgroundColor: isDone ? '#E9F7EE' : pal.bg,
                             borderColor: isDone ? '#86EFAC' : pal.border,
                           }}
                         >
-                          <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/75 bg-white/90 p-1 shadow-xs"
-                            dangerouslySetInnerHTML={{
-                              __html: getScopedTaskSvg(vis.key, `adm-pub-${p.id}-${idx}`),
-                            }}
-                          />
-                          <div className="min-w-0 flex-1">
-                            {st.horario && (
-                              <div className="text-xs font-black text-[#1E2E2E]">{st.horario}</div>
-                            )}
+                          <div className="flex items-center gap-2.5">
                             <div
-                              className={`text-xs font-bold text-[#1E2E2E] ${
-                                isDone ? 'line-through opacity-75' : ''
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/75 bg-white/90 p-1 shadow-xs"
+                              dangerouslySetInnerHTML={{
+                                __html: getScopedTaskSvg(vis.key, `adm-pub-${p.id}-${idx}`),
+                              }}
+                            />
+                            <div className="min-w-0 flex-1">
+                              {st.horario && (
+                                <div className="text-xs font-black text-[#1E2E2E]">{st.horario}</div>
+                              )}
+                              <div
+                                className={`text-xs font-bold text-[#1E2E2E] ${
+                                  isDone ? 'line-through opacity-75' : ''
+                                }`}
+                              >
+                                {locStep.titulo}
+                              </div>
+                            </div>
+                            <span
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                                isDone
+                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                  : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
                               }`}
                             >
-                              {locStep.titulo}
-                            </div>
+                              {isDone ? (
+                                <>
+                                  <CheckCircle2 className="h-3 w-3" /> {tx('doneBadge')}
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="h-3 w-3" /> {tx('pendingBadge')}
+                                </>
+                              )}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => startEditPublishedStep(p, idx, locStep.titulo)}
+                              title={tx('editStepTitle')}
+                              aria-label={`${tx('editStepTitle')}: ${locStep.titulo}`}
+                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#BBD6DC] bg-white/90 text-[#3E7480] transition-colors hover:border-[#3E7480] hover:bg-[#EAF2F4]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeletingStep}
+                              onClick={() => void handleDeleteSingleStep(p, idx)}
+                              title={tx('deleteStepTitle')}
+                              aria-label={`${tx('deleteStepTitle')}: ${locStep.titulo}`}
+                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white/90 text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
-                              isDone
-                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
-                            }`}
-                          >
-                            {isDone ? (
-                              <>
-                                <CheckCircle2 className="h-3 w-3" /> {tx('doneBadge')}
-                              </>
-                            ) : (
-                              <>
-                                <Clock className="h-3 w-3" /> {tx('pendingBadge')}
-                              </>
-                            )}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={isDeletingStep}
-                            onClick={() => void handleDeleteSingleStep(p, idx)}
-                            title={tx('deleteStepTitle')}
-                            aria-label={`${tx('deleteStepTitle')}: ${locStep.titulo}`}
-                            className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white/90 text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+
+                          {isEditingStep && (
+                            <div className="mt-2 flex flex-col gap-1.5 rounded-lg border border-white/80 bg-white/95 p-2 sm:flex-row sm:items-center">
+                              <input
+                                type="text"
+                                value={editStepHorario}
+                                onChange={(e) => setEditStepHorario(e.target.value)}
+                                placeholder={tx('horarioPh')}
+                                className="w-full rounded-lg border border-[#E6DDD6] bg-white px-2 py-1 text-xs font-bold text-[#1E2E2E] sm:w-28"
+                              />
+                              <input
+                                type="text"
+                                value={editStepTitulo}
+                                onChange={(e) => setEditStepTitulo(e.target.value)}
+                                placeholder={tx('taskTitlePh')}
+                                className="min-w-0 flex-1 rounded-lg border border-[#E6DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1E2E2E]"
+                              />
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={savingEditStep || !editStepTitulo.trim()}
+                                  onClick={() => void handleSaveEditedStep(p, idx)}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#3E7480] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-55"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>{tx('saveChanges')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingStepKey(null)}
+                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#5A6E71] hover:text-red-700"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -2163,8 +2529,12 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         {waShareNotice.waUrl && (
                           <a
                             href={waShareNotice.waUrl}
-                            target="_blank"
+                            target={getWhatsAppLinkTarget(waShareNotice.waUrl)}
                             rel="noopener noreferrer"
+                            onClick={() => {
+                              const ph = findVolunteerPhone(p.volunteer || '');
+                              if (ph) markWhatsAppContacted(ph);
+                            }}
                             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
                           >
                             <MessageCircle className="h-3 w-3" />
