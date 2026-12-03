@@ -1,5 +1,9 @@
-import { formatGeminiHttpError, parseTasksWithAi } from '../_lib/ai';
-import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http';
+import { formatGeminiHttpError, parseTasksWithAi } from '../_lib/ai.js';
+import {
+  parseJsonBody,
+  type VercelLikeRequest,
+  type VercelLikeResponse,
+} from '../_lib/http.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'POST') {
@@ -8,12 +12,12 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    const body = parseJsonBody<{
       text?: unknown;
       volunteers?: unknown;
       dayLabel?: unknown;
       selectedVolunteer?: unknown;
-    };
+    }>(req);
     const { text, volunteers = [], dayLabel = '', selectedVolunteer = '' } = body;
 
     if (!text || typeof text !== 'string' || !text.trim()) {

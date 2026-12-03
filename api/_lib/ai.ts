@@ -134,6 +134,13 @@ export function formatGeminiHttpError(
   };
 }
 
+export function isModelFallbackError(err: unknown): boolean {
+  if (isTransientGeminiError(err)) return true;
+  const details = extractErrorDetails(err, '');
+  const combined = `${details.status ?? ''} ${details.message}`.toLowerCase();
+  return details.code === 404 || combined.includes('not_found') || combined.includes('not found');
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -197,7 +204,7 @@ export async function transcribeAudioBase64(
       800
     );
   } catch (primaryErr) {
-    if (!isTransientGeminiError(primaryErr)) {
+    if (!isModelFallbackError(primaryErr)) {
       throw primaryErr;
     }
     try {
@@ -207,7 +214,7 @@ export async function transcribeAudioBase64(
         700
       );
     } catch (secondaryErr) {
-      if (!isTransientGeminiError(secondaryErr)) {
+      if (!isModelFallbackError(secondaryErr)) {
         throw secondaryErr;
       }
       response = await withExponentialBackoff(
@@ -300,7 +307,7 @@ export async function parseTasksWithAi(params: {
       800
     );
   } catch (primaryErr) {
-    if (!isTransientGeminiError(primaryErr)) {
+    if (!isModelFallbackError(primaryErr)) {
       throw primaryErr;
     }
     response = await withExponentialBackoff(

@@ -11,3 +11,21 @@ export interface VercelLikeResponse {
   setHeader(name: string, value: string): void;
   end(chunk?: string): void;
 }
+
+export function parseJsonBody<T extends Record<string, unknown>>(req: VercelLikeRequest): T {
+  const raw = req.body;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    return raw as T;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as T;
+      }
+    } catch {
+      // Ignore malformed body string and return empty object
+    }
+  }
+  return {} as T;
+}

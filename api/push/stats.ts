@@ -1,5 +1,5 @@
-import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http';
-import { readSubscriptions } from '../_lib/push';
+import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http.js';
+import { readSubscriptions } from '../_lib/push.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'GET') {

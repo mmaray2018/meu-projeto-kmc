@@ -1,11 +1,15 @@
-import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http';
+import {
+  parseJsonBody,
+  type VercelLikeRequest,
+  type VercelLikeResponse,
+} from '../_lib/http.js';
 import {
   isValidPushEndpoint,
   normalizeVolText,
   readSubscriptions,
   type StoredPushSubscription,
   writeSubscriptions,
-} from '../_lib/push';
+} from '../_lib/push.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'POST') {
@@ -14,7 +18,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    const body = parseJsonBody<{
       volunteerId?: unknown;
       volunteerName?: unknown;
       subscription?: {
@@ -22,7 +26,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         expirationTime?: unknown;
         keys?: { p256dh?: unknown; auth?: unknown };
       };
-    };
+    }>(req);
     const { volunteerId = '', volunteerName = '', subscription } = body;
 
     if (

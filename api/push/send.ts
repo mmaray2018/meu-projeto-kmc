@@ -1,5 +1,9 @@
-import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http';
-import { dispatchWebPushNotifications } from '../_lib/push';
+import {
+  parseJsonBody,
+  type VercelLikeRequest,
+  type VercelLikeResponse,
+} from '../_lib/http.js';
+import { dispatchWebPushNotifications } from '../_lib/push.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'POST') {
@@ -8,7 +12,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
-    const bodyObj = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    const bodyObj = parseJsonBody<{
       targetType?: unknown;
       volunteerId?: unknown;
       volunteerName?: unknown;
@@ -16,7 +20,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
       body?: unknown;
       url?: unknown;
       tag?: unknown;
-    };
+    }>(req);
 
     if (typeof bodyObj.body !== 'string' || !bodyObj.body.trim()) {
       res.status(400).json({ error: 'Mensagem da notificação é obrigatória.' });

@@ -1,5 +1,9 @@
-import { formatGeminiHttpError, transcribeAudioBase64 } from '../_lib/ai';
-import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http';
+import { formatGeminiHttpError, transcribeAudioBase64 } from '../_lib/ai.js';
+import {
+  parseJsonBody,
+  type VercelLikeRequest,
+  type VercelLikeResponse,
+} from '../_lib/http.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'POST') {
@@ -8,10 +12,10 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    const body = parseJsonBody<{
       audioBase64?: unknown;
       mimeType?: unknown;
-    };
+    }>(req);
     const { audioBase64, mimeType } = body;
 
     if (!audioBase64 || typeof audioBase64 !== 'string') {

@@ -1,5 +1,9 @@
-import type { VercelLikeRequest, VercelLikeResponse } from '../_lib/http';
-import { readSubscriptions, writeSubscriptions } from '../_lib/push';
+import {
+  parseJsonBody,
+  type VercelLikeRequest,
+  type VercelLikeResponse,
+} from '../_lib/http.js';
+import { readSubscriptions, writeSubscriptions } from '../_lib/push.js';
 
 export default async function handler(req: VercelLikeRequest, res: VercelLikeResponse) {
   if (req.method !== 'POST') {
@@ -8,9 +12,9 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
   }
 
   try {
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
+    const body = parseJsonBody<{
       endpoint?: unknown;
-    };
+    }>(req);
     if (typeof body.endpoint !== 'string' || !body.endpoint.trim()) {
       res.status(400).json({ error: 'Endpoint obrigatório.' });
       return;

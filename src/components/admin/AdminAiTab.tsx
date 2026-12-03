@@ -413,7 +413,16 @@ async function readAiJsonResponse<T>(resp: Response): Promise<T & { error?: stri
         'Os servidores de IA estão com pico temporário de demanda (503). Aguarde alguns segundos e tente novamente.'
       );
     }
-    throw new Error(`Erro HTTP ${resp.status} ao comunicar com o servidor de IA.`);
+    const cleanText = raw
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 180);
+    throw new Error(
+      cleanText
+        ? `Erro HTTP ${resp.status} no servidor de IA (${cleanText}).`
+        : `Erro HTTP ${resp.status} ao comunicar com o servidor de IA.`
+    );
   }
 }
 
