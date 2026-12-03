@@ -7,8 +7,9 @@ export interface ParsedErrorDetails {
 }
 
 export function getAiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const rawKey = process.env.GEMINI_API_KEY || '';
+  const apiKey = rawKey.trim().replace(/^["']+|["']+$/g, '').trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error('GEMINI_API_KEY não configurada no servidor.');
   }
   return new GoogleGenAI({
@@ -73,6 +74,7 @@ export function isTransientGeminiError(err: unknown): boolean {
     combined.includes('try again later') ||
     combined.includes('econnreset') ||
     combined.includes('etimedout') ||
+    combined.includes('timeout') ||
     combined.includes('fetch failed')
   );
 }
@@ -84,14 +86,18 @@ export function formatGeminiHttpError(
   const details = extractErrorDetails(err, fallbackMessage);
   const lower = `${details.status ?? ''} ${details.message}`.toLowerCase();
 
-  if (
-    lower.includes('gemini_api_key não configurada') ||
-    lower.includes('api_key_invalid') ||
-    lower.includes('api key not valid')
-  ) {
+  if (lower.includes('gemini_api_key não configurada')) {
     return {
       statusCode: 500,
-      error: 'Chave da API Gemini não configurada ou inválida nas variáveis de ambiente.',
+      error:
+        'A variável GEMINI_API_KEY está vazia ou não foi ativada em Production na Vercel (marque Production e clique em Redeploy).',
+    };
+  }
+  if (lower.includes('api_key_invalid') || lower.includes('api key not valid')) {
+    return {
+      statusCode: 500,
+      error:
+        'O Google recusou a GEMINI_API_KEY configurada. Verifique se você colou uma chave Gemini válida (começa com AQ. ou AIza...) de aistudio.google.com/apikey.',
     };
   }
   if (details.code === 403 || lower.includes('permission_denied')) {
@@ -145,6 +151,24 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('Gemini request timeout (503 unavailable)'));
+    }, timeoutMs);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 export async function withExponentialBackoff<T>(
   operation: () => Promise<T>,
   maxAttempts = 3,
@@ -159,7 +183,7 @@ export async function withExponentialBackoff<T>(
       if (attempt >= maxAttempts || !isTransientGeminiError(err)) {
         throw err;
       }
-      const jitter = Math.floor(Math.random() * 250);
+      const jitter = Math.floor(Math.random() * 200);
       const delay = baseDelayMs * Math.pow(2, attempt - 1) + jitter;
       await sleep(delay);
     }
@@ -179,40 +203,35 @@ export async function transcribeAudioBase64(
 
   const ai = getAiClient();
   const transcribeWithModel = (model: string) =>
-    ai.models.generateContent({
-      model,
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType: safeMimeType,
-              data: cleanBase64,
+    withTimeout(
+      ai.models.generateContent({
+        model,
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: safeMimeType,
+                data: cleanBase64,
+              },
             },
-          },
-          {
-            text: 'Transcreva exatamente o que foi falado neste áudio (em português ou espanhol), preservando nomes de voluntários, horários e tarefas. Retorne apenas a transcrição.',
-          },
-        ],
-      },
-    });
+            {
+              text: 'Transcreva exatamente o que foi falado neste áudio (em português ou espanhol), preservando nomes de voluntários, horários e tarefas. Retorne apenas a transcrição.',
+            },
+          ],
+        },
+      }),
+      12000
+    );
 
   let response;
   try {
-    response = await withExponentialBackoff(
-      () => transcribeWithModel('gemini-3.5-transcribe'),
-      2,
-      800
-    );
+    response = await transcribeWithModel('gemini-3.5-transcribe');
   } catch (primaryErr) {
     if (!isModelFallbackError(primaryErr)) {
       throw primaryErr;
     }
     try {
-      response = await withExponentialBackoff(
-        () => transcribeWithModel('gemini-4-hydrogen'),
-        2,
-        700
-      );
+      response = await transcribeWithModel('gemini-4-hydrogen');
     } catch (secondaryErr) {
       if (!isModelFallbackError(secondaryErr)) {
         throw secondaryErr;
@@ -220,7 +239,7 @@ export async function transcribeAudioBase64(
       response = await withExponentialBackoff(
         () => transcribeWithModel('gemini-3.1-flash-lite'),
         2,
-        700
+        600
       );
     }
   }
@@ -257,63 +276,62 @@ export async function parseTasksWithAi(params: {
   ].join('\n');
 
   const generateForModel = (model: string, useLowThinking: boolean) =>
-    ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        ...(useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
-        systemInstruction:
-          'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            dayLabel: { type: Type.STRING },
-            plans: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  volunteer: { type: Type.STRING },
-                  tasks: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        horario: { type: Type.STRING },
-                        titulo: { type: Type.STRING },
-                        categoria: { type: Type.STRING },
-                        iconKey: { type: Type.STRING },
-                        descricao: { type: Type.STRING },
+    withTimeout(
+      ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          ...(useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+          systemInstruction:
+            'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              dayLabel: { type: Type.STRING },
+              plans: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    volunteer: { type: Type.STRING },
+                    tasks: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          horario: { type: Type.STRING },
+                          titulo: { type: Type.STRING },
+                          categoria: { type: Type.STRING },
+                          iconKey: { type: Type.STRING },
+                          descricao: { type: Type.STRING },
+                        },
+                        required: ['horario', 'titulo', 'categoria', 'iconKey', 'descricao'],
                       },
-                      required: ['horario', 'titulo', 'categoria', 'iconKey', 'descricao'],
                     },
                   },
+                  required: ['volunteer', 'tasks'],
                 },
-                required: ['volunteer', 'tasks'],
               },
             },
+            required: ['dayLabel', 'plans'],
           },
-          required: ['dayLabel', 'plans'],
         },
-      },
-    });
+      }),
+      9000
+    );
 
   let response;
   try {
-    response = await withExponentialBackoff(
-      () => generateForModel('gemini-4-hydrogen', true),
-      2,
-      800
-    );
+    response = await generateForModel('gemini-4-hydrogen', true);
   } catch (primaryErr) {
     if (!isModelFallbackError(primaryErr)) {
       throw primaryErr;
     }
     response = await withExponentialBackoff(
       () => generateForModel('gemini-3.1-flash-lite', false),
-      3,
-      800
+      2,
+      650
     );
   }
 

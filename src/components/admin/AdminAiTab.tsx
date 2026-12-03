@@ -641,16 +641,35 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
     try {
       const volNames = volunteers.map((v) => v.nome || v.name).filter(Boolean) as string[];
-      const resp = await fetch('/api/ai/parse-tasks', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          text: txt,
-          volunteers: volNames,
-          dayLabel: labelToUse,
-          selectedVolunteer,
-        }),
-      });
+      const callParseApi = () =>
+        fetch('/api/ai/parse-tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: txt,
+            volunteers: volNames,
+            dayLabel: labelToUse,
+            selectedVolunteer,
+          }),
+        });
+
+      let resp = await callParseApi();
+      if (resp.status === 503 || resp.status === 504) {
+        setStatus({
+          ok: true,
+          msg:
+            lang === 'es'
+              ? '⏳ Pico temporal en la IA — reintentando automáticamente...'
+              : lang === 'en'
+              ? '⏳ Temporary AI demand spike — retrying automatically...'
+              : lang === 'ca'
+              ? '⏳ Pic temporal a la IA — tornant-ho a provar automàticament...'
+              : '⏳ Pico temporário na IA — tentando novamente automaticamente...',
+        });
+        await new Promise((r) => setTimeout(r, 1800));
+        resp = await callParseApi();
+      }
+
       const data = await readAiJsonResponse<{
         dayLabel?: string;
         plans?: GeneratedPlan[];
@@ -1356,13 +1375,29 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
         {status && (
           <div
-            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
               status.ok
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                 : 'border-red-200 bg-red-50 text-red-900'
             }`}
           >
-            {status.msg}
+            <span>{status.msg}</span>
+            {!status.ok && promptInput.trim() && (
+              <button
+                type="button"
+                disabled={isGenerating}
+                onClick={() => void handleGenerate()}
+                className="cursor-pointer rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 hover:bg-red-100 disabled:opacity-50"
+              >
+                {lang === 'es'
+                  ? '🔄 Reintentar'
+                  : lang === 'en'
+                  ? '🔄 Retry'
+                  : lang === 'ca'
+                  ? '🔄 Reintentar'
+                  : '🔄 Tentar novamente'}
+              </button>
+            )}
           </div>
         )}
       </div>
