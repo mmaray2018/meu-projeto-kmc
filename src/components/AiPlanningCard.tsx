@@ -1,27 +1,9 @@
 import React from 'react';
-import {
-  BedDouble,
-  BookOpen,
-  Briefcase,
-  Check,
-  ChefHat,
-  ClipboardCheck,
-  Coffee,
-  Droplets,
-  Flame,
-  Footprints,
-  Landmark,
-  Laptop,
-  Shirt,
-  Sparkles,
-  Trees,
-  Utensils,
-  UtensilsCrossed,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { AiPlanningCardData, AiPlanningStep, LangCode, Task, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { resolveLocalizedDayLabel, resolveLocalizedStep } from '../utils/planI18n';
+import { getScopedTaskSvg, getTaskVisual } from '../utils/taskVisuals';
 import {
   normalizeText,
   planningBelongsToVolunteer,
@@ -49,48 +31,6 @@ const STEP_PALETTE = [
   { bg: '#E5D3EF', border: '#CEB0E0', iconColor: '#6E4A8C' },
   { bg: '#FADCC1', border: '#F1BE93', iconColor: '#AD6329' },
 ];
-
-const ICON_MAP: Record<string, LucideIcon> = {
-  pots: UtensilsCrossed,
-  kitchen: ChefHat,
-  dining: Utensils,
-  temple: Landmark,
-  mats: Sparkles,
-  shrine: Flame,
-  bath: Droplets,
-  rooms: BedDouble,
-  laundry: Shirt,
-  garden: Trees,
-  office: Briefcase,
-  library: BookOpen,
-  cafe: Coffee,
-  stairs: Footprints,
-  tech: Laptop,
-  general: ClipboardCheck,
-};
-
-function resolveStepIcon(step: AiPlanningStep): LucideIcon {
-  if (step.iconKey && ICON_MAP[step.iconKey]) {
-    return ICON_MAP[step.iconKey];
-  }
-  const s = normalizeText(`${step.titulo} ${step.categoria || ''}`);
-  if (s.includes('olla') || s.includes('panela')) return UtensilsCrossed;
-  if (s.includes('cocina') || s.includes('cozinha') || s.includes('cuina')) return ChefHat;
-  if (s.includes('comedor') || s.includes('refeit')) return Utensils;
-  if (s.includes('esterilla') || s.includes('tapete')) return Sparkles;
-  if (s.includes('templo') || s.includes('temple') || s.includes('medit')) return Landmark;
-  if (s.includes('escalera') || s.includes('escada')) return Footprints;
-  if (s.includes('capilla') || s.includes('capela') || s.includes('altar')) return Flame;
-  if (s.includes('bano') || s.includes('banheiro') || s.includes('banho')) return Droplets;
-  if (s.includes('habitaci') || s.includes('quarto') || s.includes('cama')) return BedDouble;
-  if (s.includes('lavander') || s.includes('ropa') || s.includes('roupa')) return Shirt;
-  if (s.includes('exterior') || s.includes('patio') || s.includes('jardim') || s.includes('jardin')) return Trees;
-  if (s.includes('oficina') || s.includes('recep')) return Briefcase;
-  if (s.includes('biblioteca') || s.includes('pasillo') || s.includes('livraria')) return BookOpen;
-  if (s.includes('cafe')) return Coffee;
-  if (s.includes('programar') || s.includes('tecnic') || s.includes('som')) return Laptop;
-  return ClipboardCheck;
-}
 
 function findMatchingTask(
   step: AiPlanningStep,
@@ -146,27 +86,6 @@ const FlowArrow: React.FC = () => (
       <polyline points="4,12 9,17 14,12" />
     </svg>
   </div>
-);
-
-const LotusMark: React.FC = () => (
-  <svg
-    width="44"
-    height="44"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="#1F6F6F"
-    strokeWidth="1.65"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M12 4c2.4 3 3.4 5.8 3.4 8.5A3.4 3.4 0 0 1 12 16a3.4 3.4 0 0 1-3.4-3.5C8.6 9.8 9.6 7 12 4Z" />
-    <path d="M8.7 13.8C6 12.6 4.2 10.6 3.5 8c2.7.2 5 1.5 6.3 3.7" />
-    <path d="M15.3 13.8C18 12.6 19.8 10.6 20.5 8c-2.7.2-5 1.5-6.3 3.7" />
-    <path d="M6.8 17c-2.3-.5-4-1.8-4.8-3.5 2-.5 4-.1 5.6 1" />
-    <path d="M17.2 17c2.3-.5 4-1.8 4.8-3.5-2-.5-4-.1-5.6 1" />
-    <path d="M5 19.5c2.2-1 4.5-1.5 7-1.5s4.8.5 7 1.5" />
-  </svg>
 );
 
 export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
@@ -232,8 +151,8 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                   );
                   const isBusy = taskId != null && busyTaskId === String(taskId);
                   const pal = STEP_PALETTE[(step.paletteIdx ?? idx) % STEP_PALETTE.length];
-                  const StepIcon = resolveStepIcon(step);
                   const locStep = resolveLocalizedStep(step, lang);
+                  const vis = getTaskVisual(locStep.titulo, locStep.categoria, step.iconKey);
 
                   return (
                     <React.Fragment key={`${plan.id}-${idx}-${String(taskId ?? locStep.titulo)}`}>
@@ -244,14 +163,14 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
                           borderColor: pal.border,
                         }}
                       >
-                        {/* Direct vector line icon on pastel box — identical to Admin PNG */}
+                        {/* Detailed realistic color illustration framed cleanly on pastel box */}
                         <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center"
-                          style={{ color: pal.iconColor }}
+                          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-white/90 p-1.5 shadow-xs"
                           aria-hidden="true"
-                        >
-                          <StepIcon className="h-9 w-9" strokeWidth={1.85} />
-                        </div>
+                          dangerouslySetInnerHTML={{
+                            __html: getScopedTaskSvg(vis.key, `vol-${plan.id}-${idx}`),
+                          }}
+                        />
 
                         <div className="min-w-0 flex-1">
                           {step.horario && (
@@ -297,9 +216,11 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
 
                 {/* Turquoise appreciation card matching selected language */}
                 <div className="flex items-center gap-3.5 rounded-[18px] border-2 border-[#5DAFAF] bg-[#74C2C2] px-4 py-3.5">
-                  <div className="shrink-0">
-                    <LotusMark />
-                  </div>
+                  <div
+                    className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/65 bg-white/88 p-1 shadow-xs"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: getScopedTaskSvg('lotus', `vol-lot-${plan.id}`) }}
+                  />
                   <div className="min-w-0">
                     <h3 className="text-[20px] font-black tracking-wide text-white leading-tight drop-shadow-[0_1px_0_rgba(15,46,46,0.25)]">
                       {t('thanksTitle')}

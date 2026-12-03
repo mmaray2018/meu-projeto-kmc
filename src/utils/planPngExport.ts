@@ -1,6 +1,6 @@
 import type { LangCode } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
-import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from './taskVisuals';
+import { PLAN_STEP_PALETTE, getScopedTaskSvg, getTaskVisual } from './taskVisuals';
 
 export interface ExportablePlanStep {
   horario?: string;
@@ -81,9 +81,9 @@ export async function renderAiPlanPngBlob(
   const padX = 56;
   const boxW = W - padX * 2;
   const headerH = 128;
-  const stepH = 112;
+  const stepH = 114;
   const arrowH = 38;
-  const thanksH = 124;
+  const thanksH = 126;
   const footerPad = 40;
   const totalH = headerH + steps.length * (stepH + arrowH) + thanksH + footerPad;
 
@@ -92,27 +92,27 @@ export async function renderAiPlanPngBlob(
     .map((task, idx) => {
       const pal = PLAN_STEP_PALETTE[idx % PLAN_STEP_PALETTE.length];
       const vis = getTaskVisual(task.titulo, task.categoria, task.iconKey);
-      const innerIcon = extractSvgInner(SVG_ICONS[vis.key] || SVG_ICONS.general);
+      const innerIcon = extractSvgInner(getScopedTaskSvg(vis.key, `png-${idx}`));
       const horarioTxt = String(task.horario || '').trim();
-      const lines = wrapTextLines(task.titulo, 26);
+      const lines = wrapTextLines(task.titulo, 27);
 
       let textSvg = '';
       if (horarioTxt) {
-        const horY = lines.length > 1 ? y + 40 : y + 48;
-        textSvg += `<text x="${padX + 128}" y="${horY}" font-family="Inter, Arial, sans-serif" font-size="29" font-weight="900" fill="#1E2E2E">${escapeXml(horarioTxt)}</text>`;
+        const horY = lines.length > 1 ? y + 41 : y + 49;
+        textSvg += `<text x="${padX + 114}" y="${horY}" font-family="Inter, Arial, sans-serif" font-size="29" font-weight="900" fill="#1E2E2E">${escapeXml(horarioTxt)}</text>`;
         textSvg += lines
           .map(
             (ln, li) =>
-              `<text x="${padX + 128}" y="${horY + 28 + li * 23}" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#1E2E2E">${escapeXml(ln)}</text>`
+              `<text x="${padX + 114}" y="${horY + 28 + li * 23}" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="700" fill="#1E2E2E">${escapeXml(ln)}</text>`
           )
           .join('');
       } else {
         const lineStartY =
-          lines.length === 1 ? y + 63 : lines.length === 2 ? y + 50 : y + 38;
+          lines.length === 1 ? y + 64 : lines.length === 2 ? y + 51 : y + 39;
         textSvg = lines
           .map(
             (ln, li) =>
-              `<text x="${padX + 128}" y="${lineStartY + li * 26}" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#1E2E2E">${escapeXml(ln)}</text>`
+              `<text x="${padX + 114}" y="${lineStartY + li * 26}" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="800" fill="#1E2E2E">${escapeXml(ln)}</text>`
           )
           .join('');
       }
@@ -120,7 +120,8 @@ export async function renderAiPlanPngBlob(
       const arrowY = y + stepH;
       const stepBlock = `
         <rect x="${padX}" y="${y}" width="${boxW}" height="${stepH}" rx="22" fill="${pal.bg}" stroke="${pal.border}" stroke-width="2"/>
-        <g transform="translate(${padX + 34}, ${y + 28}) scale(2.3)" color="${pal.iconColor}" stroke="${pal.iconColor}" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${innerIcon}</g>
+        <rect x="${padX + 16}" y="${y + 17}" width="80" height="80" rx="20" fill="#FFFFFF" fill-opacity="0.92" stroke="${pal.border}" stroke-width="1.5"/>
+        <svg x="${padX + 22}" y="${y + 23}" width="68" height="68" viewBox="0 0 64 64">${innerIcon}</svg>
         ${textSvg}
         <line x1="${W / 2}" y1="${arrowY + 6}" x2="${W / 2}" y2="${arrowY + 30}" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>
         <polyline points="${W / 2 - 8},${arrowY + 23} ${W / 2},${arrowY + 31} ${W / 2 + 8},${arrowY + 23}" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -130,7 +131,7 @@ export async function renderAiPlanPngBlob(
     })
     .join('');
 
-  const lotusInner = extractSvgInner(SVG_ICONS.lotus);
+  const lotusInner = extractSvgInner(getScopedTaskSvg('lotus', 'png-lotus'));
   const trSet = TRANSLATIONS[lang] || TRANSLATIONS.pt;
   const thanksTitle = trSet.thanksTitle || 'OBRIGADO(A)!';
   const thanksLines = wrapTextLines(trSet.thanksDedication || '', 46);
@@ -140,12 +141,13 @@ export async function renderAiPlanPngBlob(
     <text x="${W - padX}" y="78" text-anchor="end" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="900" letter-spacing="1.5" fill="#D81B60">${escapeXml(String(plan.volunteer || '').toUpperCase())}</text>
     ${stepsSvg}
     <rect x="${padX}" y="${y}" width="${boxW}" height="${thanksH}" rx="22" fill="#74C2C2" stroke="#5DAFAF" stroke-width="2"/>
-    <g transform="translate(${padX + 28}, ${y + 24}) scale(3.1)" color="#1F6F6F" stroke="#1F6F6F" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${lotusInner}</g>
-    <text x="${padX + 132}" y="${y + 46}" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">${escapeXml(thanksTitle)}</text>
+    <rect x="${padX + 16}" y="${y + 21}" width="84" height="84" rx="22" fill="#FFFFFF" fill-opacity="0.88" stroke="#4B9E9E" stroke-width="1.5"/>
+    <svg x="${padX + 22}" y="${y + 27}" width="72" height="72" viewBox="0 0 64 64">${lotusInner}</svg>
+    <text x="${padX + 120}" y="${y + 47}" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="900" fill="#FFFFFF">${escapeXml(thanksTitle)}</text>
     ${thanksLines
       .map(
         (ln, i) =>
-          `<text x="${padX + 132}" y="${y + 72 + i * 18}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">${escapeXml(ln)}</text>`
+          `<text x="${padX + 120}" y="${y + 73 + i * 18}" font-family="Inter, Arial, sans-serif" font-size="14.5" font-weight="600" fill="#0F3535">${escapeXml(ln)}</text>`
       )
       .join('')}
   </svg>`;

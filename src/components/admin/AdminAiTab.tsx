@@ -33,7 +33,7 @@ import {
   upsertConfigKey,
 } from '../../services/supabase';
 import { normalizeText } from '../../utils/volunteerScope';
-import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
+import { PLAN_STEP_PALETTE, getScopedTaskSvg, getTaskVisual } from '../../utils/taskVisuals';
 import {
   localizeExportablePlan,
   resolveLocalizedDayLabel,
@@ -1588,10 +1588,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           style={{ backgroundColor: pal.bg, borderColor: pal.border }}
                         >
                           <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/55"
-                            style={{ color: pal.iconColor }}
+                            className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl border border-white/80 bg-white/90 p-1.5 shadow-xs"
                             dangerouslySetInnerHTML={{
-                              __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
+                              __html: getScopedTaskSvg(vis.key, `adm-prev-${pIdx}-${tIdx}`),
                             }}
                           />
                           <div className="min-w-0 flex-1">
@@ -1634,8 +1633,8 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
                   <div className="flex items-center gap-3 rounded-2xl border border-[#4A9A9A] bg-gradient-to-br from-[#74C2C2] to-[#5DAFAF] p-3.5">
                     <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center text-[#1C6B6B]"
-                      dangerouslySetInnerHTML={{ __html: SVG_ICONS.lotus }}
+                      className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl border border-white/60 bg-white/85 p-1 shadow-xs"
+                      dangerouslySetInnerHTML={{ __html: getScopedTaskSvg('lotus', `adm-lot-${pIdx}`) }}
                     />
                     <div>
                       <h4 className="text-sm font-black tracking-wide text-white">
@@ -1806,10 +1805,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         }}
                       >
                         <div
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/60"
-                          style={{ color: isDone ? '#1E6B3A' : pal.iconColor }}
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/75 bg-white/90 p-1 shadow-xs"
                           dangerouslySetInnerHTML={{
-                            __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
+                            __html: getScopedTaskSvg(vis.key, `adm-pub-${p.id}-${idx}`),
                           }}
                         />
                         <div className="min-w-0 flex-1">

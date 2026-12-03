@@ -2126,10 +2126,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           >
                             <div className="flex min-w-0 flex-1 items-start gap-2.5">
                               <div
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
                                 style={{
                                   backgroundColor: vis.bg,
-                                  color: vis.color,
                                   borderColor: vis.border,
                                 }}
                                 dangerouslySetInnerHTML={{
@@ -2189,10 +2188,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           >
                             <div className="flex min-w-0 flex-1 items-start gap-2.5">
                               <div
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
                                 style={{
                                   backgroundColor: vis.bg,
-                                  color: vis.color,
                                   borderColor: vis.border,
                                 }}
                                 dangerouslySetInnerHTML={{
@@ -2764,10 +2762,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <div className="flex flex-wrap items-start justify-between gap-2">
                                 <div className="flex min-w-0 flex-1 items-start gap-3">
                                   <div
-                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
                                     style={{
                                       backgroundColor: vis.bg,
-                                      color: vis.color,
                                       borderColor: vis.border,
                                     }}
                                     dangerouslySetInnerHTML={{
@@ -2890,7 +2887,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold hover:border-[#3E7480] hover:bg-[#EAF2F4]"
                             >
                               <span
-                                style={{ color: vis.color }}
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center"
                                 dangerouslySetInnerHTML={{
                                   __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
                                 }}
@@ -2921,10 +2918,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               }`}
                             >
                               <div
-                                className="flex h-8 w-8 items-center justify-center rounded-lg border"
+                                className="flex h-10 w-10 items-center justify-center rounded-xl border p-1 shadow-xs"
                                 style={{
                                   backgroundColor: vis.bg,
-                                  color: vis.color,
                                   borderColor: vis.border,
                                 }}
                                 dangerouslySetInnerHTML={{
@@ -2952,10 +2948,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                       <div className="flex items-center gap-3 rounded-xl border border-[#E6DDD6] bg-white p-3">
                         <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
                           style={{
                             backgroundColor: currentTaskVisual.bg,
-                            color: currentTaskVisual.color,
                             borderColor: currentTaskVisual.border,
                           }}
                           dangerouslySetInnerHTML={{
@@ -3139,9 +3134,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="button"
                             title={ic.label}
                             onClick={() => setCIconeRapido(ic.key)}
-                            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border ${
+                            className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border p-1 ${
                               cIconeRapido === ic.key
-                                ? 'border-[#3E7480] bg-[#EAF2F4] text-[#3E7480]'
+                                ? 'border-[#3E7480] bg-[#EAF2F4] shadow-xs'
                                 : 'border-[#E6DDD6] bg-white'
                             }`}
                             dangerouslySetInnerHTML={{
@@ -3364,10 +3359,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           >
                             <div className="flex items-start gap-2.5">
                               <div
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
                                 style={{
                                   backgroundColor: vis.bg,
-                                  color: vis.color,
                                   borderColor: vis.border,
                                 }}
                                 dangerouslySetInnerHTML={{
@@ -3857,9 +3851,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="button"
                       title={ic.label}
                       onClick={() => setCIcone(ic.key)}
-                      className={`flex h-10 cursor-pointer items-center justify-center rounded-xl border ${
+                      className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border p-1.5 ${
                         cIcone === ic.key
-                          ? 'border-[#3E7480] bg-[#EAF2F4] text-[#3E7480]'
+                          ? 'border-[#3E7480] bg-[#EAF2F4] shadow-xs'
                           : 'border-[#E6DDD6] bg-white'
                       }`}
                       dangerouslySetInnerHTML={{
@@ -3939,10 +3933,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         >
                           <div className="flex items-center gap-2.5">
                             <div
-                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
                               style={{
                                 backgroundColor: vis.bg,
-                                color: c.cor || vis.color,
                                 borderColor: vis.border,
                               }}
                               dangerouslySetInnerHTML={{
