@@ -263,6 +263,25 @@ export async function uploadFotoVol(file: File): Promise<string> {
   return uploadFoto(file, true);
 }
 
+export async function uploadAiPlanImage(blob: Blob, filename: string): Promise<string> {
+  const cleanName = String(filename || `plan-${Date.now()}.png`).replace(/[^a-zA-Z0-9._-]/g, '_');
+  const storagePath = `ai-plans/${Date.now()}-${cleanName}`;
+  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos/${storagePath}`, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': blob.type || 'image/png',
+      'x-upsert': 'true',
+    },
+    body: blob,
+  });
+  if (!res.ok) {
+    throw new Error(await res.text());
+  }
+  return `${SUPABASE_URL}/storage/v1/object/public/fotos/${storagePath}`;
+}
+
 export function isPendenteVol(v?: Volunteer | null): boolean {
   if (!v) return false;
   if (v.status_aprovacao === 'pendente') return true;

@@ -23,7 +23,13 @@ import type {
   Volunteer,
 } from '../../types';
 import { TRANSLATIONS } from '../../i18n/translations';
-import { deleteRow, getTable, postSeguro, upsertConfigKey } from '../../services/supabase';
+import {
+  deleteRow,
+  getTable,
+  postSeguro,
+  uploadAiPlanImage,
+  upsertConfigKey,
+} from '../../services/supabase';
 import { normalizeText } from '../../utils/volunteerScope';
 import { PLAN_STEP_PALETTE, SVG_ICONS, getTaskVisual } from '../../utils/taskVisuals';
 import {
@@ -34,7 +40,10 @@ import {
   type ExportablePlan,
 } from '../../utils/planPngExport';
 import { sendPushNotification } from '../../utils/pushNotifications';
-import { buildWhatsAppShareUrl } from '../../utils/whatsapp';
+import {
+  buildAiPlanWhatsAppMessage,
+  buildWhatsAppShareUrl,
+} from '../../utils/whatsapp';
 
 interface GeneratedPlanTask {
   horario: string;
@@ -463,6 +472,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     msg: string;
     waUrl?: string;
     previewUrl?: string;
+    cdnUrl?: string;
     filename?: string;
   } | null>(null);
 
@@ -470,7 +480,16 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const pngCacheRef = useRef<
-    Map<string, { signature: string; blob: Blob; filename: string; previewUrl: string }>
+    Map<
+      string,
+      {
+        signature: string;
+        blob: Blob;
+        filename: string;
+        previewUrl: string;
+        cdnUrl?: string;
+      }
+    >
   >(new Map());
 
   useEffect(() => {
@@ -991,11 +1010,22 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   const getOrCreatePlanPng = async (
     cardKey: string,
     plan: ExportablePlan,
-    customDay?: string
-  ): Promise<{ blob: Blob; filename: string; previewUrl: string }> => {
+    customDay?: string,
+    uploadToCdn = false
+  ): Promise<{ blob: Blob; filename: string; previewUrl: string; cdnUrl?: string }> => {
     const signature = getPlanSignature(plan, customDay);
     const cached = pngCacheRef.current.get(cardKey);
     if (cached && cached.signature === signature) {
+      if (uploadToCdn && !cached.cdnUrl) {
+        try {
+          const cdnUrl = await uploadAiPlanImage(cached.blob, cached.filename);
+          const updated = { ...cached, cdnUrl };
+          pngCacheRef.current.set(cardKey, updated);
+          return updated;
+        } catch {
+          return cached;
+        }
+      }
       return cached;
     }
     const { blob, filename } = await renderAiPlanPngBlob(plan, customDay, lang);
@@ -1003,13 +1033,21 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     if (cached) {
       URL.revokeObjectURL(cached.previewUrl);
     }
-    const entry = { signature, blob, filename, previewUrl };
+    let cdnUrl: string | undefined;
+    if (uploadToCdn) {
+      try {
+        cdnUrl = await uploadAiPlanImage(blob, filename);
+      } catch {
+        // Keep local PNG preview/download if CDN upload fails
+      }
+    }
+    const entry = { signature, blob, filename, previewUrl, cdnUrl };
     pngCacheRef.current.set(cardKey, entry);
     return entry;
   };
 
   const prewarmPlanPng = (cardKey: string, plan: ExportablePlan, customDay?: string) => {
-    void getOrCreatePlanPng(cardKey, plan, customDay).catch(() => {});
+    void getOrCreatePlanPng(cardKey, plan, customDay, false).catch(() => {});
   };
 
   const handleSendPlanWhatsApp = async (
@@ -1022,15 +1060,29 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
     const dayText = customDay || plan.dayLabel || getDefaultAiDayLabel(lang);
     const volLabel = (plan.volunteer || '').trim();
     const phone = findVolunteerPhone(volLabel);
-    const waUrl = buildWhatsAppShareUrl(phone);
+    const planTasks = (plan.tasks || plan.steps || []).map((st) => ({
+      horario: st.horario || '',
+      titulo: st.titulo || '',
+    }));
+    const volunteerAppUrl =
+      typeof window !== 'undefined' ? `${window.location.origin}/voluntario?inicio=1` : '';
 
     try {
-      const signature = getPlanSignature(plan, dayText);
-      const cached = pngCacheRef.current.get(cardKey);
-      const { blob, filename, previewUrl } =
-        cached && cached.signature === signature
-          ? cached
-          : await getOrCreatePlanPng(cardKey, plan, dayText);
+      const { blob, filename, previewUrl, cdnUrl } = await getOrCreatePlanPng(
+        cardKey,
+        plan,
+        dayText,
+        true
+      );
+      const formattedMessage = buildAiPlanWhatsAppMessage({
+        volunteerName: volLabel,
+        dayLabel: dayText,
+        tasks: planTasks,
+        imageUrl: cdnUrl,
+        volunteerAppUrl,
+        lang,
+      });
+      const waUrl = buildWhatsAppShareUrl(phone, formattedMessage);
       const imageFile = new File([blob], filename, { type: 'image/png' });
 
       if (
@@ -1043,6 +1095,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
           await navigator.share({
             files: [imageFile],
             title: `${volLabel || tx('allOpt')} · ${dayText}`,
+            text: formattedMessage,
           });
           setWaShareNotice({
             key: cardKey,
@@ -1050,6 +1103,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             msg: tx('shareSuccess'),
             waUrl,
             previewUrl,
+            cdnUrl,
             filename,
           });
           return;
@@ -1076,51 +1130,71 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             msg:
               lang === 'es'
                 ? phone
-                  ? `✅ ¡Imagen PNG copiada! En el chat de ${volLabel} en WhatsApp, pulsa Ctrl+V (o ⌘+V) para enviar la figura.`
-                  : '✅ ¡Imagen PNG copiada! Elige el contacto en WhatsApp y pulsa Ctrl+V (o ⌘+V) para enviar la figura.'
+                  ? `✅ ¡Mensaje con URL de la imagen enviado a WhatsApp e imagen PNG copiada! En el chat de ${volLabel}, puedes pulsar Ctrl+V (o ⌘+V) si deseas adjuntar también el archivo.`
+                  : '✅ ¡Mensaje con URL de la imagen abierto en WhatsApp e imagen PNG copiada! Elige el contacto y envía (o pulsa Ctrl+V para pegar el archivo).'
                 : lang === 'en'
                 ? phone
-                  ? `✅ PNG image copied! In ${volLabel}'s WhatsApp chat, press Ctrl+V (or ⌘+V) to send the card.`
-                  : '✅ PNG image copied! Select the contact in WhatsApp and press Ctrl+V (or ⌘+V) to send the card.'
+                  ? `✅ Message with image URL opened in WhatsApp and PNG copied! In ${volLabel}'s chat you can also press Ctrl+V (or ⌘+V) to attach the file.`
+                  : '✅ Message with image URL opened in WhatsApp and PNG copied! Select the contact and send (or press Ctrl+V to paste the file).'
                 : lang === 'ca'
                 ? phone
-                  ? `✅ Imatge PNG copiada! Al xat de ${volLabel} a WhatsApp, prem Ctrl+V (o ⌘+V) per enviar la figura.`
-                  : '✅ Imatge PNG copiada! Tria el contacte a WhatsApp i prem Ctrl+V (o ⌘+V) per enviar la figura.'
+                  ? `✅ Missatge amb la URL de la imatge obert a WhatsApp i imatge PNG copiada! Al xat de ${volLabel}, també pots prémer Ctrl+V (o ⌘+V) per adjuntar el fitxer.`
+                  : '✅ Missatge amb la URL de la imatge obert a WhatsApp i imatge PNG copiada! Tria el contacte i envia (o prem Ctrl+V per enganxar el fitxer).'
                 : phone
-                ? `✅ Imagem PNG copiada! Na conversa de ${volLabel} no WhatsApp, aperte Ctrl+V (ou ⌘+V) para enviar a figura.`
-                : '✅ Imagem PNG copiada! Escolha o contato no WhatsApp e aperte Ctrl+V (ou ⌘+V) para enviar a figura.',
+                ? `✅ Mensagem com link da figura aberta no WhatsApp de ${volLabel} e imagem PNG copiada! Se quiser, aperte Ctrl+V (ou ⌘+V) para colar também o arquivo.`
+                : '✅ Mensagem com link da figura aberta no WhatsApp e imagem PNG copiada! Escolha o contato e envie (ou aperte Ctrl+V para colar o arquivo).',
             waUrl,
             previewUrl,
+            cdnUrl,
             filename,
           });
           return;
         } catch {
-          // Fall through to PNG download + inline image preview
+          // Fall through to opening WhatsApp with formatted text + CDN image URL & PNG download
         }
       }
 
-      triggerBlobDownload(blob, filename);
+      if (cdnUrl) {
+        openExternalWhatsAppTab(waUrl);
+      } else {
+        triggerBlobDownload(blob, filename);
+      }
       setWaShareNotice({
         key: cardKey,
         ok: true,
-        msg:
-          lang === 'es'
-            ? `📥 Figura PNG descargada (${filename}). En HTTP sin HTTPS el navegador bloquea el envío automático: haz clic derecho en la imagen de abajo → "Copiar imagen" y pégala en WhatsApp, o adjunta el archivo PNG.`
+        msg: cdnUrl
+          ? lang === 'es'
+            ? '✅ Mensaje formateado con la URL pública de la imagen abierto en WhatsApp para vista previa.'
             : lang === 'en'
-            ? `📥 PNG card downloaded (${filename}). Without HTTPS the browser blocks auto-sharing: right-click the image below → "Copy image" and paste in WhatsApp, or attach the downloaded PNG.`
+            ? '✅ Formatted message with public image URL opened in WhatsApp for preview.'
             : lang === 'ca'
-            ? `📥 Figura PNG descarregada (${filename}). En HTTP sense HTTPS el navegador bloqueja l’enviament automàtic: fes clic dret a la imatge de sota → "Copia la imatge" i enganxa-la a WhatsApp, o adjunta el PNG.`
-            : `📥 Figura PNG baixada (${filename})! Em conexões HTTP sem HTTPS o navegador bloqueia o envio automático da imagem: clique com o botão direito na figura abaixo → "Copiar imagem" e cole no WhatsApp, ou anexe o arquivo PNG baixado.`,
+            ? '✅ Missatge formatat amb la URL pública de la imatge obert a WhatsApp per previsualitzar.'
+            : '✅ Mensagem formatada com a URL pública da imagem aberta no WhatsApp para pré-visualização.'
+          : lang === 'es'
+          ? `📥 Figura PNG descargada (${filename}). Haz clic derecho en la imagen de abajo → "Copiar imagen" y pégala en WhatsApp, o adjunta el archivo PNG.`
+          : lang === 'en'
+          ? `📥 PNG card downloaded (${filename}). Right-click the image below → "Copy image" and paste in WhatsApp, or attach the downloaded PNG.`
+          : lang === 'ca'
+          ? `📥 Figura PNG descarregada (${filename}). Fes clic dret a la imatge de sota → "Copia la imatge" i enganxa-la a WhatsApp, o adjunta el PNG.`
+          : `📥 Figura PNG baixada (${filename})! Clique com o botão direito na figura abaixo → "Copiar imagem" e cole no WhatsApp, ou anexe o arquivo PNG baixado.`,
         waUrl,
         previewUrl,
+        cdnUrl,
         filename,
       });
     } catch (err) {
+      const fallbackMsg = buildAiPlanWhatsAppMessage({
+        volunteerName: volLabel,
+        dayLabel: dayText,
+        tasks: planTasks,
+        volunteerAppUrl,
+        lang,
+      });
       setWaShareNotice({
         key: cardKey,
         ok: false,
         msg: `❌ ${err instanceof Error ? err.message : tx('pngGenerateErr')}`,
-        waUrl,
+        waUrl: buildWhatsAppShareUrl(phone, fallbackMsg),
       });
     } finally {
       setSharingWaKey(null);
@@ -1476,7 +1550,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           alt={`PNG ${plan.volunteer}`}
                           className="h-24 w-auto rounded border border-[#E6DDD6] object-contain"
                         />
-                        <div className="text-[11px] text-[#5A6E71]">{tx('pngReadyHint')}</div>
+                        <div className="min-w-0 flex-1 space-y-1.5 text-[11px] text-[#5A6E71]">
+                          <div>{tx('pngReadyHint')}</div>
+                          {waShareNotice.cdnUrl && (
+                            <input
+                              type="text"
+                              readOnly
+                              value={waShareNotice.cdnUrl}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onClick={(e) => e.currentTarget.select()}
+                              className="w-full rounded border border-[#E6DDD6] bg-[#F7FAFB] px-2 py-1 font-mono text-[10px] text-[#1E2E2E]"
+                            />
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1726,7 +1812,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                             alt={`PNG ${p.volunteer}`}
                             className="h-24 w-auto rounded border border-[#E6DDD6] object-contain"
                           />
-                          <div className="text-[11px] text-[#5A6E71]">{tx('pngReadyHint')}</div>
+                          <div className="min-w-0 flex-1 space-y-1.5 text-[11px] text-[#5A6E71]">
+                            <div>{tx('pngReadyHint')}</div>
+                            {waShareNotice.cdnUrl && (
+                              <input
+                                type="text"
+                                readOnly
+                                value={waShareNotice.cdnUrl}
+                                onFocus={(e) => e.currentTarget.select()}
+                                onClick={(e) => e.currentTarget.select()}
+                                className="w-full rounded border border-[#E6DDD6] bg-[#F7FAFB] px-2 py-1 font-mono text-[10px] text-[#1E2E2E]"
+                              />
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
