@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   formatGeminiHttpError,
+  getConfiguredAiProviders,
   parseTasksWithAi,
   transcribeAudioBase64,
 } from './api/_lib/ai.ts';
@@ -27,7 +28,7 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, providers: getConfiguredAiProviders() });
   });
 
   app.post('/api/ai/transcribe', async (req, res) => {

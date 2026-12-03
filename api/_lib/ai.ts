@@ -65,6 +65,14 @@ function getXaiApiKey(): string {
   return readEnvKey('XAI_API_KEY');
 }
 
+export function getConfiguredAiProviders() {
+  return {
+    gemini: Boolean(getGeminiApiKey()),
+    groq: Boolean(getGroqApiKey()),
+    xai: Boolean(getXaiApiKey()),
+  };
+}
+
 export function getAiClient(): GoogleGenAI {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
