@@ -11,10 +11,13 @@ const VAPID_FILE = path.resolve(DATA_DIR, 'vapid-keys.json');
 const SUBSCRIPTIONS_FILE = path.resolve(DATA_DIR, 'push-subscriptions.json');
 
 const SUPABASE_URL =
-  process.env.SUPABASE_URL?.trim() || 'https://olxjethiofxiqsdlaoij.supabase.co';
+  process.env.SUPABASE_URL?.trim() ||
+  process.env.VITE_SUPABASE_URL?.trim() ||
+  'https://olxjethiofxiqsdlaoij.supabase.co';
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
   process.env.SUPABASE_ANON_KEY?.trim() ||
+  process.env.VITE_SUPABASE_ANON_KEY?.trim() ||
   'sb_publishable_idDGIXx_oeNNrVQqOD7pbA_R77fVuCc';
 const PUSH_CONFIG_KEY = 'kmc_push_subscriptions';
 

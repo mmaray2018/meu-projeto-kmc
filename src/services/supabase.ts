@@ -1,8 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { AiPlanningCardData, ConfigRow, Task, Volunteer } from '../types';
 
-export const SUPABASE_URL = 'https://olxjethiofxiqsdlaoij.supabase.co';
-export const SUPABASE_KEY = 'sb_publishable_idDGIXx_oeNNrVQqOD7pbA_R77fVuCc';
+export const SUPABASE_URL =
+  import.meta.env.VITE_SUPABASE_URL?.trim() || 'https://olxjethiofxiqsdlaoij.supabase.co';
+export const SUPABASE_KEY =
+  import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ||
+  'sb_publishable_idDGIXx_oeNNrVQqOD7pbA_R77fVuCc';
 
 export const supabaseClient: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
   realtime: { params: { eventsPerSecond: 10 } },
