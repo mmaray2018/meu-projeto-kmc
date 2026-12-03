@@ -6,10 +6,68 @@ export interface ParsedErrorDetails {
   message: string;
 }
 
+export interface ParsedTaskItem {
+  horario?: string;
+  titulo: string;
+  categoria?: string;
+  iconKey?: string;
+  descricao?: string;
+}
+
+export interface ParsedPlanOutput {
+  dayLabel: string;
+  plans: Array<{
+    volunteer: string;
+    tasks: Array<{
+      horario: string;
+      titulo: string;
+      categoria: string;
+      iconKey: string;
+      descricao: string;
+    }>;
+  }>;
+}
+
+const VALID_ICON_KEYS = new Set([
+  'pots',
+  'kitchen',
+  'dining',
+  'temple',
+  'mats',
+  'shrine',
+  'bath',
+  'rooms',
+  'laundry',
+  'garden',
+  'office',
+  'library',
+  'cafe',
+  'stairs',
+  'tech',
+  'general',
+]);
+
+function readEnvKey(name: string): string {
+  const raw = process.env[name] || '';
+  return raw.trim().replace(/^["']+|["']+$/g, '').trim();
+}
+
+function getGeminiApiKey(): string {
+  const key = readEnvKey('GEMINI_API_KEY');
+  return key && key !== 'MY_GEMINI_API_KEY' ? key : '';
+}
+
+function getGroqApiKey(): string {
+  return readEnvKey('GROQ_API_KEY');
+}
+
+function getXaiApiKey(): string {
+  return readEnvKey('XAI_API_KEY');
+}
+
 export function getAiClient(): GoogleGenAI {
-  const rawKey = process.env.GEMINI_API_KEY || '';
-  const apiKey = rawKey.trim().replace(/^["']+|["']+$/g, '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
     throw new Error('GEMINI_API_KEY não configurada no servidor.');
   }
   return new GoogleGenAI({
@@ -86,24 +144,24 @@ export function formatGeminiHttpError(
   const details = extractErrorDetails(err, fallbackMessage);
   const lower = `${details.status ?? ''} ${details.message}`.toLowerCase();
 
-  if (lower.includes('gemini_api_key não configurada')) {
+  if (lower.includes('nenhuma chave de ia configurada') || lower.includes('gemini_api_key não configurada')) {
     return {
       statusCode: 500,
       error:
-        'A variável GEMINI_API_KEY está vazia ou não foi ativada em Production na Vercel (marque Production e clique em Redeploy).',
+        'Nenhuma chave de IA está configurada em Production na Vercel (configure GEMINI_API_KEY ou GROQ_API_KEY e faça Redeploy).',
     };
   }
-  if (lower.includes('api_key_invalid') || lower.includes('api key not valid')) {
+  if (lower.includes('api_key_invalid') || lower.includes('api key not valid') || lower.includes('invalid api key')) {
     return {
       statusCode: 500,
       error:
-        'O Google recusou a GEMINI_API_KEY configurada. Verifique se você colou uma chave Gemini válida (começa com AQ. ou AIza...) de aistudio.google.com/apikey.',
+        'A chave de IA configurada foi recusada pelo provedor. Verifique GEMINI_API_KEY / GROQ_API_KEY / XAI_API_KEY na Vercel.',
     };
   }
   if (details.code === 403 || lower.includes('permission_denied')) {
     return {
       statusCode: 403,
-      error: 'Permissão negada pela API Gemini. Verifique sua chave GEMINI_API_KEY.',
+      error: 'Permissão negada pela API de IA. Verifique sua chave nas variáveis de ambiente.',
     };
   }
   if (
@@ -154,7 +212,7 @@ function sleep(ms: number): Promise<void> {
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error('Gemini request timeout (503 unavailable)'));
+      reject(new Error('AI request timeout (503 unavailable)'));
     }, timeoutMs);
     promise.then(
       (val) => {
@@ -191,6 +249,52 @@ export async function withExponentialBackoff<T>(
   throw lastError;
 }
 
+function extensionFromMimeType(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes('mp4') || lower.includes('m4a')) return 'm4a';
+  if (lower.includes('ogg')) return 'ogg';
+  if (lower.includes('wav')) return 'wav';
+  if (lower.includes('mpeg') || lower.includes('mp3')) return 'mp3';
+  return 'webm';
+}
+
+async function transcribeWithGroqWhisper(
+  cleanBase64: string,
+  safeMimeType: string,
+  groqKey: string
+): Promise<string> {
+  const audioBuffer = Buffer.from(cleanBase64, 'base64');
+  const ext = extensionFromMimeType(safeMimeType);
+  const form = new FormData();
+  const audioBlob = new Blob([audioBuffer], { type: safeMimeType });
+  form.append('file', audioBlob, `audio.${ext}`);
+  form.append('model', 'whisper-large-v3-turbo');
+  form.append('response_format', 'json');
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 14000);
+  try {
+    const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${groqKey}`,
+      },
+      body: form,
+      signal: controller.signal,
+    });
+    const raw = await resp.text();
+    if (!resp.ok) {
+      const err = new Error(raw || `Groq Whisper HTTP ${resp.status}`) as Error & { status?: number };
+      err.status = resp.status;
+      throw err;
+    }
+    const parsed = JSON.parse(raw) as { text?: string };
+    return (parsed.text ?? '').trim();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function transcribeAudioBase64(
   audioBase64: string,
   mimeType?: string
@@ -201,50 +305,154 @@ export async function transcribeAudioBase64(
       ? mimeType.split(';')[0].trim()
       : 'audio/webm';
 
-  const ai = getAiClient();
-  const transcribeWithModel = (model: string) =>
-    withTimeout(
-      ai.models.generateContent({
-        model,
-        contents: {
-          parts: [
-            {
-              inlineData: {
-                mimeType: safeMimeType,
-                data: cleanBase64,
-              },
-            },
-            {
-              text: 'Transcreva exatamente o que foi falado neste áudio (em português ou espanhol), preservando nomes de voluntários, horários e tarefas. Retorne apenas a transcrição.',
-            },
-          ],
-        },
-      }),
-      12000
-    );
+  const geminiKey = getGeminiApiKey();
+  const groqKey = getGroqApiKey();
 
-  let response;
-  try {
-    response = await transcribeWithModel('gemini-3.5-transcribe');
-  } catch (primaryErr) {
-    if (!isModelFallbackError(primaryErr)) {
-      throw primaryErr;
-    }
-    try {
-      response = await transcribeWithModel('gemini-4-hydrogen');
-    } catch (secondaryErr) {
-      if (!isModelFallbackError(secondaryErr)) {
-        throw secondaryErr;
-      }
-      response = await withExponentialBackoff(
-        () => transcribeWithModel('gemini-3.1-flash-lite'),
-        2,
-        600
+  if (!geminiKey && !groqKey) {
+    throw new Error('Nenhuma chave de IA configurada no servidor.');
+  }
+
+  let lastErr: unknown;
+
+  if (geminiKey) {
+    const ai = getAiClient();
+    const transcribeWithModel = (model: string) =>
+      withTimeout(
+        ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType: safeMimeType,
+                  data: cleanBase64,
+                },
+              },
+              {
+                text: 'Transcreva exatamente o que foi falado neste áudio (em português ou espanhol), preservando nomes de voluntários, horários e tarefas. Retorne apenas a transcrição.',
+              },
+            ],
+          },
+        }),
+        11000
       );
+
+    try {
+      const response = await transcribeWithModel('gemini-3.5-transcribe');
+      return (response.text ?? '').trim();
+    } catch (primaryErr) {
+      lastErr = primaryErr;
+      if (isModelFallbackError(primaryErr)) {
+        try {
+          const response = await transcribeWithModel('gemini-4-hydrogen');
+          return (response.text ?? '').trim();
+        } catch (secondaryErr) {
+          lastErr = secondaryErr;
+          if (isModelFallbackError(secondaryErr)) {
+            try {
+              const response = await transcribeWithModel('gemini-3.1-flash-lite');
+              return (response.text ?? '').trim();
+            } catch (tertiaryErr) {
+              lastErr = tertiaryErr;
+            }
+          }
+        }
+      }
     }
   }
 
-  return (response.text ?? '').trim();
+  if (groqKey) {
+    return await transcribeWithGroqWhisper(cleanBase64, safeMimeType, groqKey);
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Erro ao transcrever áudio.');
+}
+
+function normalizeParsedPlans(rawJsonText: string, fallbackDayLabel: string): ParsedPlanOutput {
+  const cleaned = rawJsonText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const parsed = JSON.parse(cleaned || '{}') as {
+    dayLabel?: string;
+    plans?: Array<{
+      volunteer?: string;
+      tasks?: ParsedTaskItem[];
+    }>;
+  };
+
+  const plans = Array.isArray(parsed.plans)
+    ? parsed.plans
+        .filter((p) => p && Array.isArray(p.tasks) && p.tasks.length > 0)
+        .map((p) => ({
+          volunteer: String(p.volunteer || 'Todos').trim() || 'Todos',
+          tasks: (p.tasks || [])
+            .filter((t) => t && String(t.titulo || '').trim() !== '')
+            .map((t) => {
+              const iconCandidate = String(t.iconKey || 'general').trim().toLowerCase();
+              return {
+                horario: String(t.horario || '').trim(),
+                titulo: String(t.titulo || '').trim(),
+                categoria: String(t.categoria || 'Geral').trim() || 'Geral',
+                iconKey: VALID_ICON_KEYS.has(iconCandidate) ? iconCandidate : 'general',
+                descricao: String(t.descricao || '').trim(),
+              };
+            }),
+        }))
+        .filter((p) => p.tasks.length > 0)
+    : [];
+
+  return {
+    dayLabel: String(parsed.dayLabel || fallbackDayLabel || '').trim(),
+    plans,
+  };
+}
+
+async function callOpenAiCompatibleJson(params: {
+  endpoint: string;
+  apiKey: string;
+  model: string;
+  systemPrompt: string;
+  userPrompt: string;
+  timeoutMs?: number;
+}): Promise<string> {
+  const { endpoint, apiKey, model, systemPrompt, userPrompt, timeoutMs = 10000 } = params;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    const raw = await resp.text();
+    if (!resp.ok) {
+      const err = new Error(raw || `HTTP ${resp.status}`) as Error & { status?: number };
+      err.status = resp.status;
+      throw err;
+    }
+    const data = JSON.parse(raw) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    return (data.choices?.[0]?.message?.content ?? '{}').trim();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function parseTasksWithAi(params: {
@@ -252,14 +460,25 @@ export async function parseTasksWithAi(params: {
   volunteers?: unknown[];
   dayLabel?: string;
   selectedVolunteer?: string;
-}) {
+}): Promise<ParsedPlanOutput> {
   const { text, volunteers = [], dayLabel = '', selectedVolunteer = '' } = params;
-  const ai = getAiClient();
+
+  const geminiKey = getGeminiApiKey();
+  const groqKey = getGroqApiKey();
+  const xaiKey = getXaiApiKey();
+
+  if (!geminiKey && !groqKey && !xaiKey) {
+    throw new Error('Nenhuma chave de IA configurada no servidor.');
+  }
+
   const volunteerList = Array.isArray(volunteers) ? volunteers.filter(Boolean) : [];
   const targetNote =
     typeof selectedVolunteer === 'string' && selectedVolunteer.trim()
       ? `O administrador pré-selecionou o voluntário "${selectedVolunteer.trim()}". Se o texto não especificar outros nomes claramente, atribua todas as tarefas a "${selectedVolunteer.trim()}".`
       : 'Detecte os nomes dos voluntários no texto. Se não houver nome específico para uma tarefa, use "Todos".';
+
+  const systemPrompt =
+    'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário. Responda estritamente em JSON válido no formato {"dayLabel": string, "plans": [{"volunteer": string, "tasks": [{"horario": string, "titulo": string, "categoria": string, "iconKey": string, "descricao": string}]}]}.';
 
   const prompt = [
     'Organize o texto abaixo em cartazes diários de tarefas por voluntário para o centro KMC Barcelona.',
@@ -270,88 +489,110 @@ export async function parseTasksWithAi(params: {
     '- Extraia cada tarefa com: horario (ex: "10-14h", "15h", "19:15h", ou "" se não houver horário), titulo curto e claro, categoria (ex: Cozinha, Panelas, Templo, Tapetes, Banheiros, Quartos, Lavandería, Comedor, Exteriores, Capela, Oficina, Limpeza Geral, Café de la Paz, Técnica), iconKey e descricao curta.',
     '- Escolha iconKey estritamente entre: pots, kitchen, dining, temple, mats, shrine, bath, rooms, laundry, garden, office, library, cafe, stairs, tech, general.',
     '- Se um nome citado se parecer com um voluntário cadastrado, use o nome exato do voluntário cadastrado.',
+    '- Retorne apenas JSON válido.',
     '',
     'Texto de entrada:',
     text.trim(),
   ].join('\n');
 
-  const generateForModel = (model: string, useLowThinking: boolean) =>
-    withTimeout(
-      ai.models.generateContent({
-        model,
-        contents: prompt,
-        config: {
-          ...(useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
-          systemInstruction:
-            'Você é um assistente de organização de voluntariado do KMC Barcelona. Converta instruções informais ou transcrições de voz em planos estruturados por voluntário.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              dayLabel: { type: Type.STRING },
-              plans: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    volunteer: { type: Type.STRING },
-                    tasks: {
-                      type: Type.ARRAY,
-                      items: {
-                        type: Type.OBJECT,
-                        properties: {
-                          horario: { type: Type.STRING },
-                          titulo: { type: Type.STRING },
-                          categoria: { type: Type.STRING },
-                          iconKey: { type: Type.STRING },
-                          descricao: { type: Type.STRING },
+  let lastErr: unknown;
+
+  if (geminiKey) {
+    const ai = getAiClient();
+    const generateForModel = (model: string, useLowThinking: boolean) =>
+      withTimeout(
+        ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            ...(useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+            systemInstruction: systemPrompt,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                dayLabel: { type: Type.STRING },
+                plans: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      volunteer: { type: Type.STRING },
+                      tasks: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            horario: { type: Type.STRING },
+                            titulo: { type: Type.STRING },
+                            categoria: { type: Type.STRING },
+                            iconKey: { type: Type.STRING },
+                            descricao: { type: Type.STRING },
+                          },
+                          required: ['horario', 'titulo', 'categoria', 'iconKey', 'descricao'],
                         },
-                        required: ['horario', 'titulo', 'categoria', 'iconKey', 'descricao'],
                       },
                     },
+                    required: ['volunteer', 'tasks'],
                   },
-                  required: ['volunteer', 'tasks'],
                 },
               },
+              required: ['dayLabel', 'plans'],
             },
-            required: ['dayLabel', 'plans'],
           },
-        },
-      }),
-      9000
-    );
+        }),
+        8500
+      );
 
-  let response;
-  try {
-    response = await generateForModel('gemini-4-hydrogen', true);
-  } catch (primaryErr) {
-    if (!isModelFallbackError(primaryErr)) {
-      throw primaryErr;
+    try {
+      const response = await generateForModel('gemini-4-hydrogen', true);
+      return normalizeParsedPlans(response.text ?? '{}', dayLabel);
+    } catch (primaryErr) {
+      lastErr = primaryErr;
+      if (isModelFallbackError(primaryErr)) {
+        try {
+          const response = await generateForModel('gemini-3.1-flash-lite', false);
+          return normalizeParsedPlans(response.text ?? '{}', dayLabel);
+        } catch (secondaryErr) {
+          lastErr = secondaryErr;
+        }
+      } else if (!groqKey && !xaiKey) {
+        throw primaryErr;
+      }
     }
-    response = await withExponentialBackoff(
-      () => generateForModel('gemini-3.1-flash-lite', false),
-      2,
-      650
-    );
   }
 
-  const raw = (response.text ?? '{}').trim();
-  const parsed = JSON.parse(raw) as {
-    dayLabel?: string;
-    plans?: Array<{
-      volunteer: string;
-      tasks: Array<{
-        horario?: string;
-        titulo: string;
-        categoria?: string;
-        iconKey?: string;
-        descricao?: string;
-      }>;
-    }>;
-  };
+  if (groqKey) {
+    for (const groqModel of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+      try {
+        const raw = await callOpenAiCompatibleJson({
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: groqModel,
+          systemPrompt,
+          userPrompt: prompt,
+        });
+        return normalizeParsedPlans(raw, dayLabel);
+      } catch (groqErr) {
+        lastErr = groqErr;
+      }
+    }
+  }
 
-  return {
-    dayLabel: parsed.dayLabel || dayLabel || '',
-    plans: Array.isArray(parsed.plans) ? parsed.plans : [],
-  };
+  if (xaiKey) {
+    try {
+      const raw = await callOpenAiCompatibleJson({
+        endpoint: 'https://api.x.ai/v1/chat/completions',
+        apiKey: xaiKey,
+        model: 'grok-3-mini',
+        systemPrompt,
+        userPrompt: prompt,
+      });
+      return normalizeParsedPlans(raw, dayLabel);
+    } catch (xaiErr) {
+      lastErr = xaiErr;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Erro ao organizar tarefas com IA.');
 }
