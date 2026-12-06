@@ -1,13 +1,49 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X, QrCode } from 'lucide-react';
+import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X, QrCode, Loader2 } from 'lucide-react';
 import type { LangCode, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
-import { postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
+import { getTable, postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
+import { signInWithGoogle, signOutGoogle, type GoogleVolunteerProfile } from '../services/googleAuth';
 import { recordVolunteerHistory } from '../services/volunteerHistory';
 import { lsRemove, lsSet } from '../utils/storage';
 import { normalizeText } from '../utils/volunteerScope';
 import { KMC_LOGO_PATH } from '../constants/programa';
 import { VolunteerQrModal } from './VolunteerQrModal';
+
+function extractVolunteerEmail(v: Volunteer): string {
+  const direct = (v.email || '').trim().toLowerCase();
+  if (direct) return direct;
+  const notas = String(v.notas || '');
+  const match = notas.match(/email:([^\s|]+)/i);
+  return match ? match[1].trim().toLowerCase() : '';
+}
+
+const GoogleLogoIcon: React.FC = () => (
+  <svg
+    aria-hidden="true"
+    className="h-4.5 w-4.5 shrink-0"
+    viewBox="0 0 48 48"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <path
+      fill="#EA4335"
+      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+    />
+    <path
+      fill="#4285F4"
+      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+    />
+    <path
+      fill="#34A853"
+      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+    />
+    <path fill="none" d="M0 0h48v48H0z" />
+  </svg>
+);
 
 interface EntryViewProps {
   volunteers: Volunteer[];
@@ -15,7 +51,7 @@ interface EntryViewProps {
   lang?: LangCode;
   initialShowSignup?: boolean;
   t: (key: TranslationKeys) => string;
-  onEnterVolunteer: (id: string, nome: string) => void;
+  onEnterVolunteer: (id: string, nome: string, verifiedVolunteer?: Volunteer) => void;
   onEnterPending: (id: string, nome: string) => void;
   onReload: () => Promise<void>;
 }
@@ -56,7 +92,10 @@ export const EntryView: React.FC<EntryViewProps> = ({
   const [docPreview, setDocPreview] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [cadStatus, setCadStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleProfile, setGoogleProfile] = useState<GoogleVolunteerProfile | null>(null);
 
+  const cadTelInputRef = useRef<HTMLInputElement>(null);
   const perfilFileInputRef = useRef<HTMLInputElement>(null);
   const perfilCamInputRef = useRef<HTMLInputElement>(null);
   const docFileInputRef = useRef<HTMLInputElement>(null);
@@ -120,12 +159,86 @@ export const EntryView: React.FC<EntryViewProps> = ({
     }
   };
 
+  const handleGoogleContinue = async () => {
+    setEntryError('');
+    setCadStatus(null);
+    setGoogleLoading(true);
+    try {
+      const profile = await signInWithGoogle();
+      let pool = volunteers;
+      try {
+        const latest = await getTable<Volunteer>('voluntarios');
+        if (Array.isArray(latest)) {
+          pool = latest;
+        }
+      } catch {
+        // Fall back to loaded volunteers list
+      }
+
+      const emailNorm = profile.email.trim().toLowerCase();
+      const byEmail = pool.find((v) => extractVolunteerEmail(v) === emailNorm);
+
+      if (byEmail) {
+        const resolvedName =
+          byEmail.nome || byEmail.name || profile.displayName || profile.email;
+        if (isPendenteVol(byEmail)) {
+          onEnterPending(String(byEmail.id), resolvedName);
+        } else {
+          if (!volunteers.some((v) => String(v.id) === String(byEmail.id))) {
+            await onReload();
+          }
+          onEnterVolunteer(String(byEmail.id), resolvedName, byEmail);
+        }
+        return;
+      }
+
+      // New volunteer via Gmail: prefill form and keep pending until Admin approves
+      setGoogleProfile(profile);
+      if (profile.displayName) setCadNome(profile.displayName);
+      setCadEmail(profile.email);
+      if (profile.photoUrl && !perfilFile) {
+        setPerfilPreview(profile.photoUrl);
+      }
+      setShowSignup(true);
+      setCadStatus({ type: 'ok', text: t('googleConnectedHint') });
+      window.setTimeout(() => {
+        cadTelInputRef.current?.focus();
+      }, 120);
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setEntryError(t('googlePopupClosed'));
+      } else {
+        setEntryError(t('googleAuthError'));
+      }
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const handleDisconnectGoogle = () => {
+    const prevEmail = googleProfile?.email || '';
+    const prevPhoto = googleProfile?.photoUrl || '';
+    setGoogleProfile(null);
+    if (prevEmail && cadEmail === prevEmail) {
+      setCadEmail('');
+    }
+    if (!perfilFile && prevPhoto && perfilPreview === prevPhoto) {
+      setPerfilPreview('');
+    }
+    setCadStatus(null);
+    void signOutGoogle();
+  };
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setCadStatus(null);
 
     const nome = cadNome.trim();
-    const email = cadEmail.trim();
+    const email = (googleProfile?.email || cadEmail).trim();
     const tel = cadTel.trim();
 
     if (!nome) {
@@ -144,12 +257,15 @@ export const EntryView: React.FC<EntryViewProps> = ({
 
       if (perfilFile) {
         fotoPerfilUrl = await uploadFotoVol(perfilFile);
+      } else if (googleProfile?.photoUrl) {
+        fotoPerfilUrl = googleProfile.photoUrl;
       }
       if (docFile) {
         fotoDocUrl = await uploadFotoVol(docFile);
       }
 
       let notas = 'PENDENTE_APROVACAO';
+      if (googleProfile?.email) notas += ' | google_auth:1';
       if (fotoPerfilUrl) notas += ` | foto_perfil:${fotoPerfilUrl}`;
       if (fotoDocUrl) notas += ` | foto_documento:${fotoDocUrl}`;
 
@@ -306,12 +422,26 @@ export const EntryView: React.FC<EntryViewProps> = ({
             </button>
           </form>
 
-          {/* Divider & New Volunteer CTA */}
-          <div className="my-6 flex items-center gap-3 text-xs font-medium text-[#5A6E71]">
+          {/* Divider & Quick Options (Google / Sign up / QR) */}
+          <div className="my-5 flex items-center gap-3 text-xs font-medium text-[#5A6E71]">
             <div className="h-px flex-1 bg-[#E6DDD6]" />
             <span>{t('ouWord')}</span>
             <div className="h-px flex-1 bg-[#E6DDD6]" />
           </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleContinue}
+            disabled={googleLoading}
+            className="mb-3 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#dadce0] bg-white px-5 py-2.5 text-sm font-semibold text-[#1f1f1f] shadow-xs transition-all hover:border-[#c6c9ce] hover:bg-[#f8f9fa] disabled:cursor-not-allowed disabled:opacity-65"
+          >
+            {googleLoading ? (
+              <Loader2 className="h-4.5 w-4.5 shrink-0 animate-spin text-[#006D79]" />
+            ) : (
+              <GoogleLogoIcon />
+            )}
+            <span>{googleLoading ? t('googleConnecting') : t('googleContinueBtn')}</span>
+          </button>
 
           <div className="flex flex-wrap gap-2">
             <button
@@ -367,6 +497,55 @@ export const EntryView: React.FC<EntryViewProps> = ({
                 </button>
               </div>
 
+              {googleProfile ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#9ECBD0] bg-[#E6F3F5]/65 p-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {googleProfile.photoUrl ? (
+                      <img
+                        src={googleProfile.photoUrl}
+                        alt={googleProfile.displayName || googleProfile.email}
+                        referrerPolicy="no-referrer"
+                        className="h-10 w-10 shrink-0 rounded-full border border-[#006D79]/40 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#9ECBD0] bg-white">
+                        <GoogleLogoIcon />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#006D79]">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t('googleVerifiedBadge')}</span>
+                      </p>
+                      <p className="truncate text-xs font-semibold text-[#1E2E2E]">
+                        {googleProfile.email}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDisconnectGoogle}
+                    className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
+                  >
+                    {t('googleSwitchAccount')}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleGoogleContinue}
+                  disabled={googleLoading}
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#dadce0] bg-white px-4 py-2 text-xs font-semibold text-[#1f1f1f] shadow-xs transition-all hover:border-[#c6c9ce] hover:bg-[#f8f9fa] disabled:cursor-not-allowed disabled:opacity-65"
+                >
+                  {googleLoading ? (
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#006D79]" />
+                  ) : (
+                    <GoogleLogoIcon />
+                  )}
+                  <span>{googleLoading ? t('googleConnecting') : t('googleContinueBtn')}</span>
+                </button>
+              )}
+
               <div>
                 <label htmlFor="cadNome" className="mb-1.5 block text-sm font-semibold text-[#1E2E2E]">
                   {t('cadNomeLabel')}
@@ -390,9 +569,14 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     id="cadEmail"
                     type="email"
                     value={cadEmail}
+                    readOnly={Boolean(googleProfile)}
                     onChange={(e) => setCadEmail(e.target.value)}
                     placeholder={t('cadEmailPh')}
-                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none"
+                    className={`min-h-[46px] w-full rounded-xl border px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:outline-none ${
+                      googleProfile
+                        ? 'border-[#9ECBD0] bg-[#E6F3F5]/45'
+                        : 'border-[#E6DDD6] bg-[#FAF6F0]/80 focus:bg-white'
+                    }`}
                   />
                 </div>
 
@@ -401,6 +585,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     {t('cadTelLabel')}
                   </label>
                   <input
+                    ref={cadTelInputRef}
                     id="cadTel"
                     type="tel"
                     value={cadTel}

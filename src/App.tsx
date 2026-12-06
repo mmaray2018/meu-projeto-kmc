@@ -16,6 +16,7 @@ import type { Categoria, ConfigRow, Conteudos, Horario, LangCode, Message, Task,
 import { TRANSLATIONS, type TranslationKeys } from './i18n/translations';
 import { KMC_LOGO_PATH } from './constants/programa';
 import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToLocalSync, subscribeToRealtimeChanges } from './services/supabase';
+import { signOutGoogle } from './services/googleAuth';
 import { lsGet, lsRemove, lsSet } from './utils/storage';
 import { detectGlobalPreferredLanguage } from './utils/localeDetect';
 import { getCachedRealtimeTranslation, requestRealtimeTranslations } from './utils/realtimeTranslate';
@@ -777,13 +778,25 @@ export default function App() {
     knownMsgIdsRef.current = new Set(messages.map((item) => String(item.id)));
   }, [messages]);
 
-  const handleEnterVolunteer = (id: string, nome: string) => {
+  const handleEnterVolunteer = (
+    id: string,
+    nome: string,
+    verifiedVolunteer?: Volunteer
+  ) => {
     if (!id || id.startsWith('nome:')) return;
-    const targetVol = volunteers.find((x) => String(x.id) === String(id)) || null;
+    const targetVol =
+      volunteers.find((x) => String(x.id) === String(id)) ||
+      (verifiedVolunteer && String(verifiedVolunteer.id) === String(id)
+        ? verifiedVolunteer
+        : null);
     if (!targetVol) return;
     if (isPendenteVol(targetVol)) {
       handleEnterPending(String(targetVol.id), targetVol.nome || targetVol.name || nome);
       return;
+    }
+
+    if (!volunteers.some((x) => String(x.id) === String(targetVol.id))) {
+      setVolunteers((prev) => [targetVol, ...prev]);
     }
 
     const verifiedId = String(targetVol.id);
@@ -832,6 +845,7 @@ export default function App() {
 
   const handleSwitchVolunteer = () => {
     void unsubscribeFromWebPush();
+    void signOutGoogle();
     lsRemove('kmc_vol_id');
     lsRemove('kmc_vol_nome');
     lsRemove('kmc_vol_pendente_id');

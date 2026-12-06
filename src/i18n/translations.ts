@@ -116,6 +116,15 @@ export const TRANSLATIONS = {
       'Verificação automática ativa — seu acesso completo abrirá automaticamente assim que a administração aprovar.',
     qrAccessTitle: 'QR Code de Acesso',
     qrAlreadyRegistered: 'Já tenho cadastro — voltar para entrar',
+    googleContinueBtn: 'Continuar com Google / Gmail',
+    googleConnecting: 'Conectando ao Google...',
+    googleConnectedHint:
+      'Conta Google conectada! Confirme seu nome, informe seu WhatsApp e envie para aprovação da administração.',
+    googleVerifiedBadge: 'Verificado via Google',
+    googleSwitchAccount: 'Trocar conta Google',
+    googleAuthError:
+      'Não foi possível conectar com o Google agora. Você pode tentar novamente ou preencher o cadastro abaixo.',
+    googlePopupClosed: 'A janela de login do Google foi fechada antes de concluir.',
   },
   es: {
     hello: '¡Hola,',
@@ -232,6 +241,15 @@ export const TRANSLATIONS = {
       'Verificación automática activa — tu acceso total se abrirá automáticamente en cuanto administración lo apruebe.',
     qrAccessTitle: 'Código QR de Acceso',
     qrAlreadyRegistered: 'Ya tengo registro — volver para entrar',
+    googleContinueBtn: 'Continuar con Google / Gmail',
+    googleConnecting: 'Conectando con Google...',
+    googleConnectedHint:
+      '¡Cuenta de Google conectada! Confirma tu nombre, indica tu WhatsApp y envíalo para aprobación de administración.',
+    googleVerifiedBadge: 'Verificado con Google',
+    googleSwitchAccount: 'Cambiar cuenta de Google',
+    googleAuthError:
+      'No se pudo conectar con Google ahora. Puedes intentarlo de nuevo o completar el registro abajo.',
+    googlePopupClosed: 'La ventana de inicio de sesión de Google se cerró antes de completar.',
   },
   en: {
     hello: 'Hello,',
@@ -348,6 +366,15 @@ export const TRANSLATIONS = {
       'Auto-check active — your full access will open automatically as soon as admin approves.',
     qrAccessTitle: 'Access QR Code',
     qrAlreadyRegistered: 'Already registered — back to sign in',
+    googleContinueBtn: 'Continue with Google / Gmail',
+    googleConnecting: 'Connecting to Google...',
+    googleConnectedHint:
+      'Google account connected! Confirm your name, enter your WhatsApp, and submit for admin approval.',
+    googleVerifiedBadge: 'Verified with Google',
+    googleSwitchAccount: 'Switch Google account',
+    googleAuthError:
+      'Could not connect with Google right now. Please try again or fill in the sign-up form below.',
+    googlePopupClosed: 'The Google sign-in window was closed before completing.',
   },
   ca: {
     hello: 'Hola,',
@@ -464,6 +491,15 @@ export const TRANSLATIONS = {
       'Verificació automàtica activa — el teu accés total s’obrirà automàticament quan l’administració t’aprovi.',
     qrAccessTitle: 'Codi QR d’Accés',
     qrAlreadyRegistered: 'Ja tinc registre — torna per entrar',
+    googleContinueBtn: 'Continua amb Google / Gmail',
+    googleConnecting: 'Connectant amb Google...',
+    googleConnectedHint:
+      'Compte de Google connectat! Confirma el teu nom, indica el teu WhatsApp i envia-ho per a l’aprovació de l’administració.',
+    googleVerifiedBadge: 'Verificat amb Google',
+    googleSwitchAccount: 'Canviar compte de Google',
+    googleAuthError:
+      'No s’ha pogut connectar amb Google ara mateix. Pots tornar-ho a provar o omplir el registre a sota.',
+    googlePopupClosed: 'La finestra d’inici de sessió de Google s’ha tancat abans de completar-se.',
   },
 } as const satisfies Record<LangCode, Record<string, string>>;
 
