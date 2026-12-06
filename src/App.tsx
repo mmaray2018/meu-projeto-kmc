@@ -900,9 +900,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#F6F5F3] text-[#1E2E2E]">
-      {/* Sticky Top Bar (compact 56px, 3-zone contract) */}
-      <header className="sticky top-0 z-30 border-b border-white/15 bg-[#3E7480] text-white pt-safe">
+    <div className="min-h-dvh text-[#1E2E2E]">
+      {/* Sticky Top Bar (compact 56px, frosted glass header) */}
+      <header className="sticky top-0 z-30 border-b border-[#E6DDD6]/90 bg-white/80 backdrop-blur-xl pt-safe">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
           {/* Zone 1: Single-element Brand Wordmark */}
           <a
@@ -917,50 +917,58 @@ export default function App() {
               src={KMC_LOGO_PATH}
               alt="Budisme Kadampa NKT-IKBU Barcelona"
               referrerPolicy="no-referrer"
-              className="h-10 w-10 rounded-lg bg-[#F6F6F6] object-contain p-0.5"
+              className="h-8 w-8 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0] object-contain p-0.5"
             />
-            <span className="font-display text-base font-bold tracking-tight text-white">
+            <span className="font-display text-sm font-bold tracking-tight text-[#1E2E2E]">
               KMC Barcelona
             </span>
           </a>
 
           {/* Zone 2: Concise single-line desktop nav links when dashboard is active */}
           {isDashboardVisible ? (
-            <nav className="hidden items-center gap-6 text-sm font-medium text-white/85 md:flex">
+            <nav className="hidden items-center gap-6 text-sm font-medium text-[#5A6E71] md:flex">
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyCard', 'inicio')}
-                className="shrink-0 cursor-pointer whitespace-nowrap hover:text-white hover:underline"
+                className={`shrink-0 cursor-pointer whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
+                  activeTab === 'inicio' ? 'font-bold text-[#3E7480]' : ''
+                }`}
               >
                 {t('navInicio')}
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyTasks', 'tarefas')}
-                className="shrink-0 cursor-pointer whitespace-nowrap hover:text-white hover:underline"
+                className={`shrink-0 cursor-pointer whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
+                  activeTab === 'tarefas' ? 'font-bold text-[#3E7480]' : ''
+                }`}
               >
                 {t('navTarefas')}
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyHorarios', 'horarios')}
-                className="shrink-0 cursor-pointer whitespace-nowrap hover:text-white hover:underline"
+                className={`shrink-0 cursor-pointer whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
+                  activeTab === 'horarios' ? 'font-bold text-[#3E7480]' : ''
+                }`}
               >
                 {t('navHorarios')}
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyMsgs', 'mensagens')}
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap hover:text-white hover:underline"
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
+                  activeTab === 'mensagens' ? 'font-bold text-[#3E7480]' : ''
+                }`}
               >
                 {unreadCount > 0 ? (
-                  <BellRing className="h-4 w-4 text-[#FAB80E]" />
+                  <BellRing className="h-4 w-4 text-[#B47800]" />
                 ) : (
                   <Bell className="h-4 w-4" />
                 )}
                 <span>{t('navMensagens')}</span>
                 {unreadCount > 0 && (
-                  <span className="font-mono text-xs font-bold text-[#FAB80E] tabular-nums">
+                  <span className="font-mono text-xs font-bold text-[#B47800] tabular-nums">
                     ({unreadCount})
                   </span>
                 )}
@@ -976,9 +984,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSwitchVolunteer}
-                className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-white/15 px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-white/25"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E6DDD6] bg-white px-3 text-xs font-semibold text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-[#3E7480]" />
                 <span>{t('trocar')}</span>
               </button>
             )}
@@ -988,7 +996,7 @@ export default function App() {
 
       {/* Main Content Workspace */}
       <main
-        className={`mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 ${
+        className={`mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-6 ${
           isDashboardVisible ? 'pb-24 md:pb-12' : 'pb-12'
         }`}
       >
@@ -997,7 +1005,7 @@ export default function App() {
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white p-1"
+            className="inline-flex items-center gap-0.5 rounded-xl border border-[#E6DDD6] bg-white/85 p-0.5 backdrop-blur-md"
           >
             {LANG_OPTIONS.map((opt) => {
               const active = lang === opt.code;
@@ -1009,10 +1017,10 @@ export default function App() {
                   aria-label={opt.name}
                   aria-pressed={active}
                   onClick={() => handleSetLang(opt.code)}
-                  className={`flex min-h-[40px] min-w-[46px] cursor-pointer items-center justify-center rounded-lg px-2.5 py-1.5 transition-colors ${
+                  className={`flex h-8 min-w-[38px] cursor-pointer items-center justify-center rounded-lg px-2 transition-all ${
                     active
-                      ? 'bg-[#3E7480] shadow-xs'
-                      : 'hover:bg-[#F6F5F3]'
+                      ? 'bg-[#EBF4F6] ring-1 ring-[#BBD6DC]'
+                      : 'opacity-70 hover:opacity-100'
                   }`}
                 >
                   <FlagIcon code={opt.code} />
@@ -1027,16 +1035,16 @@ export default function App() {
               onClick={handleToggleSound}
               aria-pressed={soundEnabled}
               title={soundEnabled ? t('soundOn') : t('soundOff')}
-              className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-medium backdrop-blur-md transition-colors ${
                 soundEnabled
-                  ? 'border-[#3E7480]/30 bg-[#EAF2F4] text-[#1E2E2E] hover:bg-[#dce9ec]'
-                  : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:bg-[#FFFBF2]'
+                  ? 'border-[#BBD6DC] bg-white/90 text-[#1E2E2E] hover:bg-white'
+                  : 'border-[#E6DDD6] bg-white/75 text-[#5A6E71] hover:bg-white'
               }`}
             >
               {soundEnabled ? (
-                <Volume2 className="h-4 w-4 shrink-0 text-[#3E7480]" />
+                <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#3E7480]" />
               ) : (
-                <VolumeX className="h-4 w-4 shrink-0 text-[#6B7E80]" />
+                <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#5A6E71]" />
               )}
               <span className="hidden sm:inline">
                 {soundEnabled ? t('soundOn') : t('soundOff')}
@@ -1047,9 +1055,11 @@ export default function App() {
               type="button"
               onClick={() => loadAll()}
               disabled={refreshing}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-bold text-[#1E2E2E] transition-colors hover:bg-[#FFFBF2] disabled:opacity-60"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E6DDD6] bg-white/90 px-3.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-md transition-colors hover:border-[#BBD6DC] hover:bg-white disabled:opacity-60"
             >
-              <RefreshCw className={`h-3.5 w-3.5 text-[#3E7480] ${refreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-[#3E7480] ${refreshing ? 'animate-spin' : ''}`}
+              />
               <span>{t('atualizar')}</span>
             </button>
           </div>
@@ -1060,12 +1070,12 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5C98B] bg-[#FFF8E6] px-4 py-3 text-xs text-[#5C4309]"
+            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2]/95 px-4 py-3 text-xs text-[#6B4B00] backdrop-blur-md"
           >
             <div className="flex items-start gap-2.5">
-              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#9A6E08]" />
+              <WifiOff className="mt-0.5 h-4 w-4 shrink-0 text-[#B47800]" />
               <div>
-                <p className="font-bold text-[#1E2E2E]">{t('offlineBannerTitle')}</p>
+                <p className="font-semibold text-[#1E2E2E]">{t('offlineBannerTitle')}</p>
                 <p className="mt-0.5 text-[#5A6E71]">
                   {t('offlineBannerDesc')}
                   {cachedAt
@@ -1084,7 +1094,7 @@ export default function App() {
               </div>
             </div>
             {pendingSyncCount > 0 && (
-              <span className="rounded-lg bg-[#FAB80E]/25 px-2.5 py-1 font-mono text-[11px] font-bold text-[#5C4309] tabular-nums">
+              <span className="font-mono text-[11px] font-semibold text-[#8A6200] tabular-nums">
                 {pendingSyncCount} {t('offlinePendingSync')}
               </span>
             )}
@@ -1096,16 +1106,16 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-5 flex flex-col gap-3 rounded-2xl border-2 border-[#FAB80E] bg-[#FFFBF2] p-4 sm:flex-row sm:items-center sm:justify-between"
+            className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2]/95 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FAB80E]/20 text-[#8A6200]">
-                <BellRing className="h-5 w-5" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#F3D17A] bg-[#FFF3CC] text-[#B47800]">
+                <BellRing className="h-4.5 w-4.5" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#1E2E2E]">{t('newMessageTitle')}</p>
-                <p className="mt-0.5 truncate text-xs text-[#435659]">
-                  <span className="font-semibold">
+                <p className="text-sm font-semibold text-[#1E2E2E]">{t('newMessageTitle')}</p>
+                <p className="mt-0.5 truncate text-xs text-[#5A6E71]">
+                  <span className="font-semibold text-[#1E2E2E]">
                     {newMessageBanner.recipient_name || t('groupFallback')}:{' '}
                   </span>
                   {newMessageBanner.message || newMessageBanner.content || ''}
@@ -1116,7 +1126,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyMsgs', 'mensagens')}
-                className="min-h-[40px] cursor-pointer whitespace-nowrap rounded-xl bg-[#3E7480] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#34636e]"
+                className="kmc-btn-primary h-9 cursor-pointer whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold text-white"
               >
                 {t('viewMessages')}
               </button>
@@ -1124,7 +1134,7 @@ export default function App() {
                 type="button"
                 aria-label={t('dismiss')}
                 onClick={handleSeenMessages}
-                className="flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#5A6E71] hover:bg-[#F6F5F3]"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#5A6E71] hover:bg-[#FAF6F0]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1171,13 +1181,13 @@ export default function App() {
         )}
 
         <footer className="mt-10 border-t border-[#E6DDD6] pt-6 text-center">
-          <blockquote className="mx-auto max-w-xl font-display text-lg font-medium leading-relaxed text-[#1E2E2E] sm:text-xl">
+          <blockquote className="mx-auto max-w-xl font-display text-base font-medium leading-relaxed text-[#1E2E2E] sm:text-lg">
             {t('quoteText')}
           </blockquote>
-          <p className="mt-2.5 text-sm italic text-[#3E7480]">
+          <p className="mt-2.5 text-xs italic text-[#5A6E71]">
             {t('quoteAuthorPrefix')}
           </p>
-          <p className="mt-0.5 text-sm font-bold italic text-[#3E7480]">
+          <p className="mt-0.5 text-xs font-semibold italic text-[#3E7480]">
             {t('quoteAuthorName')}
           </p>
         </footer>
@@ -1187,65 +1197,65 @@ export default function App() {
       {isDashboardVisible && (
         <nav
           aria-label="Mobile Navigation"
-          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E6DDD6] bg-white/95 backdrop-blur-md md:hidden pb-safe"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E6DDD6] bg-white/88 backdrop-blur-xl md:hidden pb-safe"
         >
           <div className="mx-auto grid h-[58px] max-w-md grid-cols-4 items-center px-2">
             <button
               type="button"
               onClick={() => scrollToSection('volMyCard', 'inicio')}
-              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'inicio'
-                  ? 'bg-[#EAF2F4] text-[#3E7480]'
+                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
-              <Home className="h-5 w-5" />
+              <Home className="h-4.5 w-4.5" />
               <span className="truncate">{t('navInicio')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => scrollToSection('volMyTasks', 'tarefas')}
-              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'tarefas'
-                  ? 'bg-[#EAF2F4] text-[#3E7480]'
+                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
-              <CalendarCheck2 className="h-5 w-5" />
+              <CalendarCheck2 className="h-4.5 w-4.5" />
               <span className="truncate">{t('navTarefas')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => scrollToSection('volMyHorarios', 'horarios')}
-              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'horarios'
-                  ? 'bg-[#EAF2F4] text-[#3E7480]'
+                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
-              <Clock className="h-5 w-5" />
+              <Clock className="h-4.5 w-4.5" />
               <span className="truncate">{t('navHorarios')}</span>
             </button>
 
             <button
               type="button"
               onClick={() => scrollToSection('volMyMsgs', 'mensagens')}
-              className={`relative flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-semibold transition-colors ${
+              className={`relative flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'mensagens'
-                  ? 'bg-[#EAF2F4] text-[#3E7480]'
+                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
               <span className="relative inline-flex">
                 {unreadCount > 0 ? (
-                  <BellRing className="h-5 w-5 text-[#B37E00]" />
+                  <BellRing className="h-4.5 w-4.5 text-[#B47800]" />
                 ) : (
-                  <Bell className="h-5 w-5" />
+                  <Bell className="h-4.5 w-4.5" />
                 )}
                 {unreadCount > 0 && (
-                  <span className="absolute -right-2.5 -top-1 font-mono text-[10px] font-bold leading-none text-[#B37E00] tabular-nums">
+                  <span className="absolute -right-2.5 -top-1 font-mono text-[10px] font-bold leading-none text-[#B47800] tabular-nums">
                     {unreadCount}
                   </span>
                 )}

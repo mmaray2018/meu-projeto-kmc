@@ -1787,34 +1787,34 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
   return (
     <div className="space-y-5">
       {/* AI Creation Panel */}
-      <div className="rounded-2xl border border-[#BBD6DC] bg-gradient-to-br from-[#EFF7F9] via-[#FFFBF2] to-[#FDF2F8] p-4 sm:p-5">
+      <div className="kmc-glass rounded-2xl p-4 sm:p-5">
         {aiOnline === false && (
-          <div className="mb-3 flex items-start gap-2 rounded-xl border border-[#FAB80E] bg-[#FFF8E1] p-3 text-xs text-[#6E4D00]">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B37E00]" />
+          <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#FAB80E]" />
             <span>{tx('aiOffline')}</span>
           </div>
         )}
 
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-[#3E7480]">
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span>{tx('title')}</span>
+          <h3 className="flex items-center gap-2 text-base font-semibold text-[#1E2E2E]">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#3E7480]" />
+            <span>{tx('title').replace(/^✨\s*/u, '')}</span>
           </h3>
           <p className="mt-1 text-xs text-[#5A6E71]">{tx('subtitle')}</p>
         </div>
 
-        <label className="mt-3 block text-xs font-bold text-[#1E2E2E]">{tx('step1')}</label>
+        <label className="mt-4 block text-xs font-medium text-[#1E2E2E]">{tx('step1')}</label>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedVolunteer('')}
-            className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+            className={`cursor-pointer rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
               selectedVolunteer === ''
                 ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#EAF2F4]'
+                : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]'
             }`}
           >
-            {tx('detectText')}
+            {tx('detectText').replace(/^✨\s*/u, '')}
           </button>
           {volunteers.map((v) => {
             const name = (v.nome || v.name || '').trim();
@@ -1825,13 +1825,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 key={String(v.id)}
                 type="button"
                 onClick={() => setSelectedVolunteer(name)}
-                className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                className={`cursor-pointer rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
                   active
                     ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                    : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#EAF2F4]'
+                    : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]'
                 }`}
               >
-                👤 {name}
+                {name}
               </button>
             );
           })}
@@ -1840,7 +1840,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         <select
           value={selectedVolunteer}
           onChange={(e) => setSelectedVolunteer(e.target.value)}
-          className="mt-2.5 w-full max-w-sm rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-medium text-[#1E2E2E]"
+          className="mt-2.5 h-9 w-full max-w-sm rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs font-medium text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
         >
           <option value="">{tx('detectTextOpt')}</option>
           {volunteers.map((v) => {
@@ -1855,7 +1855,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#1E2E2E]">
+            <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
               {tx('dayHeaderLabel')}
             </label>
             <input
@@ -1863,23 +1863,23 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               value={dayLabel}
               onChange={(e) => setDayLabel(e.target.value)}
               placeholder={tx('dayHeaderPh')}
-              className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E]"
+              className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-bold text-[#1E2E2E]">
+            <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
               {tx('dateAppLabel')}
             </label>
             <input
               type="date"
               value={dateIso}
               onChange={(e) => setDateIso(e.target.value)}
-              className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E]"
+              className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
 
-        <label className="mt-3 mb-1 block text-xs font-bold text-[#1E2E2E]">{tx('step2')}</label>
+        <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">{tx('step2')}</label>
         <textarea
           value={promptInput}
           onChange={(e) => setPromptInput(e.target.value)}
@@ -1889,20 +1889,20 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               ? `${tx('promptPhSelPrefix')} ${selectedVolunteer}: ${tx('promptPhSelSuffix')}`
               : tx('promptPhAll')
           }
-          className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2.5 text-sm text-[#1E2E2E]"
+          className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
         />
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => void handleToggleVoice()}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold transition-colors ${
+            className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-xs font-medium transition-colors ${
               isRecording
                 ? 'animate-pulse border-red-600 bg-red-600 text-white'
-                : 'border-[#3E7480] bg-white text-[#3E7480] hover:bg-[#EAF2F4]'
+                : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]'
             }`}
           >
-            {isRecording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            {isRecording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5 text-[#3E7480]" />}
             <span>{isRecording ? tx('stopTranscribe') : tx('voiceBtn')}</span>
           </button>
 
@@ -1910,25 +1910,25 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             type="button"
             disabled={isGenerating}
             onClick={() => void handleGenerate()}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
+            className="kmc-btn-primary inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-60"
           >
-            <Sparkles className="h-4 w-4" />
+            <Sparkles className="h-3.5 w-3.5" />
             <span>{isGenerating ? tx('generatingBtn') : tx('generateBtn')}</span>
           </button>
 
           <button
             type="button"
             onClick={handleUseExample}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
           >
-            <Lightbulb className="h-3.5 w-3.5 text-[#B37E00]" />
+            <Lightbulb className="h-3.5 w-3.5 text-[#FAB80E]" />
             <span>{tx('exampleBtn')}</span>
           </button>
         </div>
 
         {status && (
           <div
-            className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
               status.ok
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                 : 'border-red-200 bg-red-50 text-red-900'
@@ -1940,15 +1940,15 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                 type="button"
                 disabled={isGenerating}
                 onClick={() => void handleGenerate()}
-                className="cursor-pointer rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-bold text-red-800 hover:bg-red-100 disabled:opacity-50"
+                className="cursor-pointer rounded-md border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
               >
                 {lang === 'es'
-                  ? '🔄 Reintentar'
+                  ? 'Reintentar'
                   : lang === 'en'
-                  ? '🔄 Retry'
+                  ? 'Retry'
                   : lang === 'ca'
-                  ? '🔄 Reintentar'
-                  : '🔄 Tentar novamente'}
+                  ? 'Reintentar'
+                  : 'Tentar novamente'}
               </button>
             )}
           </div>
@@ -1957,10 +1957,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       {/* Reusable Saved Planning Templates */}
       {planTemplates.length > 0 && (
-        <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
+        <div className="kmc-glass rounded-2xl p-4">
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 className="text-xs font-bold tracking-wide text-[#3E7480] uppercase">
+              <h4 className="text-xs font-semibold tracking-wide text-[#5A6E71] uppercase">
                 {tx('templatesTitle')} ({planTemplates.length})
               </h4>
               <p className="text-xs text-[#5A6E71]">{tx('templatesSubtitle')}</p>
@@ -1970,14 +1970,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
             {planTemplates.map((tpl) => (
               <div
                 key={tpl.id}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 py-1 text-xs"
               >
-                <span className="font-bold text-[#1E2E2E]">{tpl.name}</span>
-                <span className="text-[11px] text-[#5A6E71]">({tpl.steps.length})</span>
+                <span className="font-medium text-[#1E2E2E]">{tpl.name}</span>
+                <span className="font-mono text-[11px] text-[#5A6E71]">({tpl.steps.length})</span>
                 <button
                   type="button"
                   onClick={() => handleApplyTemplate(tpl)}
-                  className="ml-1 cursor-pointer rounded-lg bg-[#3E7480] px-2 py-0.5 text-[11px] font-bold text-white hover:bg-[#315d67]"
+                  className="ml-1 cursor-pointer rounded-lg bg-[#3E7480] px-2 py-0.5 text-[11px] font-medium text-white hover:bg-[#315D67]"
                 >
                   {tx('applyBtn')}
                 </button>
@@ -1985,7 +1985,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   type="button"
                   onClick={() => void handleDeleteTemplate(tpl.id)}
                   title={tx('removeTplTitle')}
-                  className="cursor-pointer rounded-lg px-1 py-0.5 text-[11px] text-red-700 hover:bg-red-50"
+                  className="cursor-pointer rounded p-0.5 text-[#5A6E71] hover:bg-red-50 hover:text-red-600"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1998,10 +1998,10 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       {/* Generated Editable Flowchart Previews */}
       {generatedPlans.length > 0 && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2] p-3.5">
+          <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
             <div>
-              <b className="text-sm text-[#1E2E2E]">
-                🖼️ {generatedPlans.length} {tx('readyPlansMid')} • {totalGeneratedTasks}{' '}
+              <b className="text-sm font-semibold text-[#1E2E2E]">
+                {generatedPlans.length} {tx('readyPlansMid')} · {totalGeneratedTasks}{' '}
                 {tx('readySuffix')}
               </b>
               <p className="text-xs text-[#5A6E71]">{tx('previewSubtitle')}</p>
@@ -2010,16 +2010,16 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               <button
                 type="button"
                 onClick={() => setGeneratedPlans([])}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="h-3.5 w-3.5 text-[#5A6E71]" />
                 <span>{tx('clearPreview')}</span>
               </button>
               <button
                 type="button"
                 disabled={isPublishing}
                 onClick={() => void publishPlansList(generatedPlans)}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#FAB80E] px-4 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#eab00c] disabled:opacity-60"
+                className="kmc-btn-primary inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white disabled:opacity-60"
               >
                 <Rocket className="h-3.5 w-3.5" />
                 <span>
@@ -2038,7 +2038,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               return (
               <div
                 key={`${plan.volunteer}-${pIdx}`}
-                className="flex flex-col rounded-[22px] border border-[#E6DDD6] bg-white p-4 shadow-xs"
+                className="kmc-glass flex flex-col rounded-2xl p-4"
               >
                 <div className="flex items-baseline justify-between gap-2 pb-3">
                   <span
@@ -2170,11 +2170,11 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </div>
                 )}
 
-                <div className="mt-3 flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-3">
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-[#E6DDD6] pt-3">
                   <button
                     type="button"
                     onClick={() => void downloadAiPlanPng(previewExportPlan, previewDayText, lang)}
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                    className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{tx('downloadPng')}</span>
@@ -2195,7 +2195,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         previewDayText
                       )
                     }
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
+                    className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>
@@ -2206,7 +2206,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     type="button"
                     disabled={isPublishing}
                     onClick={() => void publishPlansList([plan])}
-                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#325f69] disabled:opacity-60"
+                    className="kmc-btn-primary inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold whitespace-nowrap text-white disabled:opacity-60"
                   >
                     <Rocket className="h-3.5 w-3.5" />
                     <span>{tx('sendToVol')}</span>
@@ -2221,9 +2221,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
 
       {/* Published Plannings Real-Time Tracker */}
       {publishedPlannings.length > 0 && (
-        <div className="space-y-3 border-t border-dashed border-[#E6DDD6] pt-5">
+        <div className="space-y-3 border-t border-[#E6DDD6] pt-5">
           <div>
-            <h4 className="text-sm font-bold text-[#3E7480]">{tx('sentTitle')}</h4>
+            <h4 className="text-sm font-semibold text-[#1E2E2E]">{tx('sentTitle')}</h4>
             <p className="text-xs text-[#5A6E71]">{tx('sentDesc')}</p>
           </div>
 
@@ -2249,7 +2249,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
               return (
                 <div
                   key={p.id}
-                  className="flex flex-col rounded-[22px] border border-[#E6DDD6] bg-white p-4 shadow-xs"
+                  className="kmc-glass flex flex-col rounded-2xl p-4"
                 >
                   <div className="flex items-baseline justify-between gap-2 pb-1">
                     <span
@@ -2267,7 +2267,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         onClick={() => startEditPublishedPlan(p)}
                         title={tx('editCardTitle')}
                         aria-label={tx('editCardTitle')}
-                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-[#E6DDD6] bg-white text-[#3E7480] hover:border-[#3E7480] hover:bg-[#EAF2F4]"
+                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#3E7480] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
                       >
                         <Pencil className="h-3 w-3" />
                       </button>
@@ -2275,19 +2275,19 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </div>
 
                   {editingPlanId === p.id && (
-                    <div className="mb-2.5 space-y-2 rounded-xl border border-[#BBD6DC] bg-[#F7FAFB] p-2.5 text-xs">
+                    <div className="mb-2.5 space-y-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-2.5 text-xs">
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <input
                           type="text"
                           value={editPlanDay}
                           onChange={(e) => setEditPlanDay(e.target.value)}
                           placeholder={tx('dayPh')}
-                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
                         />
                         <select
                           value={editPlanVol}
                           onChange={(e) => setEditPlanVol(e.target.value)}
-                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
                         >
                           <option value="">{tx('allOpt')}</option>
                           {volunteers.map((v) => {
@@ -2305,7 +2305,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           type="button"
                           disabled={savingEditPlan}
                           onClick={() => void handleSaveEditedPlanHeader(p)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#3E7480] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
+                          className="kmc-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-60"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>{tx('saveChanges')}</span>
@@ -2313,7 +2313,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingPlanId(null)}
-                          className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold text-[#1E2E2E]"
+                          className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E2E2E] hover:bg-[#FAF6F0]"
                         >
                           {tx('cancel')}
                         </button>
@@ -2380,7 +2380,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                               onClick={() => startEditPublishedStep(p, idx, locStep.titulo)}
                               title={tx('editStepTitle')}
                               aria-label={`${tx('editStepTitle')}: ${locStep.titulo}`}
-                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#BBD6DC] bg-white/90 text-[#3E7480] transition-colors hover:border-[#3E7480] hover:bg-[#EAF2F4]"
+                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white/95 text-[#3E7480] transition-colors hover:border-[#BBD6DC] hover:bg-[#EBF4F6]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -2390,34 +2390,34 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                               onClick={() => void handleDeleteSingleStep(p, idx)}
                               title={tx('deleteStepTitle')}
                               aria-label={`${tx('deleteStepTitle')}: ${locStep.titulo}`}
-                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white/90 text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
+                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white/95 text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
 
                           {isEditingStep && (
-                            <div className="mt-2 flex flex-col gap-1.5 rounded-lg border border-white/80 bg-white/95 p-2 sm:flex-row sm:items-center">
+                            <div className="mt-2 flex flex-col gap-1.5 rounded-lg border border-[#E6DDD6] bg-white p-2 sm:flex-row sm:items-center">
                               <input
                                 type="text"
                                 value={editStepHorario}
                                 onChange={(e) => setEditStepHorario(e.target.value)}
                                 placeholder={tx('horarioPh')}
-                                className="w-full rounded-lg border border-[#E6DDD6] bg-white px-2 py-1 text-xs font-bold text-[#1E2E2E] sm:w-28"
+                                className="w-full rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/60 px-2 py-1 text-xs font-semibold text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none sm:w-28"
                               />
                               <input
                                 type="text"
                                 value={editStepTitulo}
                                 onChange={(e) => setEditStepTitulo(e.target.value)}
                                 placeholder={tx('taskTitlePh')}
-                                className="min-w-0 flex-1 rounded-lg border border-[#E6DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1E2E2E]"
+                                className="min-w-0 flex-1 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/60 px-2 py-1 text-xs font-semibold text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                               />
                               <div className="flex shrink-0 items-center gap-1">
                                 <button
                                   type="button"
                                   disabled={savingEditStep || !editStepTitulo.trim()}
                                   onClick={() => void handleSaveEditedStep(p, idx)}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#3E7480] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-55"
+                                  className="kmc-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-55"
                                 >
                                   <Check className="h-3.5 w-3.5" />
                                   <span>{tx('saveChanges')}</span>
@@ -2438,13 +2438,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   </div>
 
                   {clonePlanId === p.id && (
-                    <div className="mt-3 space-y-2 rounded-xl border border-[#BBD6DC] bg-[#F7FAFB] p-3 text-xs">
-                      <div className="font-bold text-[#3E7480]">{tx('cloneTitle')}</div>
+                    <div className="mt-3 space-y-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-3 text-xs">
+                      <div className="font-semibold text-[#3E7480]">{tx('cloneTitle')}</div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <select
                           value={cloneTargetVol}
                           onChange={(e) => setCloneTargetVol(e.target.value)}
-                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs text-[#1E2E2E]"
                         >
                           <option value="">{tx('allOpt')}</option>
                           {volunteers.map((v) => {
@@ -2461,13 +2461,13 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           value={cloneDayLabel}
                           onChange={(e) => setCloneDayLabel(e.target.value)}
                           placeholder={tx('dayPh')}
-                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs text-[#1E2E2E]"
                         />
                         <input
                           type="date"
                           value={cloneDateIso}
                           onChange={(e) => setCloneDateIso(e.target.value)}
-                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-1.5 text-xs text-[#1E2E2E]"
                         />
                       </div>
                       <div className="flex gap-2">
@@ -2475,14 +2475,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                           type="button"
                           disabled={isPublishing}
                           onClick={() => void handleConfirmClone(p)}
-                          className="cursor-pointer rounded-lg bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
+                          className="kmc-btn-primary cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
                         >
                           {tx('createCopy')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setClonePlanId(null)}
-                          className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                          className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E2E2E] hover:bg-[#FAF6F0]"
                         >
                           {tx('cancel')}
                         </button>
@@ -2491,25 +2491,25 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                   )}
 
                   {saveTplPlanId === p.id && (
-                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#F3D17A] bg-[#FFFBF2] p-2.5 text-xs">
+                    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-2.5 text-xs">
                       <input
                         type="text"
                         value={tplNameInput}
                         onChange={(e) => setTplNameInput(e.target.value)}
                         placeholder={tx('tplNamePh')}
-                        className="min-w-[160px] flex-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs"
+                        className="min-w-[160px] flex-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs text-[#1E2E2E]"
                       />
                       <button
                         type="button"
                         onClick={() => void handleConfirmSaveTemplate(p)}
-                        className="cursor-pointer rounded-lg bg-[#FAB80E] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                        className="kmc-btn-primary cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold text-white"
                       >
                         {tx('save')}
                       </button>
                       <button
                         type="button"
                         onClick={() => setSaveTplPlanId(null)}
-                        className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                        className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1E2E2E] hover:bg-[#FAF6F0]"
                       >
                         {tx('cancel')}
                       </button>
@@ -2535,7 +2535,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                               const ph = findVolunteerPhone(p.volunteer || '');
                               if (ph) markWhatsAppContacted(ph);
                             }}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#15803D]"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#15803D]"
                           >
                             <MessageCircle className="h-3 w-3" />
                             <span>{tx('openWhatsapp')}</span>
@@ -2558,7 +2558,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                                 value={waShareNotice.cdnUrl}
                                 onFocus={(e) => e.currentTarget.select()}
                                 onClick={(e) => e.currentTarget.select()}
-                                className="w-full rounded border border-[#E6DDD6] bg-[#F7FAFB] px-2 py-1 font-mono text-[10px] text-[#1E2E2E]"
+                                className="w-full rounded border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2 py-1 font-mono text-[10px] text-[#1E2E2E]"
                               />
                             )}
                           </div>
@@ -2567,7 +2567,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     </div>
                   )}
 
-                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-dashed border-[#E6DDD6] pt-3">
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-[#E6DDD6] pt-3">
                     <button
                       type="button"
                       disabled={sharingWaKey === p.id}
@@ -2581,7 +2581,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         void handleSendPlanWhatsApp(p.id, localizedPlan, localizedDay || undefined)
                       }
                       title={tx('whatsappTitle')}
-                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 py-1.5 text-xs font-bold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
+                      className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#15803D] disabled:opacity-60"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
                       <span>{sharingWaKey === p.id ? tx('preparing') : 'WhatsApp'}</span>
@@ -2591,7 +2591,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       onClick={() =>
                         void downloadAiPlanPng(localizedPlan, localizedDay || undefined, lang)
                       }
-                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:bg-[#FFFBF2]"
+                      className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>PNG</span>
@@ -2599,7 +2599,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenClone(p)}
-                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
+                      className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
                     >
                       <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
                       <span>{tx('duplicateBtn')}</span>
@@ -2607,9 +2607,9 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenSaveTemplate(p)}
-                      className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
+                      className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
                     >
-                      <BookmarkPlus className="h-3.5 w-3.5 text-[#B37E00]" />
+                      <BookmarkPlus className="h-3.5 w-3.5 text-[#FAB80E]" />
                       <span>{tx('templateBtn')}</span>
                     </button>
                     {confirmDelPlanId === p.id ? (
@@ -2617,14 +2617,14 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleDeletePublishedPlan(p.id)}
-                          className="min-h-[38px] cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold whitespace-nowrap text-red-800"
+                          className="h-8 cursor-pointer rounded-xl bg-red-600 px-3 text-xs font-semibold whitespace-nowrap text-white"
                         >
                           {tx('confirmBtn')}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDelPlanId(null)}
-                          className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#1E2E2E]"
+                          className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E]"
                         >
                           {tx('noBtn')}
                         </button>
@@ -2633,7 +2633,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setConfirmDelPlanId(p.id)}
-                        className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800 hover:bg-red-100"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

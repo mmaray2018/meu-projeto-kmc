@@ -100,10 +100,10 @@ function getProgFromConteudos(conteudos: Conteudos): ProgramaSemanal {
 function getCellClass(txt: string): string {
   const s = (txt || '').trim().toLowerCase();
   if (s.startsWith('comida') || s.startsWith('cena')) {
-    return 'bg-[#EAEAEA] font-bold italic text-[#1E2E2E]';
+    return 'bg-[#EFECE6] font-bold italic text-[#1E2E2E]';
   }
   if (s.includes('pfm') || (s.includes('19.30h') && s.includes('pf'))) {
-    return 'bg-[#666666] font-bold text-white';
+    return 'bg-[#2B4649] font-bold text-white';
   }
   if (s === 'esteve' || s === 'joaquin' || s === 'nacho') {
     return 'bg-white font-extrabold text-[#1E2E2E]';
@@ -183,14 +183,14 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DDD6] border-l-4 border-l-[#31B9B0] bg-gradient-to-br from-white to-[#EFFBFB] p-4">
+    <div className="space-y-5">
+      <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#99F6E4] bg-[#EFFBFB] text-[#0F766E]">
-            <Calendar className="h-5 w-5" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]">
+            <Calendar className="h-4.5 w-4.5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-[#1E2E2E]">{pt.title}</h2>
+            <h2 className="text-base font-semibold text-[#1E2E2E]">{pt.title}</h2>
             <p className="text-xs text-[#5A6E71]">{pt.subtitle}</p>
           </div>
         </div>
@@ -198,16 +198,16 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5 text-[#5A6E71]" />
             <span>{pt.resetBtn}</span>
           </button>
           <button
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
+            className="kmc-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" />
             <span>{saving ? pt.savingBtn : pt.saveBtn}</span>
@@ -215,8 +215,10 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5">
-        <h3 className="text-base font-bold text-[#3E7480]">{pt.tableTitle}</h3>
+      <div className="kmc-glass rounded-2xl p-4 sm:p-5">
+        <h3 className="text-sm font-semibold text-[#1E2E2E]">
+          {pt.tableTitle.replace(/^📅\s*/u, '')}
+        </h3>
         <p className="mt-1 text-xs text-[#5A6E71]">{pt.tableHint}</p>
 
         <div className="mt-3 overflow-x-auto rounded-xl border border-[#E6DDD6]">
@@ -226,19 +228,19 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
                 {progData.headers.map((h, ci) => (
                   <th
                     key={ci}
-                    className="border border-white bg-[#555555] px-1.5 py-2 align-top text-white"
+                    className="border border-white/20 bg-gradient-to-b from-[#23464E] to-[#3E7480] px-1.5 py-2 align-top text-white"
                   >
                     <input
                       type="text"
                       value={h.dia}
                       onChange={(e) => updateHeader(ci, 'dia', e.target.value)}
-                      className="w-full bg-transparent text-center text-xs font-extrabold text-white uppercase focus:bg-white/20 focus:outline-none"
+                      className="w-full bg-transparent text-center text-xs font-semibold text-white uppercase focus:bg-white/20 focus:outline-none"
                     />
                     <input
                       type="text"
                       value={h.data}
                       onChange={(e) => updateHeader(ci, 'data', e.target.value)}
-                      className="mt-0.5 w-full bg-transparent text-center text-[11px] font-semibold text-white/90 focus:bg-white/20 focus:outline-none"
+                      className="mt-0.5 w-full bg-transparent text-center font-mono text-[11px] font-medium text-white/85 focus:bg-white/20 focus:outline-none"
                     />
                   </th>
                 ))}
@@ -250,13 +252,13 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
                   {row.map((cell, ci) => (
                     <td
                       key={ci}
-                      className={`border border-[#DCDCDC] p-1 align-middle ${getCellClass(cell)}`}
+                      className={`border border-[#E6DDD6] p-1 align-middle ${getCellClass(cell)}`}
                     >
                       <textarea
                         rows={Math.max(1, (cell || '').split('\n').length)}
                         value={cell}
                         onChange={(e) => updateCell(ri, ci, e.target.value)}
-                        className="w-full resize-none bg-transparent text-center text-xs leading-snug focus:bg-[#EAF2F4]/60 focus:text-[#1E2E2E] focus:outline-none"
+                        className="w-full resize-none bg-transparent text-center text-xs leading-snug focus:bg-[#EBF4F6]/60 focus:text-[#1E2E2E] focus:outline-none"
                       />
                     </td>
                   ))}
@@ -268,7 +270,7 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
 
         {status && (
           <div
-            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+            className={`mt-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium ${
               status.ok
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                 : 'border-red-200 bg-red-50 text-red-900'

@@ -159,17 +159,17 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
   };
 
   return (
-    <div className="min-h-dvh bg-[#F6F5F3] text-[#1E2E2E]">
-      <header className="border-b border-white/15 bg-[#3E7480] text-white">
+    <div className="min-h-dvh text-[#1E2E2E]">
+      <header className="sticky top-0 z-30 border-b border-[#E6DDD6]/90 bg-white/80 backdrop-blur-xl pt-safe">
         <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <img
               src={KMC_LOGO_PATH}
               alt="Budisme Kadampa NKT-IKBU Barcelona"
               referrerPolicy="no-referrer"
-              className="h-9 w-9 rounded-lg bg-[#F6F6F6] object-contain p-0.5"
+              className="h-8 w-8 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0] object-contain p-0.5"
             />
-            <span className="font-display text-base font-bold tracking-tight">
+            <span className="font-display text-sm font-bold tracking-tight text-[#1E2E2E]">
               KMC Barcelona
             </span>
           </div>
@@ -177,7 +177,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
           <div
             role="group"
             aria-label="Language"
-            className="inline-flex items-center gap-1 rounded-xl bg-white/10 p-1"
+            className="inline-flex items-center gap-0.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 p-0.5"
           >
             {LANG_OPTIONS.map((opt) => {
               const active = lang === opt.code;
@@ -189,8 +189,10 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                   aria-label={opt.name}
                   aria-pressed={active}
                   onClick={() => onSetLang(opt.code)}
-                  className={`flex h-8 min-w-[34px] cursor-pointer items-center justify-center rounded-lg px-2 transition-colors ${
-                    active ? 'bg-[#FAB80E] shadow-xs' : 'hover:bg-white/15'
+                  className={`flex h-7 min-w-[32px] cursor-pointer items-center justify-center rounded-md px-1.5 transition-all ${
+                    active
+                      ? 'bg-white shadow-xs ring-1 ring-[#BBD6DC]'
+                      : 'opacity-70 hover:opacity-100'
                   }`}
                 >
                   <FlagIcon code={opt.code} />
@@ -201,31 +203,47 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6 sm:py-12">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <img
-            src={KMC_LOGO_PATH}
-            alt="Budisme Kadampa NKT-IKBU Barcelona"
-            referrerPolicy="no-referrer"
-            className="mb-4 h-24 w-24 rounded-2xl border border-[#E6DDD6] bg-[#F6F6F6] object-contain p-1"
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
+        {/* Immersive Spatial Hero Emblem */}
+        <div className="kmc-command-surface relative mb-6 overflow-hidden rounded-2xl border border-[#3E7480]/30 px-6 py-8 text-center text-white">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FAB80E]/15 blur-2xl"
           />
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1E2E2E] sm:text-3xl">
-            {txt.title}
-          </h1>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-14 -left-10 h-44 w-44 rounded-full bg-[#68B4C4]/20 blur-2xl"
+          />
+          <div className="relative flex flex-col items-center">
+            <div className="mb-4 rounded-2xl border border-white/20 bg-white/95 p-2 shadow-[0_12px_30px_-10px_rgba(0,0,0,0.4)] ring-1 ring-[#FAB80E]/40">
+              <img
+                src={KMC_LOGO_PATH}
+                alt="Budisme Kadampa NKT-IKBU Barcelona"
+                referrerPolicy="no-referrer"
+                className="h-16 w-16 rounded-xl object-contain sm:h-20 sm:w-20"
+              />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              {txt.title}
+            </h1>
+            <div className="mt-2.5 h-0.5 w-16 rounded-full bg-gradient-to-r from-transparent via-[#FAB80E] to-transparent" />
+          </div>
         </div>
 
         {/* 1st: Admin Panel, 2nd: Volunteer Area */}
         <div className="space-y-4">
           <section
             aria-label={txt.adminTitle}
-            className="rounded-2xl border-2 border-[#3E7480] bg-white p-5 shadow-xs sm:p-6"
+            className="kmc-glass kmc-glass-hover rounded-2xl p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#3E7480] uppercase">
-                <ShieldCheck className="h-4 w-4" />
+              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#3E7480]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                </span>
                 <span>{txt.adminTag}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6E71]">
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#5A6E71] tabular-nums">
                 <Users className="h-3.5 w-3.5 text-[#3E7480]" />
                 <span>
                   {activeVolunteersCount} {txt.activeVols}
@@ -236,15 +254,15 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
               </span>
             </div>
 
-            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-xl font-extrabold text-[#1E2E2E]">{txt.adminTitle}</h2>
+                <h2 className="text-lg font-bold text-[#1E2E2E]">{txt.adminTitle}</h2>
                 <p className="mt-1 text-sm text-[#5A6E71]">{txt.adminDesc}</p>
               </div>
               <button
                 type="button"
                 onClick={onEnterAdmin}
-                className="flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3E7480] px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[#315d67]"
+                className="kmc-btn-primary flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
               >
                 <span>{txt.adminBtn}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -254,23 +272,25 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
 
           <section
             aria-label={txt.volTitle}
-            className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-5 sm:p-6"
+            className="kmc-glass kmc-glass-hover rounded-2xl p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#8A6200] uppercase">
-                <UserCheck className="h-4 w-4" />
+              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#9A6700]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#F3D17A] bg-[#FFF8E1] text-[#B47800]">
+                  <UserCheck className="h-3.5 w-3.5" />
+                </span>
                 <span>{txt.volTag}</span>
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => void handleCopyVolLink()}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#3E7480]"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-white"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-700" />
-                      <span className="text-emerald-800">{txt.copiedLink}</span>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="text-emerald-700">{txt.copiedLink}</span>
                     </>
                   ) : (
                     <>
@@ -283,9 +303,9 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                   href={waVolShareUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-900 transition-colors hover:bg-emerald-100"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-emerald-200 hover:bg-emerald-50"
                 >
-                  <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                   <span>{txt.sendWa}</span>
                 </a>
               </div>
@@ -297,22 +317,22 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                 value={volLinkUrl}
                 onFocus={(e) => e.currentTarget.select()}
                 onClick={(e) => e.currentTarget.select()}
-                className="mt-2 w-full rounded-lg border border-[#E6DDD6] bg-[#F6F5F3] px-2.5 py-1.5 font-mono text-xs text-[#1E2E2E]"
+                className="mt-2.5 w-full rounded-lg border border-[#E6DDD6] bg-[#FAF6F0] px-2.5 py-1.5 font-mono text-xs text-[#1E2E2E]"
               />
             )}
 
-            <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <h2 className="text-xl font-extrabold text-[#1E2E2E]">{txt.volTitle}</h2>
+                <h2 className="text-lg font-bold text-[#1E2E2E]">{txt.volTitle}</h2>
                 <p className="mt-1 text-sm text-[#5A6E71]">{txt.volDesc}</p>
               </div>
               <button
                 type="button"
                 onClick={onEnterVolunteer}
-                className="flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FAB80E] px-5 py-2.5 text-sm font-bold text-[#1E2E2E] transition-colors hover:bg-[#e5a80b]"
+                className="flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#1E2E2E] bg-[#1E2E2E] px-5 text-sm font-semibold text-white shadow-[0_6px_16px_-6px_rgba(30,46,46,0.45)] transition-all hover:bg-[#132020] active:scale-[0.985]"
               >
                 <span>{txt.volBtn}</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 text-[#FAB80E]" />
               </button>
             </div>
           </section>
@@ -322,9 +342,9 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
           <blockquote className="mx-auto max-w-xl font-display text-base font-medium leading-relaxed text-[#1E2E2E] sm:text-lg">
             {TRANSLATIONS[lang]?.quoteText ?? TRANSLATIONS.pt.quoteText}
           </blockquote>
-          <p className="mt-2 text-xs italic text-[#3E7480]">
+          <p className="mt-2 text-xs italic text-[#5A6E71]">
             {TRANSLATIONS[lang]?.quoteAuthorPrefix ?? TRANSLATIONS.pt.quoteAuthorPrefix} ·{' '}
-            <span className="font-bold">
+            <span className="font-semibold text-[#3E7480]">
               {TRANSLATIONS[lang]?.quoteAuthorName ?? TRANSLATIONS.pt.quoteAuthorName}
             </span>
           </p>

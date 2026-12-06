@@ -217,7 +217,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   if (!volunteer) {
     return (
-      <div className="rounded-2xl border border-[#E6DDD6] bg-white p-6 text-sm text-[#5A6E71]">
+      <div className="kmc-glass rounded-2xl p-6 text-sm text-[#5A6E71]">
         {t('loadingData')}
       </div>
     );
@@ -321,17 +321,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
       {/* Left / Main Column */}
       <div className="space-y-5 lg:col-span-8">
-        {/* Volunteer Summary Card */}
+        {/* Volunteer Spatial Command Summary Card */}
         <section
           id="volMyCard"
-          className="scroll-mt-20 rounded-2xl border border-[#E6DDD6] bg-white p-5 sm:p-6"
+          className="kmc-command-surface scroll-mt-20 relative overflow-hidden rounded-2xl border border-[#3E7480]/40 p-5 text-white sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#FAB80E]/15 blur-2xl"
+          />
+          <div className="relative flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-[#3E7480]">
+              <p className="text-xs font-semibold tracking-wide text-[#F3D17A]">
                 {volunteer.funcao || t('volunteerRoleFallback')}
               </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#1E2E2E]">
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
                 {t('hello')} {nome}
               </h1>
             </div>
@@ -341,16 +345,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   disabled={pushBusy}
                   onClick={() => void handleTogglePush()}
-                  className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors disabled:opacity-60 ${
+                  className={`inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold backdrop-blur-md transition-all disabled:opacity-60 ${
                     pushState.subscribed
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-                      : 'border-[#3E7480]/30 bg-[#EAF2F4] text-[#1E2E2E] hover:bg-[#dce9ec]'
+                      ? 'border-emerald-300/40 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
+                      : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                   }`}
                 >
                   {pushState.subscribed ? (
-                    <BellRing className="h-3.5 w-3.5 text-emerald-700" />
+                    <BellRing className="h-3.5 w-3.5 text-emerald-300" />
                   ) : (
-                    <BellPlus className="h-3.5 w-3.5 text-[#3E7480]" />
+                    <BellPlus className="h-3.5 w-3.5 text-[#FAB80E]" />
                   )}
                   <span>
                     {pushState.subscribed ? t('pushActiveBtn') : t('pushEnableBtn')}
@@ -361,9 +365,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => (noteOpen ? setNoteOpen(false) : openNoteComposer(''))}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] transition-colors hover:border-[#3E7480] hover:bg-[#EAF2F4]/60"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white backdrop-blur-md transition-all hover:bg-white/20"
                 >
-                  <MessageSquarePlus className="h-3.5 w-3.5 text-[#3E7480]" />
+                  <MessageSquarePlus className="h-3.5 w-3.5 text-[#FAB80E]" />
                   <span>{t('sendNoteBtn')}</span>
                 </button>
               )}
@@ -371,37 +375,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           {contactParts.length > 0 && (
-            <p className="mt-1.5 text-sm text-[#5A6E71]">{contactParts.join(' · ')}</p>
+            <p className="relative mt-1.5 text-sm text-white/75">{contactParts.join(' · ')}</p>
           )}
 
           {!pushState.supported && pushState.isIOSNeedsInstall && (
-            <p className="mt-2 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] px-3 py-2 text-xs text-[#3E7480]">
+            <p className="relative mt-2.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs text-white/90">
               {t('pushIosHint')}
             </p>
           )}
 
-          <div className="mt-5">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#EFECE8]">
+          <div className="relative mt-5">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#3E7480] to-[#FAB80E] transition-[width] duration-300"
+                className="kmc-progress-fill h-full rounded-full transition-[width] duration-300"
                 style={{ width: `${perc}%` }}
               />
             </div>
-            <div className="mt-2 flex items-center justify-between text-xs font-medium text-[#5A6E71] tabular-nums">
+            <div className="mt-2 flex items-center justify-between text-xs font-medium text-white/80 tabular-nums">
               <span>
                 {feitas}/{minhas.length} {t('tasksWord')}
               </span>
-              <span className="font-mono font-semibold text-[#1E2E2E]">{perc}%</span>
+              <span className="font-mono font-semibold text-[#FAB80E]">{perc}%</span>
             </div>
           </div>
 
           {pushFeedback && (
             <div
               role="status"
-              className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+              className={`relative mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
                 pushFeedback.ok
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-amber-200 bg-amber-50 text-amber-900'
+                  ? 'border-emerald-300/40 bg-emerald-950/60 text-emerald-100'
+                  : 'border-[#F3D17A]/50 bg-amber-950/60 text-amber-100'
               }`}
             >
               {pushFeedback.text}
@@ -411,10 +415,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {noteFeedback && (
             <div
               role="status"
-              className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+              className={`relative mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
                 noteFeedback.ok
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                  : 'border-red-200 bg-red-50 text-red-900'
+                  ? 'border-emerald-300/40 bg-emerald-950/60 text-emerald-100'
+                  : 'border-red-300/40 bg-red-950/60 text-red-100'
               }`}
             >
               {noteFeedback.text}
@@ -424,7 +428,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {noteOpen && onSendNote && (
             <form
               onSubmit={(e) => void handleSubmitNote(e)}
-              className="mt-4 space-y-2.5 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-3.5"
+              className="relative mt-4 space-y-2.5 rounded-xl border border-[#E6DDD6] bg-white/95 p-4 text-[#1E2E2E] shadow-lg"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#1E2E2E]">
@@ -435,7 +439,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   onClick={() => setNoteOpen(false)}
                   aria-label={t('dismiss')}
-                  className="cursor-pointer rounded-lg p-1 text-[#5A6E71] hover:bg-white"
+                  className="cursor-pointer rounded-md p-1 text-[#5A6E71] hover:bg-[#FAF6F0] hover:text-[#1E2E2E]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -448,7 +452,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() =>
                       setNoteText((prev) => (prev.trim() ? `${prev.trim()} — ${chip}` : chip))
                     }
-                    className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#3E7480] hover:border-[#3E7480]"
+                    className="cursor-pointer rounded-lg border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 py-1 text-[11px] font-semibold text-[#3E7480] hover:bg-[#dcecef]"
                   >
                     {chip}
                   </button>
@@ -459,12 +463,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 placeholder={t('notePlaceholder')}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0] px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={sendingNote || !noteText.trim()}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#3E7480] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-55"
+                className="kmc-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-55"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>{sendingNote ? t('marking') : t('sendNoteSubmit')}</span>
@@ -477,7 +481,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {taskSuccess && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+            className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 p-3 text-sm text-emerald-900 backdrop-blur-sm"
           >
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
             <span>{taskSuccess}</span>
@@ -487,7 +491,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {taskError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/90 p-3 text-sm text-red-900 backdrop-blur-sm"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
             <span>{taskError}</span>
@@ -511,19 +515,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {(nonAiTasks.length > 0 || !hasAiPlannings) && (
           <section
             id={!hasAiPlannings || nonAiTasks.length > 0 ? 'volMyTasks' : undefined}
-            className="scroll-mt-20 rounded-2xl border border-[#E6DDD6] bg-white p-5 sm:p-6"
+            className="kmc-glass scroll-mt-20 rounded-2xl p-5 sm:p-6"
           >
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EAF2F4]">
-                <Sparkles className="h-5 w-5 text-[#3E7480]" />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#BBD6DC] bg-[#EBF4F6]">
+                <Sparkles className="h-4 w-4 text-[#3E7480]" />
               </div>
-              <h2 className="text-lg font-bold text-[#1E2E2E]">{t('atividadesTitle')}</h2>
+              <h2 className="text-base font-bold text-[#1E2E2E]">{t('atividadesTitle')}</h2>
             </div>
 
             {nonAiTasks.length === 0 ? (
-              <p className="mt-3 text-sm text-[#6B7E80]">{t('noTasks')}</p>
+              <p className="mt-3 text-sm text-[#5A6E71]">{t('noTasks')}</p>
             ) : (
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-4 divide-y divide-[#E6DDD6]/75 rounded-xl border border-[#E6DDD6] bg-white/75">
                 {nonAiTasks.map((tk) => {
                   const feita = tk.status === 'concluida' || tk.concluida === true;
                   const isBusy = busyTaskId === String(tk.id);
@@ -538,33 +542,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   return (
                     <li
                       key={String(tk.id)}
-                      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 transition-colors ${
-                        feita
-                          ? 'border-emerald-200 bg-emerald-50/70'
-                          : 'border-[#E6DDD6] bg-[#FFFBF2]'
-                      }`}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[#FAF6F0]/75"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {displayCat && (
-                            <span className="rounded-md bg-[#EAF2F4] px-2 py-0.5 text-[11px] font-bold text-[#3E7480]">
-                              {displayCat}
-                            </span>
-                          )}
-                          {(tk.data_limite || tk.data) && (
-                            <span className="font-mono text-[11px] text-[#5A6E71]">
-                              {tk.data_limite || tk.data}
-                            </span>
-                          )}
-                          {horarioLabel && (
-                            <span className="font-mono text-[11px] font-semibold text-[#3E7480]">
-                              {horarioLabel}
-                            </span>
-                          )}
+                        <div className="text-xs text-[#5A6E71] tabular-nums">
+                          {[displayCat, tk.data_limite || tk.data, horarioLabel]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </div>
                         <p
-                          className={`mt-1 text-sm font-bold text-[#1E2E2E] ${
-                            feita ? 'line-through opacity-65' : ''
+                          className={`mt-0.5 text-sm font-semibold text-[#1E2E2E] ${
+                            feita ? 'line-through opacity-55' : ''
                           }`}
                         >
                           {displayTitle}
@@ -578,7 +566,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openNoteComposer(displayTitle)}
-                            className="min-h-[40px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#5A6E71] hover:border-[#3E7480] hover:text-[#1E2E2E]"
+                            className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#5A6E71] transition-colors hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
                           >
                             {t('addTaskNoteBtn')}
                           </button>
@@ -587,10 +575,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleToggleTask(tk.id, !feita)}
-                          className={`min-h-[40px] shrink-0 cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold transition-colors disabled:opacity-55 ${
+                          className={`h-9 shrink-0 cursor-pointer rounded-xl px-3.5 text-xs font-semibold transition-all disabled:opacity-55 ${
                             feita
-                              ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
-                              : 'bg-[#FAB80E] text-[#1E2E2E] hover:bg-[#e5a80b]'
+                              ? 'border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#BBD6DC] hover:text-[#1E2E2E]'
+                              : 'kmc-btn-primary text-white'
                           }`}
                         >
                           {isBusy ? t('marking') : feita ? t('reopen') : t('markDone')}
@@ -613,24 +601,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Timetables */}
         <section
           id="volMyHorarios"
-          className="scroll-mt-20 rounded-2xl border border-[#E6DDD6] bg-white p-5 sm:p-6"
+          className="kmc-glass scroll-mt-20 rounded-2xl p-5"
         >
           <div className="mb-3 flex items-center gap-2.5">
-            <Clock className="h-5 w-5 shrink-0 text-[#3E7480]" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#BBD6DC] bg-[#EBF4F6]">
+              <Clock className="h-4 w-4 text-[#3E7480]" />
+            </div>
             <div>
-              <h2 className="text-lg font-bold text-[#1E2E2E]">{t('horariosTitle')}</h2>
+              <h2 className="text-base font-bold text-[#1E2E2E]">{t('horariosTitle')}</h2>
               {conteudos.horarios_subtitle && (
-                <p className="text-xs font-medium text-[#5A6E71]">
-                  {conteudos.horarios_subtitle}
-                </p>
+                <p className="text-xs text-[#5A6E71]">{conteudos.horarios_subtitle}</p>
               )}
             </div>
           </div>
 
           {meusHorarios.length === 0 ? (
-            <p className="py-2 text-sm text-[#6B7E80]">{t('noHor')}</p>
+            <p className="py-2 text-sm text-[#5A6E71]">{t('noHor')}</p>
           ) : (
-            <ul className="divide-y divide-[#E6DDD6]">
+            <ul className="divide-y divide-[#E6DDD6]/75">
               {meusHorarios.map((h) => {
                 const timeRange =
                   h.hora_inicio || h.hora_fim
@@ -638,8 +626,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     : '';
                 const parts = [h.dia_semana || '', timeRange].filter(Boolean);
                 return (
-                  <li key={String(h.id)} className="py-3 first:pt-1 last:pb-1">
-                    <div className="text-sm font-bold text-[#1E2E2E]">{h.titulo}</div>
+                  <li key={String(h.id)} className="py-2.5 first:pt-1 last:pb-1">
+                    <div className="text-sm font-semibold text-[#1E2E2E]">{h.titulo}</div>
                     {parts.length > 0 && (
                       <div className="mt-0.5 font-mono text-xs text-[#5A6E71] tabular-nums">
                         {parts.join(' · ')}
@@ -656,43 +644,51 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <section
           id="volMyMsgs"
           onClick={unreadCount > 0 ? onSeenMessages : undefined}
-          className="scroll-mt-20 rounded-2xl border border-[#E6DDD6] bg-white p-5 sm:p-6"
+          className="kmc-glass scroll-mt-20 rounded-2xl p-5"
         >
           <div className="mb-3 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
-              {unreadCount > 0 ? (
-                <BellRing className="h-5 w-5 shrink-0 text-[#B37E00]" />
-              ) : (
-                <Bell className="h-5 w-5 shrink-0 text-[#3E7480]" />
-              )}
-              <h2 className="text-lg font-bold text-[#1E2E2E]">{t('mensagensTitle')}</h2>
+              <div
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                  unreadCount > 0
+                    ? 'border-[#F3D17A] bg-[#FFF8E1] text-[#B47800]'
+                    : 'border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]'
+                }`}
+              >
+                {unreadCount > 0 ? (
+                  <BellRing className="h-4 w-4" />
+                ) : (
+                  <Bell className="h-4 w-4" />
+                )}
+              </div>
+              <h2 className="text-base font-bold text-[#1E2E2E]">{t('mensagensTitle')}</h2>
             </div>
             {unreadCount > 0 && (
-              <span className="font-mono text-xs font-bold text-[#B37E00] tabular-nums">
+              <span className="font-mono text-xs font-bold text-[#B47800] tabular-nums">
                 +{unreadCount}
               </span>
             )}
           </div>
 
           {minhasMsgs.length === 0 ? (
-            <p className="py-2 text-sm text-[#6B7E80]">{t('noMsg')}</p>
+            <p className="py-2 text-sm text-[#5A6E71]">{t('noMsg')}</p>
           ) : (
-            <ul className="divide-y divide-[#E6DDD6]">
+            <ul className="divide-y divide-[#E6DDD6]/75">
               {minhasMsgs.slice(0, 10).map((m) => (
-                <li key={String(m.id)} className="py-3 first:pt-1 last:pb-1">
+                <li key={String(m.id)} className="py-2.5 first:pt-1 last:pb-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                    <span className="font-bold text-[#1E2E2E]">
+                    <span className="font-semibold text-[#1E2E2E]">
                       {m.type === 'vol_admin'
-                        ? `↗ ${t('sendNoteSubmit')}`
+                        ? t('sendNoteSubmit')
                         : m.recipient_name || t('groupFallback')}
                     </span>
                     {m.created_at && (
-                      <span className="font-mono text-[11px] text-[#6B7E80] tabular-nums">
+                      <span className="font-mono text-[11px] text-[#5A6E71] tabular-nums">
                         {new Date(m.created_at).toLocaleString(LOCALE_MAP[lang])}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#384B4E]">
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#5A6E71]">
                     {m.message || m.content || ''}
                   </p>
                 </li>
@@ -702,14 +698,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
 
         {/* Contents & Notes */}
-        <section className="rounded-2xl border border-[#E6DDD6] bg-white p-5 sm:p-6">
+        <section className="kmc-glass rounded-2xl p-5">
           <div className="mb-3 flex items-center gap-2.5">
-            <FileText className="h-5 w-5 shrink-0 text-[#3E7480]" />
-            <h2 className="text-lg font-bold text-[#1E2E2E]">{t('conteudosTitle')}</h2>
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#BBD6DC] bg-[#EBF4F6]">
+              <FileText className="h-4 w-4 text-[#3E7480]" />
+            </div>
+            <h2 className="text-base font-bold text-[#1E2E2E]">{t('conteudosTitle')}</h2>
           </div>
 
-          <div className="space-y-2.5 text-sm leading-relaxed text-[#384B4E]">
-            <p className="font-bold text-[#1E2E2E]">
+          <div className="space-y-2.5 text-sm leading-relaxed text-[#5A6E71]">
+            <p className="font-semibold text-[#1E2E2E]">
               {conteudos.bienvenida || t('welcomeFallback')}
             </p>
             {conteudos.recomendacoes && (

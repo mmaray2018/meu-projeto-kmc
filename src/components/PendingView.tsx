@@ -34,9 +34,9 @@ export const PendingView: React.FC<PendingViewProps> = ({
 
   return (
     <div className="mx-auto w-full max-w-lg">
-      <section className="rounded-2xl border-2 border-[#FAB80E] bg-[#FFFBF2] p-6 sm:p-8">
-        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#FAB80E]/20 text-[#8A6200]">
-          <Clock className="h-6 w-6" />
+      <section className="kmc-glass rounded-2xl p-6 sm:p-8">
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-[#F3D17A] bg-[#FFF8E1] text-[#B47800]">
+          <Clock className="h-5 w-5" />
         </div>
 
         <h1 className="text-xl font-bold text-[#1E2E2E]">{t('pendenteTitle')}</h1>
@@ -56,7 +56,7 @@ export const PendingView: React.FC<PendingViewProps> = ({
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                 : status.type === 'err'
                 ? 'border-red-200 bg-red-50 text-red-900'
-                : 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-[#F3D17A] bg-[#FFFBF2] text-[#8A6200]'
             }`}
           >
             {status.type === 'ok' ? (
@@ -64,7 +64,7 @@ export const PendingView: React.FC<PendingViewProps> = ({
             ) : status.type === 'err' ? (
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
             ) : (
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#B47800]" />
             )}
             <span>{status.text}</span>
           </div>
@@ -75,7 +75,7 @@ export const PendingView: React.FC<PendingViewProps> = ({
             type="button"
             disabled={checking}
             onClick={handleCheck}
-            className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#3E7480] px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-[#34636e] disabled:cursor-not-allowed disabled:opacity-60"
+            className="kmc-btn-primary flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
           >
             <RefreshCw className={`h-4 w-4 shrink-0 ${checking ? 'animate-spin' : ''}`} />
             <span>{checking ? t('marking') : t('verificarBtn')}</span>
@@ -84,9 +84,9 @@ export const PendingView: React.FC<PendingViewProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-5 py-2.5 text-sm font-semibold text-[#1E2E2E] transition-colors hover:bg-[#F6F5F3]"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-5 py-2.5 text-sm font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <ArrowLeft className="h-4 w-4 shrink-0 text-[#3E7480]" />
             <span>{t('voltarBtn')}</span>
           </button>
         </div>

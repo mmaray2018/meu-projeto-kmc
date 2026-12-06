@@ -25,6 +25,13 @@ import {
   RotateCcw,
   ShieldCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  Sparkles,
+  Plus,
+  Trash2,
+  RotateCw,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -225,7 +232,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [waMode, setWaMode] = useState<WhatsAppOpenMode>(() => getWhatsAppOpenMode());
   const [waTick, setWaTick] = useState(0);
 
-  const tr = (key: string) => ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key;
+  const stripUiEmoji = (text: string) =>
+    text
+      .replace(
+        /^[\s\u2705\u23F3\u{1F50D}\u{1F4CB}\u21A9\uFE0F\u2728\u26A1\u{1F5D1}\u{1F4AC}\u{1F5C4}\u{1F512}\u{1F504}\u{1F4E5}\u{1F552}\u{1F514}\u{1F3F7}\u{1F4DD}\u{1F4BE}\u2795\u270D\u{1F680}\u{1F389}\u26A0\u274C\u267B\u{1F4F1}\u{1F4E3}\u{1F4E9}\u{1F64B}\u27A1\u{1F517}\u{1F464}\u{1F4C5}\u25CF\u2715]+/gu,
+        ''
+      )
+      .replace(/[\u{1F389}\u{1F512}\u2728\u26A1]/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+
+  const tr = (key: string) =>
+    stripUiEmoji(ADMIN_TRAD[lang]?.[key] || ADMIN_TRAD.pt[key] || key);
   const volLinkUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/voluntario?inicio=1`
@@ -282,6 +300,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const knownPendVolIdsRef = useRef<Set<string> | null>(null);
   const knownVolNoteIdsRef = useRef<Set<string> | null>(null);
   const [todayOnlyPending, setTodayOnlyPending] = useState(true);
+  const [overviewTab, setOverviewTab] = useState<'today' | 'pending' | 'done'>('today');
+  const [expandedAlertSection, setExpandedAlertSection] = useState<
+    'none' | 'approvals' | 'notes' | 'radar'
+  >('none');
+  const [expandedTodayVolId, setExpandedTodayVolId] = useState<string | null>(null);
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
 
@@ -1526,35 +1549,39 @@ export const AdminView: React.FC<AdminViewProps> = ({
     ];
 
   return (
-    <div className="flex min-h-dvh bg-[#F6F5F3] text-[#1E2E2E]">
+    <div className="flex min-h-dvh text-[#1E2E2E]">
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#172629]/45 backdrop-blur-[2px] lg:hidden"
         />
       )}
 
-      {/* Sidebar */}
+      {/* Kadampa Obsidian-Teal Command Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[264px] shrink-0 flex-col bg-gradient-to-b from-[#528E9B] to-[#3E7480] px-3.5 py-5 text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[252px] shrink-0 flex-col border-r border-white/10 bg-gradient-to-b from-[#172629] via-[#1C363C] to-[#21434B] px-3 py-4 text-white/90 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
-        <div className="border-b border-white/15 pb-3.5 text-center">
+        <div className="flex items-center gap-2.5 border-b border-white/10 px-2 pb-3.5">
           <img
             src={KMC_LOGO_PATH}
             alt="Budisme Kadampa NKT-IKBU Barcelona"
             referrerPolicy="no-referrer"
-            className="mx-auto h-24 w-24 rounded-2xl bg-[#F6F6F6] object-contain p-1.5 shadow-md"
+            className="h-9 w-9 shrink-0 rounded-xl border border-white/15 bg-white/95 object-contain p-0.5 ring-1 ring-[#FAB80E]/35 shadow-sm"
           />
-          <p className="mt-2 text-[10px] font-bold tracking-[2px] text-white/85 uppercase">
-            NKT-IKBU
-          </p>
-          <h3 className="text-sm font-bold tracking-[1.5px] uppercase">BARCELONA</h3>
+          <div className="min-w-0">
+            <div className="truncate font-display text-sm font-bold tracking-tight text-white">
+              KMC Barcelona
+            </div>
+            <div className="truncate text-[11px] font-medium text-[#FAB80E]/90">
+              {tr('adminRealtime')}
+            </div>
+          </div>
         </div>
 
-        <nav className="mt-3 flex-1 space-y-1 overflow-y-auto pr-0.5">
+        <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
           {navItems.map((item) => {
             const active = abaAtual === item.tab;
             return (
@@ -1562,20 +1589,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 key={item.tab}
                 type="button"
                 onClick={() => menuGo(item.tab)}
-                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold transition-colors ${
+                className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] transition-all duration-150 ${
                   active
-                    ? 'bg-[#FAB80E] text-[#1E2E2E]'
-                    : 'text-white/90 hover:bg-white/12'
+                    ? 'bg-white/12 font-semibold text-white ring-1 ring-white/15 shadow-xs'
+                    : 'font-medium text-white/70 hover:bg-white/8 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  {item.icon}
-                  <span>{item.label}</span>
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className={active ? 'text-[#FAB80E]' : 'text-white/50'}>{item.icon}</span>
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
-                      active ? 'bg-[#1E2E2E] text-white' : 'bg-white/20 text-white'
+                    className={`font-mono text-[11px] font-semibold tabular-nums ${
+                      active ? 'text-[#FAB80E]' : 'text-white/50'
                     }`}
                   >
                     {item.badge}
@@ -1586,20 +1613,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
           })}
         </nav>
 
-        <div className="mt-3 space-y-2 border-t border-white/15 pt-3">
+        <div className="mt-3 space-y-1 border-t border-white/10 pt-3">
           <button
             type="button"
             onClick={() => void handleCopyVolLink()}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-white/20"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white/75 transition-colors hover:bg-white/10 hover:text-white"
           >
             {copiedVolLink ? (
               <>
-                <Check className="h-3.5 w-3.5 text-[#FAB80E]" />
-                <span>{tr('linkCopied')}</span>
+                <Check className="h-3.5 w-3.5 text-emerald-300" />
+                <span className="text-emerald-200">{tr('linkCopied')}</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5" />
+                <Copy className="h-3.5 w-3.5 text-white/50" />
                 <span>{tr('copyVolLink')}</span>
               </>
             )}
@@ -1611,14 +1638,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
               value={volLinkUrl}
               onFocus={(e) => e.currentTarget.select()}
               onClick={(e) => e.currentTarget.select()}
-              className="w-full rounded-lg border border-white/25 bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#1E2E2E]"
+              className="w-full rounded-lg border border-white/15 bg-black/25 px-2.5 py-1.5 font-mono text-[11px] text-white/90"
             />
           )}
           <a
             href={waSidebarVolLinkUrl}
             target={getWhatsAppLinkTarget(waSidebarVolLinkUrl)}
             rel="noopener noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300/40 bg-emerald-500/20 px-3 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-500/30"
+            className="flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-emerald-300 transition-colors hover:bg-emerald-500/15 hover:text-emerald-200"
           >
             <MessageCircle className="h-3.5 w-3.5" />
             <span>{tr('sendVolLinkWa')}</span>
@@ -1626,99 +1653,80 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <button
             type="button"
             onClick={onSwitchToVolunteerApp}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-white/20"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5 text-white/50" />
             <span>{tr('volAppBtn')}</span>
           </button>
           {onSwitchToPortal && (
             <button
               type="button"
               onClick={onSwitchToPortal}
-              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/15 px-3 py-1.5 text-[11px] font-bold text-white/90 transition-colors hover:bg-black/25"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-white/60 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <Home className="h-3.5 w-3.5" />
+              <Home className="h-3.5 w-3.5 text-white/45" />
               <span>{tr('portalHome')}</span>
             </button>
           )}
-          <div className="flex items-center gap-2.5 px-1 pt-1">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FAB80E] text-sm font-extrabold text-[#1E2E2E]">
-              A
-            </div>
-            <div>
-              <b className="block text-xs">KMC Barcelona</b>
-              <small className="text-[11px] text-white/80">{tr('adminRealtime')}</small>
-            </div>
-          </div>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Header */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DDD6] bg-white px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        {/* Frosted Precision Top Bar */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[#E6DDD6]/90 bg-white/80 px-4 backdrop-blur-xl sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-2 text-xs font-bold text-white lg:hidden"
+              aria-label={tr('menuBtn')}
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0] lg:hidden"
             >
               <Menu className="h-4 w-4" />
-              <span>{tr('menuBtn')}</span>
             </button>
-            <img
-              src={KMC_LOGO_PATH}
-              alt="KMC Barcelona"
-              referrerPolicy="no-referrer"
-              className="h-10 w-10 rounded-xl border border-[#E6DDD6] bg-[#F6F6F6] object-contain p-0.5"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-[#3E7480] sm:text-xl">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <h1 className="truncate font-display text-[15px] font-semibold tracking-tight text-[#1E2E2E] sm:text-base">
                   {navItems.find((i) => i.tab === abaAtual)?.label || tr('adminTab')}
                 </h1>
-              </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#5A6E71]">
-                <span>
-                  {new Date().toLocaleDateString(localeCode, {
-                    day: 'numeric',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    syncError
-                      ? 'bg-red-50 text-red-800'
-                      : 'bg-[#EAF2F4] text-[#3E7480]'
-                  }`}
-                >
-                  {syncError
-                    ? tr('connError')
-                    : `${tr('realtimeLabel')} (${lastSyncTime || '...'})`}
+                <span className="hidden items-center gap-1.5 text-xs text-[#5A6E71] sm:inline-flex">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      syncError ? 'bg-red-500' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span className="font-mono text-[11px] tabular-nums">
+                    {syncError ? tr('connError') : lastSyncTime || '...'}
+                  </span>
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="text"
-              value={globalSearch}
-              onChange={(e) => handleGlobalSearch(e.target.value)}
-              placeholder={tr('searchPh')}
-              className="w-44 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs text-[#1E2E2E] sm:w-52"
-            />
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="relative hidden sm:block">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6E71]" />
+              <input
+                type="text"
+                value={globalSearch}
+                onChange={(e) => handleGlobalSearch(e.target.value)}
+                placeholder={tr('searchPh')}
+                className="h-8 w-44 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-2.5 text-xs text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none md:w-52"
+              />
+            </div>
 
-            <div className="inline-flex items-center gap-0.5 rounded-xl border border-[#E6DDD6] bg-white p-0.5">
+            <div className="inline-flex items-center gap-0.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-0.5">
               {LANG_OPTIONS.map((opt) => (
                 <button
                   key={opt.code}
                   type="button"
                   title={opt.name}
+                  aria-label={opt.name}
                   onClick={() => onSetLang(opt.code)}
-                  className={`flex h-8 min-w-[32px] cursor-pointer items-center justify-center rounded-lg px-1.5 ${
-                    lang === opt.code ? 'bg-[#3E7480]' : 'hover:bg-[#F6F5F3]'
+                  className={`flex h-7 min-w-[30px] cursor-pointer items-center justify-center rounded-lg px-1.5 transition-all ${
+                    lang === opt.code
+                      ? 'bg-white shadow-xs ring-1 ring-[#BBD6DC]'
+                      : 'hover:bg-white/75'
                   }`}
                 >
                   <FlagIcon code={opt.code} />
@@ -1729,31 +1737,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <button
               type="button"
               onClick={handleToggleSound}
-              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold ${
+              title={soundOn ? tr('soundOn') : tr('soundOff')}
+              aria-label={soundOn ? tr('soundOn') : tr('soundOff')}
+              className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
                 soundOn
-                  ? 'border-[#3E7480]/30 bg-[#EAF2F4] text-[#3E7480]'
-                  : 'border-[#E6DDD6] bg-white text-[#5A6E71]'
+                  ? 'border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]'
+                  : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
               {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">
-                {soundOn ? tr('soundOn') : tr('soundOff')}
-              </span>
             </button>
 
             <button
               type="button"
               onClick={() => void onReload()}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:bg-[#FFFBF2]"
+              title={tr('refreshBtn')}
+              aria-label={tr('refreshBtn')}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
             >
               <RefreshCw className="h-3.5 w-3.5 text-[#3E7480]" />
-              <span className="hidden sm:inline">{tr('refreshBtn')}</span>
+              <span className="hidden md:inline">{tr('refreshBtn')}</span>
             </button>
           </div>
         </header>
 
-        {/* Mobile/Tablet Quick Switcher (hidden on desktop where sidebar is permanently visible) */}
-        <div className="flex items-center gap-2 overflow-x-auto border-b border-[#E6DDD6] bg-white px-4 py-2 sm:px-6 lg:hidden">
+        {/* Mobile/Tablet Quick Switcher */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-[#E6DDD6]/90 bg-white/80 px-4 py-2 backdrop-blur-md sm:px-6 lg:hidden">
           {(
             [
               { tab: 'admin' as AdminTab, label: tr('adminTab') },
@@ -1779,17 +1788,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 key={p.tab}
                 type="button"
                 onClick={() => menuGo(p.tab)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
                   active
-                    ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                    : 'border-[#E6DDD6] bg-[#FFFBF2] text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#EAF2F4]'
+                    ? 'bg-[#3E7480] text-white shadow-xs'
+                    : 'text-[#5A6E71] hover:bg-[#FAF6F0] hover:text-[#1E2E2E]'
                 }`}
               >
                 <span>{p.label}</span>
                 {'count' in p && p.count !== undefined && (
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
-                      active ? 'bg-white/20 text-white' : 'bg-black/8 text-[#1E2E2E]'
+                    className={`font-mono text-[10.5px] tabular-nums ${
+                      active ? 'text-[#FAB80E]' : 'text-[#5A6E71]/70'
                     }`}
                   >
                     {p.count}
@@ -1800,29 +1809,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
           })}
         </div>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-4 pb-24 sm:px-6 lg:pb-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-24 sm:px-6 lg:pb-10">
           {/* Live Toast Banner */}
           {liveBanner && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#FAB80E] bg-[#FFFBF2] px-4 py-3">
-              <div>
-                <b className="block text-sm text-[#1E2E2E]">{liveBanner.title}</b>
-                <span className="text-xs text-[#5A6E71]">{liveBanner.desc}</span>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2]/95 px-4 py-2.5 shadow-sm backdrop-blur-md">
+              <div className="min-w-0">
+                <span className="block text-xs font-semibold text-[#1E2E2E]">{liveBanner.title}</span>
+                <span className="block truncate text-xs text-[#5A6E71]">{liveBanner.desc}</span>
               </div>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     menuGo('atividades');
                     setLiveBanner(null);
                   }}
-                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E2E2E] hover:border-[#BBD6DC]"
                 >
                   {tr('viewTasksBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setLiveBanner(null)}
-                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                  className="cursor-pointer rounded-xl p-1 text-[#5A6E71] hover:bg-white hover:text-[#1E2E2E]"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -1830,528 +1839,730 @@ export const AdminView: React.FC<AdminViewProps> = ({
             </div>
           )}
 
-          {/* TAB 1: PAINEL GERAL */}
-          {abaAtual === 'admin' && (
-            <div className="space-y-5">
-              {/* 4 Unified Stats */}
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
-                  <div className="text-xs font-bold text-[#5A6E71]">{tr('volStat')}</div>
-                  <div className="my-1 text-3xl font-extrabold text-[#3E7480] tabular-nums">
-                    {activeVolunteers.length}
-                  </div>
-                  <div className="text-xs text-[#5A6E71]">
-                    {pendingVolunteers.length
-                      ? `${pendingVolunteers.length} ${tr('pendingApprovalSuffix')}`
-                      : tr('allApproved')}
-                  </div>
-                </div>
+          {/* TAB 1: PAINEL GERAL — CLEAN PROGRESSIVE DISCLOSURE WORKSPACE */}
+          {abaAtual === 'admin' && (() => {
+            const radarTotal =
+              arrivalDepartureRadar.arriving.length + arrivalDepartureRadar.leaving.length;
+            const hasAlerts =
+              pendingVolunteers.length > 0 || volFeedbackMessages.length > 0 || radarTotal > 0;
+            const todayRows = todaySummary.filter((row) =>
+              todayOnlyPending ? row.pendingToday.length > 0 : true
+            );
+            const activeWorkspaceTab =
+              overviewTab === 'today' && todaySummary.length === 0 && openTasks.length > 0
+                ? 'pending'
+                : overviewTab;
 
-                <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
-                  <div className="text-xs font-bold text-[#5A6E71]">{tr('hoursStat')}</div>
-                  <div className="my-1 text-3xl font-extrabold text-[#3E7480] tabular-nums">
-                    {doneTasks.length * 3}h
-                  </div>
-                  <div className="text-xs text-[#5A6E71]">
-                    {doneTasks.length} {tr('tasksX3h')}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
-                  <div className="text-xs font-bold text-[#5A6E71]">{tr('pendStat')}</div>
-                  <div className="my-1 text-3xl font-extrabold text-[#B37E00] tabular-nums">
-                    {openTasks.length}
-                  </div>
-                  <div className="text-xs text-[#5A6E71]">
-                    {tasks.length} {tr('totalTasksSuffix')}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
-                  <div className="text-xs font-bold text-[#5A6E71]">{tr('doneStat')}</div>
-                  <div className="my-1 text-3xl font-extrabold text-[#1E6B3A] tabular-nums">
-                    {doneTasks.length}
-                  </div>
-                  <div className="text-xs text-[#5A6E71]">
-                    {donePercent}
-                    {tr('donePctSuffix')}
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEAE6]">
-                    <div
-                      className="h-full bg-gradient-to-r from-[#3E7480] to-[#FAB80E] transition-all"
-                      style={{ width: `${donePercent}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Compact Quick Actions Strip */}
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E6DDD6] bg-white p-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    menuGo('atividades');
-                    setTaskSubtab('ia');
-                  }}
-                  className="min-h-[38px] cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-xs font-bold text-white hover:bg-[#325f69]"
-                >
-                  {tr('createWithAi')}
-                </button>
-                <button
-                  type="button"
-                  onClick={openNewTask}
-                  className="min-h-[38px] cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:bg-[#e5a80b]"
-                >
-                  {tr('newTaskBtn')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => menuGo('voluntarios')}
-                  className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
-                >
-                  {tr('volNav')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => menuGo('horarios')}
-                  className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
-                >
-                  {tr('horNav')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => menuGo('tarefas-semanais')}
-                  className="min-h-[38px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-4 py-2 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
-                >
-                  {tr('progSemNav')}
-                </button>
-              </div>
-
-              {/* Radar de Chegadas e Saídas */}
-              {(arrivalDepartureRadar.arriving.length > 0 ||
-                arrivalDepartureRadar.leaving.length > 0) && (
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4">
-                  <h2 className="text-sm font-bold text-[#3E7480]">{tr('radarTitle')}</h2>
-                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {arrivalDepartureRadar.arriving.map((v) => {
-                      const d = diasRestantes(v.data_entrada);
-                      const waUrl = buildVolunteerWaLink(v);
-                      return (
-                        <div
-                          key={`arr-${v.id}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs"
-                        >
-                          <div>
-                            <b className="text-[#1E2E2E]">{v.nome || v.name}</b>
-                            <div className="text-emerald-900">
-                              {d === 0
-                                ? tr('arrivesToday')
-                                : d === 1
-                                ? tr('arrivesTomorrow')
-                                : `${tr('arrivalLabel')} ${v.data_entrada}`}
-                            </div>
-                          </div>
-                          {waUrl && (
-                            <a
-                              href={waUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1 font-bold text-emerald-900"
-                            >
-                              WhatsApp
-                            </a>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {arrivalDepartureRadar.leaving.map((v) => {
-                      const d = diasRestantes(v.data_saida);
-                      const waUrl = buildVolunteerWaLink(v);
-                      return (
-                        <div
-                          key={`lv-${v.id}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-xs"
-                        >
-                          <div>
-                            <b className="text-[#1E2E2E]">{v.nome || v.name}</b>
-                            <div className="text-amber-900">
-                              {d !== null && d < 0
-                                ? `${tr('exitExpired')} (${v.data_saida})`
-                                : d === 0
-                                ? tr('leavesToday')
-                                : `${tr('leavesInDaysPrefix')} ${d} ${tr('leavesInDaysMid')} (${v.data_saida})`}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleRenewVolunteer(v)}
-                              className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-[#1E2E2E]"
-                            >
-                              {tr('plus30Days')}
-                            </button>
-                            {waUrl && (
-                              <a
-                                href={waUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-amber-900"
-                              >
-                                WhatsApp
-                              </a>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Avisos / Notas enviadas pelos Voluntários */}
-              {volFeedbackMessages.length > 0 && (
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-[#3E7480]">
-                      {tr('volNotesTitle')} ({volFeedbackMessages.length})
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => menuGo('mensagens')}
-                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1 text-xs font-bold"
-                    >
-                      {tr('viewInMessages')}
-                    </button>
-                  </div>
-                  <div className="space-y-2">
-                    {volFeedbackMessages.slice(0, 4).map((m) => {
-                      const senderVol = activeVolunteers.find(
-                        (v) =>
-                          (m.volunteer_id != null && String(v.id) === String(m.volunteer_id)) ||
-                          normalizeText(v.nome || v.name) === normalizeText(m.recipient_name)
-                      );
-                      const senderTel = senderVol?.telefone || senderVol?.whatsapp || '';
-                      const waReply = senderVol && senderTel
-                        ? buildWhatsAppUrl(
-                            senderTel,
-                            hasContactedWhatsApp(senderTel)
-                              ? undefined
-                              : `Olá ${senderVol.nome || senderVol.name || ''}: "${m.message || m.content || ''}" `,
-                            waMode
-                          )
-                        : '';
-                      return (
-                        <div
-                          key={`vf-${m.id}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-2.5 text-xs"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <b className="text-[#1E2E2E]">
-                              {m.recipient_name || tr('volunteerRoleDefault')}
-                            </b>
-                            {m.created_at && (
-                              <span className="ml-1.5 text-[11px] text-[#5A6E71]">
-                                · {new Date(m.created_at).toLocaleString(localeCode)}
-                              </span>
-                            )}
-                            <p className="mt-0.5 text-[#384B4E]">{m.message || m.content}</p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {waReply && (
-                              <a
-                                href={waReply}
-                                target={getWhatsAppLinkTarget(waReply)}
-                                rel="noopener noreferrer"
-                                onClick={() => {
-                                  markWhatsAppContacted(senderTel);
-                                  setWaTick((n) => n + 1);
-                                }}
-                                className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E] hover:border-[#3E7480]"
-                              >
-                                {tr('replyBtn')}
-                              </a>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => void execDelete('mensagens', m.id)}
-                              className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1E2E2E]"
-                            >
-                              {tr('resolveBtn')}
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Resumo de Hoje — Por Voluntário */}
-              {todaySummary.length > 0 && (
-                <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-sm font-bold text-[#3E7480]">
-                        {tr('todaySummaryTitle')}
-                      </h2>
-                      <p className="text-xs text-[#5A6E71]">{tr('todaySummaryDesc')}</p>
+            return (
+              <div className="space-y-4">
+                {/* 1. Unified 4-Column Frosted Metric Bar */}
+                <div className="kmc-glass grid grid-cols-2 divide-y divide-[#E6DDD6]/80 rounded-2xl lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+                  <div className="p-4">
+                    <div className="text-xs font-medium text-[#5A6E71]">{tr('volStat')}</div>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="font-display text-2xl font-bold text-[#1E2E2E] tabular-nums">
+                        {activeVolunteers.length}
+                      </span>
+                      <span className="text-[11px] text-[#5A6E71]">
+                        {pendingVolunteers.length
+                          ? `${pendingVolunteers.length} ${tr('pendingApprovalSuffix')}`
+                          : tr('allApproved')}
+                      </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setTodayOnlyPending((prev) => !prev)}
-                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
-                    >
-                      {todayOnlyPending ? tr('showAllToday') : tr('onlyPendingToday')}
-                    </button>
                   </div>
-                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                    {todaySummary
-                      .filter((row) => (todayOnlyPending ? row.pendingToday.length > 0 : true))
-                      .map(({ volunteer, todayTasks, pendingToday, doneToday }) => {
-                        const nome = volunteer.nome || volunteer.name || '—';
-                        const waUrl = buildVolunteerWaLink(volunteer, todayTasks);
-                        return (
-                          <div
-                            key={`ts-${volunteer.id}`}
-                            className="flex flex-col justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3 text-xs"
-                          >
-                            <div>
-                              <div className="flex items-center justify-between gap-2">
-                                <b className="text-sm text-[#1E2E2E]">{nome}</b>
-                                <span className="font-mono font-bold text-[#3E7480] tabular-nums">
-                                  {doneToday.length}/{todayTasks.length} {tr('doneCountWord')}
-                                </span>
-                              </div>
-                              {pendingToday.length > 0 ? (
-                                <ul className="mt-1.5 space-y-0.5 text-[#384B4E]">
-                                  {pendingToday.slice(0, 4).map((tk) => (
-                                    <li key={String(tk.id)}>
-                                      • {tk.hora_inicio ? `${tk.hora_inicio} ` : ''}
-                                      {tk.titulo}
-                                    </li>
-                                  ))}
-                                  {pendingToday.length > 4 && (
-                                    <li className="text-[#5A6E71]">
-                                      +{pendingToday.length - 4} {tr('tasksProgressWord')}...
-                                    </li>
-                                  )}
-                                </ul>
-                              ) : (
-                                <p className="mt-1 font-semibold text-emerald-800">
-                                  {tr('allDoneToday')}
-                                </p>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap gap-1.5 pt-1">
-                              {waUrl && (
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 font-bold text-[#1E2E2E] hover:border-[#3E7480]"
-                                >
-                                  {tr('sendWhatsappBtn')}
-                                </a>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setVolPanelId(String(volunteer.id));
-                                  menuGo('volpanel');
-                                }}
-                                className="cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 font-bold text-[#3E7480]"
-                              >
-                                {tr('viewPanelBtn')}
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
 
-              {/* Pending Approvals */}
-              {pendingVolunteers.length > 0 && (
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#3E7480]">
-                      {tr('pendingSignupsTitle')} ({pendingVolunteers.length})
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => menuGo('voluntarios')}
-                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
-                    >
-                      {tr('manageInVols')}
-                    </button>
+                  <div className="p-4">
+                    <div className="text-xs font-medium text-[#5A6E71]">{tr('hoursStat')}</div>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="font-display text-2xl font-bold text-[#1E2E2E] tabular-nums">
+                        {doneTasks.length * 3}h
+                      </span>
+                      <span className="font-mono text-[11px] text-[#5A6E71] tabular-nums">
+                        {doneTasks.length} {tr('tasksX3h')}
+                      </span>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    {pendingVolunteers.slice(0, 5).map((v) => (
-                      <div
-                        key={String(v.id)}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3"
-                      >
-                        <div>
-                          <b className="text-sm">⏳ {v.nome || v.name || '—'}</b>
-                          <div className="text-xs text-[#5A6E71]">
-                            {trRole(v.funcao)}
-                            {v.telefone ? ` • ${v.telefone}` : ''}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void handleApproveVolunteer(v)}
-                          className="cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800"
-                        >
-                          {tr('approveBtn')}
-                        </button>
+
+                  <div className="p-4">
+                    <div className="text-xs font-medium text-[#5A6E71]">{tr('pendStat')}</div>
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <span className="font-display text-2xl font-bold text-[#B47800] tabular-nums">
+                        {openTasks.length}
+                      </span>
+                      <span className="font-mono text-[11px] text-[#5A6E71] tabular-nums">
+                        {tasks.length} {tr('totalTasksSuffix')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-4">
+                    <div className="flex items-center justify-between text-xs font-medium text-[#5A6E71]">
+                      <span>{tr('doneStat')}</span>
+                      <span className="font-mono text-[11px] font-semibold text-[#3E7480] tabular-nums">
+                        {donePercent}%
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-baseline justify-between gap-3">
+                      <span className="font-display text-2xl font-bold text-emerald-700 tabular-nums">
+                        {doneTasks.length}
+                      </span>
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#EFECE6]">
+                        <div
+                          className="kmc-progress-fill h-full rounded-full transition-all duration-300"
+                          style={{ width: `${donePercent}%` }}
+                        />
                       </div>
-                    ))}
+                    </div>
                   </div>
                 </div>
-              )}
 
-              {/* Concluídas Recentemente & Aguardando Conclusão */}
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#3E7480]">
-                      {tr('recentDoneTitle')}
-                    </h2>
+                {/* 2. Streamlined Quick Actions Row */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => menuGo('atividades')}
-                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
+                      onClick={() => {
+                        menuGo('atividades');
+                        setTaskSubtab('ia');
+                      }}
+                      className="kmc-btn-primary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-semibold text-white"
                     >
-                      {tr('viewAllArrow')}
+                      <Sparkles className="h-3.5 w-3.5 text-[#FAB80E]" />
+                      <span>{tr('createWithAi')}</span>
                     </button>
-                  </div>
-                  {doneTasks.length === 0 ? (
-                    <p className="text-xs text-[#5A6E71]">{tr('noDoneYet')}</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {doneTasks.slice(0, 6).map((x) => {
-                        const vis = getTaskVisual(x.titulo, x.categoria);
-                        return (
-                          <div
-                            key={String(x.id)}
-                            className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-[#F4FAF6] p-3"
-                          >
-                            <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                              <div
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
-                                style={{
-                                  backgroundColor: vis.bg,
-                                  borderColor: vis.border,
-                                }}
-                                dangerouslySetInnerHTML={{
-                                  __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
-                                }}
-                              />
-                              <div className="min-w-0">
-                                <span className="block text-[10px] font-extrabold text-[#3E7480] uppercase">
-                                  {vis.label}
-                                </span>
-                                <b className="block text-sm">{x.titulo}</b>
-                                <span className="text-xs text-[#5A6E71]">
-                                  👤 {x.responsavel || tr('allFilterWord')}
-                                  {x.updated_at
-                                    ? ` • ${new Date(x.updated_at).toLocaleDateString(localeCode)}`
-                                    : ''}
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleTask(x)}
-                              className="shrink-0 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
-                            >
-                              {tr('reopenBtn')}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4">
-                  <div className="mb-2 flex items-center justify-between">
-                    <h2 className="text-base font-bold text-[#3E7480]">
-                      {tr('awaitingDoneTitle')}
-                    </h2>
                     <button
                       type="button"
                       onClick={openNewTask}
-                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
+                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-sm transition-colors hover:border-[#BBD6DC] hover:bg-white"
                     >
-                      {tr('newTaskBtn')}
+                      <Plus className="h-3.5 w-3.5 text-[#3E7480]" />
+                      <span>{tr('newTaskBtn').replace(/^\+\s*/, '')}</span>
                     </button>
                   </div>
-                  {openTasks.length === 0 ? (
-                    <p className="text-xs text-[#5A6E71]">{tr('allTasksDoneMsg')}</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {openTasks.slice(0, 6).map((x) => {
-                        const vis = getTaskVisual(x.titulo, x.categoria);
-                        return (
+
+                  <div className="flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => menuGo('voluntarios')}
+                      className="cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#5A6E71] transition-colors hover:bg-white/85 hover:text-[#1E2E2E]"
+                    >
+                      {tr('volNav')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => menuGo('horarios')}
+                      className="cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#5A6E71] transition-colors hover:bg-white/85 hover:text-[#1E2E2E]"
+                    >
+                      {tr('horNav')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => menuGo('tarefas-semanais')}
+                      className="cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-medium text-[#5A6E71] transition-colors hover:bg-white/85 hover:text-[#1E2E2E]"
+                    >
+                      {tr('progSemNav')}
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. Compact Collapsible Attention Strip */}
+                {hasAlerts && (
+                  <div className="kmc-glass rounded-2xl">
+                    <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+                      {pendingVolunteers.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedAlertSection((prev) =>
+                              prev === 'approvals' ? 'none' : 'approvals'
+                            )
+                          }
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            expandedAlertSection === 'approvals'
+                              ? 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
+                              : 'border-[#E6DDD6] bg-[#FAF6F0]/80 text-[#1E2E2E] hover:border-[#F3D17A]'
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#FAB80E]" />
+                          <span>
+                            {tr('pendingSignupsTitle')} ({pendingVolunteers.length})
+                          </span>
+                          {expandedAlertSection === 'approvals' ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      )}
+
+                      {volFeedbackMessages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedAlertSection((prev) =>
+                              prev === 'notes' ? 'none' : 'notes'
+                            )
+                          }
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            expandedAlertSection === 'notes'
+                              ? 'border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]'
+                              : 'border-[#E6DDD6] bg-[#FAF6F0]/80 text-[#1E2E2E] hover:border-[#BBD6DC]'
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#3E7480]" />
+                          <span>
+                            {tr('volNotesTitle')} ({volFeedbackMessages.length})
+                          </span>
+                          {expandedAlertSection === 'notes' ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      )}
+
+                      {radarTotal > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedAlertSection((prev) =>
+                              prev === 'radar' ? 'none' : 'radar'
+                            )
+                          }
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            expandedAlertSection === 'radar'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                              : 'border-[#E6DDD6] bg-[#FAF6F0]/80 text-[#1E2E2E] hover:border-emerald-200'
+                          }`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                          <span>
+                            {tr('radarTitle')} ({radarTotal})
+                          </span>
+                          {expandedAlertSection === 'radar' ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Expanded Drawer: Pending Approvals */}
+                    {expandedAlertSection === 'approvals' && pendingVolunteers.length > 0 && (
+                      <div className="divide-y divide-[#E6DDD6]/75 border-t border-[#E6DDD6]/80">
+                        {pendingVolunteers.slice(0, 6).map((v) => (
                           <div
-                            key={String(x.id)}
-                            className="flex items-start justify-between gap-3 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3"
+                            key={String(v.id)}
+                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs"
                           >
-                            <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                              <div
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
-                                style={{
-                                  backgroundColor: vis.bg,
-                                  borderColor: vis.border,
-                                }}
-                                dangerouslySetInnerHTML={{
-                                  __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
-                                }}
-                              />
-                              <div className="min-w-0">
-                                <span className="block text-[10px] font-extrabold text-[#3E7480] uppercase">
-                                  {vis.label}
+                            <div className="min-w-0">
+                              <span className="font-semibold text-[#1E2E2E]">
+                                {v.nome || v.name || '—'}
+                              </span>
+                              <span className="ml-2 text-[#5A6E71]">
+                                {trRole(v.funcao)}
+                                {v.telefone ? ` · ${v.telefone}` : ''}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => void handleApproveVolunteer(v)}
+                                className="cursor-pointer rounded-xl bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                {tr('approveBtn')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => menuGo('voluntarios')}
+                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                              >
+                                {tr('manageInVols')}
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Expanded Drawer: Volunteer Notes */}
+                    {expandedAlertSection === 'notes' && volFeedbackMessages.length > 0 && (
+                      <div className="divide-y divide-[#E6DDD6]/75 border-t border-[#E6DDD6]/80">
+                        {volFeedbackMessages.slice(0, 5).map((m) => {
+                          const senderVol = activeVolunteers.find(
+                            (v) =>
+                              (m.volunteer_id != null && String(v.id) === String(m.volunteer_id)) ||
+                              normalizeText(v.nome || v.name) === normalizeText(m.recipient_name)
+                          );
+                          const senderTel = senderVol?.telefone || senderVol?.whatsapp || '';
+                          const waReply =
+                            senderVol && senderTel
+                              ? buildWhatsAppUrl(
+                                  senderTel,
+                                  hasContactedWhatsApp(senderTel)
+                                    ? undefined
+                                    : `Olá ${senderVol.nome || senderVol.name || ''}: "${m.message || m.content || ''}" `,
+                                  waMode
+                                )
+                              : '';
+                          return (
+                            <div
+                              key={`vf-${m.id}`}
+                              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="font-semibold text-[#1E2E2E]">
+                                  {m.recipient_name || tr('volunteerRoleDefault')}
                                 </span>
-                                <b className="block text-sm">{x.titulo}</b>
-                                <span className="text-xs text-[#5A6E71]">
-                                  👤 {x.responsavel || tr('allFilterWord')}
-                                  {x.data_limite || x.data
-                                    ? ` • 📅 ${x.data_limite || x.data}`
-                                    : ''}
-                                  {x.hora_inicio ? ` • 🕒 ${x.hora_inicio}` : ''}
-                                </span>
+                                {m.created_at && (
+                                  <span className="ml-2 font-mono text-[11px] text-[#5A6E71]/70 tabular-nums">
+                                    {new Date(m.created_at).toLocaleString(localeCode)}
+                                  </span>
+                                )}
+                                <p className="mt-0.5 text-[#5A6E71]">{m.message || m.content}</p>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {waReply && (
+                                  <a
+                                    href={waReply}
+                                    target={getWhatsAppLinkTarget(waReply)}
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      markWhatsAppContacted(senderTel);
+                                      setWaTick((n) => n + 1);
+                                    }}
+                                    className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  >
+                                    {tr('replyBtn')}
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => void execDelete('mensagens', m.id)}
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                >
+                                  {tr('resolveBtn')}
+                                </button>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleTask(x)}
-                              className="shrink-0 cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800"
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Expanded Drawer: Arrivals & Departures */}
+                    {expandedAlertSection === 'radar' && radarTotal > 0 && (
+                      <div className="divide-y divide-[#E6DDD6]/75 border-t border-[#E6DDD6]/80">
+                        {arrivalDepartureRadar.arriving.map((v) => {
+                          const d = diasRestantes(v.data_entrada);
+                          const waUrl = buildVolunteerWaLink(v);
+                          const tel = v.telefone || v.whatsapp || '';
+                          return (
+                            <div
+                              key={`arr-${v.id}`}
+                              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
                             >
-                              {tr('completeBtn')}
-                            </button>
-                          </div>
-                        );
-                      })}
+                              <div>
+                                <span className="font-semibold text-[#1E2E2E]">
+                                  {v.nome || v.name}
+                                </span>
+                                <span className="ml-2 text-emerald-700">
+                                  {d === 0
+                                    ? tr('arrivesToday')
+                                    : d === 1
+                                    ? tr('arrivesTomorrow')
+                                    : `${tr('arrivalLabel')} ${v.data_entrada}`}
+                                </span>
+                              </div>
+                              {waUrl && (
+                                <a
+                                  href={waUrl}
+                                  target={getWhatsAppLinkTarget(waUrl)}
+                                  rel="noopener noreferrer"
+                                  onClick={() => {
+                                    markWhatsAppContacted(tel);
+                                    setWaTick((n) => n + 1);
+                                  }}
+                                  className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                >
+                                  WhatsApp
+                                </a>
+                              )}
+                            </div>
+                          );
+                        })}
+                        {arrivalDepartureRadar.leaving.map((v) => {
+                          const d = diasRestantes(v.data_saida);
+                          const waUrl = buildVolunteerWaLink(v);
+                          const tel = v.telefone || v.whatsapp || '';
+                          return (
+                            <div
+                              key={`lv-${v.id}`}
+                              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                            >
+                              <div>
+                                <span className="font-semibold text-[#1E2E2E]">
+                                  {v.nome || v.name}
+                                </span>
+                                <span className="ml-2 text-[#B47800]">
+                                  {d !== null && d < 0
+                                    ? `${tr('exitExpired')} (${v.data_saida})`
+                                    : d === 0
+                                    ? tr('leavesToday')
+                                    : `${tr('leavesInDaysPrefix')} ${d} ${tr('leavesInDaysMid')} (${v.data_saida})`}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRenewVolunteer(v)}
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                >
+                                  {tr('plus30Days')}
+                                </button>
+                                {waUrl && (
+                                  <a
+                                    href={waUrl}
+                                    target={getWhatsAppLinkTarget(waUrl)}
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      markWhatsAppContacted(tel);
+                                      setWaTick((n) => n + 1);
+                                    }}
+                                    className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  >
+                                    WhatsApp
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 4. Unified Tabbed Activity Workspace (ONE view open at a time) */}
+                <section className="kmc-glass overflow-hidden rounded-2xl">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DDD6]/80 px-4 py-3">
+                    <div
+                      role="tablist"
+                      className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/90 p-0.5"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeWorkspaceTab === 'today'}
+                        onClick={() => setOverviewTab('today')}
+                        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                          activeWorkspaceTab === 'today'
+                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/60'
+                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                        }`}
+                      >
+                        {tr('todaySummaryTitle').split('—')[0].trim()}
+                        {todaySummary.length > 0 && (
+                          <span className="ml-1.5 font-mono text-[11px] text-[#3E7480] tabular-nums">
+                            {todaySummary.length}
+                          </span>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeWorkspaceTab === 'pending'}
+                        onClick={() => setOverviewTab('pending')}
+                        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                          activeWorkspaceTab === 'pending'
+                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/60'
+                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                        }`}
+                      >
+                        {tr('awaitingDoneTitle')}
+                        <span className="ml-1.5 font-mono text-[11px] text-[#B47800] tabular-nums">
+                          {openTasks.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeWorkspaceTab === 'done'}
+                        onClick={() => setOverviewTab('done')}
+                        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
+                          activeWorkspaceTab === 'done'
+                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/60'
+                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                        }`}
+                      >
+                        {tr('recentDoneTitle')}
+                        <span className="ml-1.5 font-mono text-[11px] text-emerald-700 tabular-nums">
+                          {doneTasks.length}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {activeWorkspaceTab === 'today' && todaySummary.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTodayOnlyPending((prev) => !prev)}
+                          className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#5A6E71] hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
+                        >
+                          {todayOnlyPending ? tr('showAllToday') : tr('onlyPendingToday')}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => menuGo('atividades')}
+                        className="cursor-pointer text-xs font-semibold text-[#3E7480] hover:underline"
+                      >
+                        {tr('viewAllArrow')}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Workspace Tab A: Today by Volunteer */}
+                  {activeWorkspaceTab === 'today' && (
+                    <div>
+                      {todayRows.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-[#5A6E71]">
+                          {todaySummary.length === 0 ? tr('noTasks') : tr('allDoneToday')}
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#E6DDD6]/75">
+                          {todayRows.map(({ volunteer, todayTasks, pendingToday, doneToday }) => {
+                            const volKey = String(volunteer.id);
+                            const nome = volunteer.nome || volunteer.name || '—';
+                            const tel = volunteer.telefone || volunteer.whatsapp || '';
+                            const waUrl = buildVolunteerWaLink(volunteer, todayTasks);
+                            const isExpanded = expandedTodayVolId === volKey;
+                            const visibleItems = isExpanded
+                              ? pendingToday
+                              : pendingToday.slice(0, 2);
+
+                            return (
+                              <div key={`ts-${volKey}`} className="px-4 py-3 transition-colors hover:bg-[#FAF6F0]/60">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <div className="flex min-w-0 items-center gap-3">
+                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-xs font-bold text-[#3E7480]">
+                                      {initials(nome)}
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <span className="truncate text-sm font-semibold text-[#1E2E2E]">
+                                          {nome}
+                                        </span>
+                                        <span className="font-mono text-xs text-[#5A6E71] tabular-nums">
+                                          {doneToday.length}/{todayTasks.length} {tr('doneCountWord')}
+                                        </span>
+                                      </div>
+                                      <div className="mt-0.5 truncate text-xs text-[#5A6E71]">
+                                        {pendingToday.length > 0 ? (
+                                          <>
+                                            {visibleItems
+                                              .map((tk) =>
+                                                `${tk.hora_inicio ? `${tk.hora_inicio} ` : ''}${tk.titulo}`
+                                              )
+                                              .join(' · ')}
+                                            {pendingToday.length > 2 && !isExpanded && (
+                                              <button
+                                                type="button"
+                                                onClick={() => setExpandedTodayVolId(volKey)}
+                                                className="ml-1.5 cursor-pointer font-semibold text-[#3E7480] hover:underline"
+                                              >
+                                                +{pendingToday.length - 2}
+                                              </button>
+                                            )}
+                                            {isExpanded && pendingToday.length > 2 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => setExpandedTodayVolId(null)}
+                                                className="ml-1.5 cursor-pointer font-semibold text-[#5A6E71] hover:underline"
+                                              >
+                                                −
+                                              </button>
+                                            )}
+                                          </>
+                                        ) : (
+                                          <span className="font-medium text-emerald-700">
+                                            {tr('allDoneToday')}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    {waUrl && (
+                                      <a
+                                        href={waUrl}
+                                        target={getWhatsAppLinkTarget(waUrl)}
+                                        rel="noopener noreferrer"
+                                        onClick={() => {
+                                          markWhatsAppContacted(tel);
+                                          setWaTick((n) => n + 1);
+                                        }}
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                      >
+                                        <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                        <span>WhatsApp</span>
+                                      </a>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setVolPanelId(volKey);
+                                        menuGo('volpanel');
+                                      }}
+                                      className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                    >
+                                      {tr('viewPanelBtn')}
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
-                </div>
+
+                  {/* Workspace Tab B: Pending Tasks */}
+                  {activeWorkspaceTab === 'pending' && (
+                    <div>
+                      {openTasks.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-[#5A6E71]">
+                          {tr('allTasksDoneMsg')}
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#E6DDD6]/75">
+                          {openTasks.slice(0, 8).map((x) => {
+                            const vis = getTaskVisual(x.titulo, x.categoria);
+                            const metaParts = [
+                              vis.label,
+                              x.responsavel || tr('allFilterWord'),
+                              x.data_limite || x.data || '',
+                              x.hora_inicio || '',
+                            ].filter(Boolean);
+                            return (
+                              <div
+                                key={String(x.id)}
+                                className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[#FAF6F0]/60"
+                              >
+                                <div className="flex min-w-0 flex-1 items-center gap-3">
+                                  <div
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border p-1"
+                                    style={{
+                                      backgroundColor: vis.bg,
+                                      borderColor: vis.border,
+                                    }}
+                                    dangerouslySetInnerHTML={{
+                                      __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
+                                    }}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="truncate text-sm font-medium text-[#1E2E2E]">
+                                      {x.titulo}
+                                    </div>
+                                    <div className="truncate font-mono text-[11px] text-[#5A6E71] tabular-nums">
+                                      {metaParts.join(' · ')}
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleTask(x)}
+                                  className="h-8 shrink-0 cursor-pointer rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+                                >
+                                  {tr('completeBtn')}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Workspace Tab C: Recently Completed Tasks */}
+                  {activeWorkspaceTab === 'done' && (
+                    <div>
+                      {doneTasks.length === 0 ? (
+                        <div className="px-4 py-8 text-center text-xs text-[#5A6E71]">
+                          {tr('noDoneYet')}
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-[#E6DDD6]/75">
+                          {doneTasks.slice(0, 8).map((x) => {
+                            const vis = getTaskVisual(x.titulo, x.categoria);
+                            const metaParts = [
+                              vis.label,
+                              x.responsavel || tr('allFilterWord'),
+                              x.updated_at
+                                ? new Date(x.updated_at).toLocaleDateString(localeCode)
+                                : '',
+                            ].filter(Boolean);
+                            return (
+                              <div
+                                key={String(x.id)}
+                                className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[#FAF6F0]/60"
+                              >
+                                <div className="flex min-w-0 flex-1 items-center gap-3">
+                                  <div
+                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border p-1 opacity-80"
+                                    style={{
+                                      backgroundColor: vis.bg,
+                                      borderColor: vis.border,
+                                    }}
+                                    dangerouslySetInnerHTML={{
+                                      __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
+                                    }}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="truncate text-sm font-medium text-[#5A6E71]">
+                                      {x.titulo}
+                                    </div>
+                                    <div className="truncate font-mono text-[11px] text-[#5A6E71]/70 tabular-nums">
+                                      {metaParts.join(' · ')}
+                                    </div>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleTask(x)}
+                                  className="h-8 shrink-0 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#5A6E71] transition-colors hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
+                                >
+                                  {tr('reopenBtn')}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* TAB 2: VOLUNTÁRIOS */}
           {abaAtual === 'voluntarios' && (
             <div className="space-y-4">
               {pendingVolunteers.length > 0 && (
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4 sm:p-5">
-                  <h2 className="text-base font-bold text-[#3E7480]">
-                    {tr('pendingRegTitle')} ({pendingVolunteers.length})
-                  </h2>
-                  <p className="mt-1 text-xs text-[#5A6E71]">{tr('pendingRegDesc')}</p>
-                  <div className="mt-3 space-y-2.5">
+                <div className="kmc-glass overflow-hidden rounded-2xl border-[#F3D17A]">
+                  <div className="border-b border-[#F3D17A]/60 bg-[#FFF8E1]/75 px-4 py-3">
+                    <h2 className="text-sm font-semibold text-[#1E2E2E]">
+                      {tr('pendingRegTitle')} ({pendingVolunteers.length})
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('pendingRegDesc')}</p>
+                  </div>
+                  <div className="divide-y divide-[#E6DDD6]/75">
                     {pendingVolunteers.map((v) => {
                       const nome = v.nome || v.name || '—';
                       const tel = v.telefone || v.whatsapp || '';
@@ -2362,72 +2573,70 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         extrairFoto(v.notas, 'documento');
                       const delKey = `vol-${v.id}`;
                       return (
-                        <div
-                          key={String(v.id)}
-                          className="rounded-xl border border-[#FAB80E] bg-[#FFFBF2] p-3.5"
-                        >
-                          <b className="text-sm">⏳ {nome}</b>
-                          <div className="mt-1 text-xs text-[#5A6E71]">
-                            {tel}
-                            {v.email ? ` • ${v.email}` : ''}
-                          </div>
-                          <div className="text-xs text-[#5A6E71]">
-                            {tr('entryPrefix')} {v.data_entrada || '—'} • {tr('roleLabel')}{' '}
-                            {trRole(v.funcao)}
+                        <div key={String(v.id)} className="p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="text-sm font-semibold text-[#1E2E2E]">{nome}</div>
+                              <div className="mt-0.5 text-xs text-[#5A6E71]">
+                                {[tel, v.email, `${tr('entryPrefix')} ${v.data_entrada || '—'}`, trRole(v.funcao)]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => void handleApproveVolunteer(v)}
+                                className="cursor-pointer rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                {tr('approveAccessBtn')}
+                              </button>
+                              {confirmDeleteKey === delKey ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => void execDelete('voluntarios', v.id)}
+                                    className="cursor-pointer rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+                                  >
+                                    {tr('confirmReject')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteKey(null)}
+                                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1E2E2E]"
+                                  >
+                                    {tr('cancelBtn')}
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteKey(delKey)}
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                                >
+                                  {tr('rejectBtn')}
+                                </button>
+                              )}
+                            </div>
                           </div>
                           {(fotoPerfil || fotoDoc) && (
-                            <div className="mt-2 flex flex-wrap gap-2.5">
+                            <div className="mt-2.5 flex flex-wrap gap-2.5">
                               {fotoPerfil && (
                                 <img
                                   src={fotoPerfil}
                                   alt={nome}
-                                  className="h-20 w-20 rounded-xl border border-[#E6DDD6] object-cover"
+                                  className="h-16 w-16 rounded-xl border border-[#E6DDD6] object-cover"
                                 />
                               )}
                               {fotoDoc && (
                                 <img
                                   src={fotoDoc}
                                   alt={nome}
-                                  className="h-20 w-32 rounded-xl border border-[#E6DDD6] object-cover"
+                                  className="h-16 w-28 rounded-xl border border-[#E6DDD6] object-cover"
                                 />
                               )}
                             </div>
                           )}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleApproveVolunteer(v)}
-                              className="cursor-pointer rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800"
-                            >
-                              {tr('approveAccessBtn')}
-                            </button>
-                            {confirmDeleteKey === delKey ? (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => void execDelete('voluntarios', v.id)}
-                                  className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
-                                >
-                                  {tr('confirmReject')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmDeleteKey(null)}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
-                                >
-                                  {tr('cancelBtn')}
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteKey(delKey)}
-                                className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
-                              >
-                                {tr('rejectBtn')}
-                              </button>
-                            )}
-                          </div>
                         </div>
                       );
                     })}
@@ -2435,85 +2644,96 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
                 {/* Volunteer List */}
-                <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5 lg:col-span-7">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base font-bold text-[#3E7480]">{tr('volsListTitle')}</h2>
-                      <span className="rounded-lg bg-[#EAF2F4] px-2.5 py-0.5 text-xs font-extrabold text-[#3E7480]">
-                        {filteredVolunteers.length}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => menuGo('historico')}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#BBD6DC] bg-[#EAF2F4] px-3 py-1.5 text-xs font-bold text-[#3E7480] hover:bg-[#dce9ec]"
-                    >
-                      <Archive className="h-3.5 w-3.5" />
-                      <span>{tr('histShortcutBtn')} ({volunteerHistory.length})</span>
-                    </button>
-                  </div>
-                  {volStatus && (
-                    <div
-                      className={`mb-3 rounded-xl border px-3 py-2 text-xs font-medium ${
-                        volStatus.ok
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                          : 'border-red-200 bg-red-50 text-red-900'
-                      }`}
-                    >
-                      {volStatus.msg}
-                    </div>
-                  )}
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <input
-                      type="text"
-                      value={searchVol}
-                      onChange={(e) => setSearchVol(e.target.value)}
-                      placeholder={tr('searchVolPh')}
-                      className="min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
-                    />
-                    <div
-                      className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-1 text-[11px] font-bold"
-                      title={
-                        lang === 'es'
-                          ? 'Elige cómo abrir los chats directos de WhatsApp'
-                          : lang === 'en'
-                          ? 'Choose how direct WhatsApp chats open'
-                          : lang === 'ca'
-                          ? 'Tria com obrir els xats directes de WhatsApp'
-                          : 'Escolha como abrir as conversas diretas no WhatsApp'
-                      }
-                    >
+                <div className="kmc-glass overflow-hidden rounded-2xl lg:col-span-7">
+                  <div className="border-b border-[#E6DDD6]/80 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-2">
+                        <h2 className="text-base font-semibold text-[#1E2E2E]">
+                          {tr('volsListTitle')}
+                        </h2>
+                        <span className="font-mono text-xs font-semibold text-[#3E7480] tabular-nums">
+                          {filteredVolunteers.length}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => handleChangeWaMode('web')}
-                        className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
-                          waMode === 'web'
-                            ? 'bg-[#3E7480] text-white'
-                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                        onClick={() => menuGo('historico')}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-white"
+                      >
+                        <Archive className="h-3.5 w-3.5 text-[#3E7480]" />
+                        <span>
+                          {tr('histShortcutBtn')} ({volunteerHistory.length})
+                        </span>
+                      </button>
+                    </div>
+
+                    {volStatus && (
+                      <div
+                        className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+                          volStatus.ok
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            : 'border-red-200 bg-red-50 text-red-900'
                         }`}
                       >
-                        WhatsApp Web
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleChangeWaMode('app')}
-                        className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
-                          waMode === 'app'
-                            ? 'bg-[#16A34A] text-white'
-                            : 'text-[#5A6E71] hover:text-[#1E2E2E]'
-                        }`}
+                        {volStatus.msg}
+                      </div>
+                    )}
+
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <div className="relative min-w-0 flex-1">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6E71]" />
+                        <input
+                          type="text"
+                          value={searchVol}
+                          onChange={(e) => setSearchVol(e.target.value)}
+                          placeholder={tr('searchVolPh')}
+                          className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                      <div
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-0.5 text-[11px] font-medium"
+                        title={
+                          lang === 'es'
+                            ? 'Elige cómo abrir los chats directos de WhatsApp'
+                            : lang === 'en'
+                            ? 'Choose how direct WhatsApp chats open'
+                            : lang === 'ca'
+                            ? 'Tria com obrir els xats directes de WhatsApp'
+                            : 'Escolha como abrir as conversas diretas no WhatsApp'
+                        }
                       >
-                        App WhatsApp
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChangeWaMode('web')}
+                          className={`cursor-pointer rounded-lg px-2.5 py-1 transition-all ${
+                            waMode === 'web'
+                              ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs'
+                              : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                          }`}
+                        >
+                          WhatsApp Web
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChangeWaMode('app')}
+                          className={`cursor-pointer rounded-lg px-2.5 py-1 transition-all ${
+                            waMode === 'app'
+                              ? 'bg-emerald-600 font-semibold text-white'
+                              : 'text-[#5A6E71] hover:text-[#1E2E2E]'
+                          }`}
+                        >
+                          App WhatsApp
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                   {filteredVolunteers.length === 0 ? (
-                    <p className="mt-3 text-xs text-[#5A6E71]">{tr('noVol')}</p>
+                    <p className="p-6 text-center text-xs text-[#5A6E71]">{tr('noVol')}</p>
                   ) : (
-                    <div className="mt-3 space-y-2.5">
+                    <div className="divide-y divide-[#E6DDD6]/75">
                       {filteredVolunteers.map((v) => {
                         const nome = v.nome || v.name || '—';
                         const minhas = tasks.filter((t) =>
@@ -2530,35 +2750,34 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         const finishKey = `fin-${v.id}`;
 
                         return (
-                          <div
-                            key={String(v.id)}
-                            className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3.5"
-                          >
-                            <div className="flex items-center gap-3">
-                              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#3E7480] text-sm font-extrabold text-white">
+                          <div key={String(v.id)} className="p-4 transition-colors hover:bg-[#FAF6F0]/55">
+                            <div className="flex items-start gap-3">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-xs font-bold text-[#3E7480]">
                                 {initials(nome)}
                               </div>
                               <div className="min-w-0 flex-1">
-                                <b className="text-sm">{nome}</b>
-                                <div className="text-xs text-[#5A6E71]">
-                                  {trRole(v.funcao)}
-                                  {tel ? ` • ${tel}` : ''}
-                                  {v.email ? ` • ${v.email}` : ''}
+                                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                  <span className="text-sm font-semibold text-[#1E2E2E]">
+                                    {nome}
+                                  </span>
+                                  <span className="font-mono text-[11px] text-[#5A6E71] tabular-nums">
+                                    {feitas}/{minhas.length} ({perc}%)
+                                    {dias !== null ? ` · ${dias} ${tr('daysLeftSuffix')}` : ''}
+                                  </span>
                                 </div>
-                                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#ECEAE6]">
+                                <div className="mt-0.5 text-xs text-[#5A6E71]">
+                                  {[trRole(v.funcao), tel, v.email].filter(Boolean).join(' · ')}
+                                </div>
+                                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#EFECE6]">
                                   <div
-                                    className="h-full bg-gradient-to-r from-[#3E7480] to-[#FAB80E]"
+                                    className="kmc-progress-fill h-full rounded-full"
                                     style={{ width: `${perc}%` }}
                                   />
-                                </div>
-                                <div className="mt-1 text-xs text-[#5A6E71]">
-                                  {feitas}/{minhas.length} {tr('tasksProgressWord')} ({perc}%)
-                                  {dias !== null ? ` • ⏳ ${dias} ${tr('daysLeftSuffix')}` : ''}
                                 </div>
                               </div>
                             </div>
 
-                            <div className="mt-3 flex flex-wrap gap-1.5">
+                            <div className="mt-3 flex flex-wrap items-center gap-1.5 pl-13">
                               {wa && (
                                 <a
                                   href={wa}
@@ -2585,38 +2804,41 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       ? 'Primer contacte: enviar enllaç i obrir xat'
                                       : 'Primeiro contato: enviar link e abrir conversa'
                                   }
-                                  className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                                 >
-                                  💬 WhatsApp
+                                  <MessageCircle className="h-3 w-3 text-emerald-600" />
+                                  <span>WhatsApp</span>
                                 </a>
                               )}
                               <button
                                 type="button"
                                 onClick={() => startEditVolunteer(v)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                               >
-                                {tr('editBtn')}
+                                <Pencil className="h-3 w-3 text-[#5A6E71]" />
+                                <span>{tr('editBtn')}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => void handleRenewVolunteer(v)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                               >
-                                🔄 {tr('plus30Days')}
+                                <RotateCw className="h-3 w-3 text-[#5A6E71]" />
+                                <span>{tr('plus30Days')}</span>
                               </button>
                               {confirmFinishVolKey === finishKey ? (
                                 <>
                                   <button
                                     type="button"
                                     onClick={() => void handleFinishVolunteerStay(v)}
-                                    className="cursor-pointer rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-900"
+                                    className="h-7 cursor-pointer rounded-lg bg-emerald-600 px-2.5 text-xs font-semibold text-white"
                                   >
                                     {tr('confirmFinishStay')}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmFinishVolKey(null)}
-                                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                                    className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E]"
                                   >
                                     {tr('cancelBtn')}
                                   </button>
@@ -2628,9 +2850,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     setConfirmDeleteKey(null);
                                     setConfirmFinishVolKey(finishKey);
                                   }}
-                                  className="cursor-pointer rounded-xl border border-[#BBD6DC] bg-[#EAF2F4] px-2.5 py-1.5 text-xs font-bold text-[#3E7480] hover:bg-[#dce9ec]"
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 text-xs font-medium text-[#3E7480] hover:bg-[#dcecef]"
                                 >
-                                  {tr('finishStayBtn')}
+                                  <span>{tr('finishStayBtn')}</span>
                                 </button>
                               )}
                               {confirmDeleteKey === delKey ? (
@@ -2638,14 +2860,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => void execDelete('voluntarios', v.id)}
-                                    className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-800"
+                                    className="h-7 cursor-pointer rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white"
                                   >
                                     {tr('confirmDeleteBtn')}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteKey(null)}
-                                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                                    className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E]"
                                   >
                                     {tr('cancelBtn')}
                                   </button>
@@ -2653,13 +2875,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               ) : (
                                 <button
                                   type="button"
+                                  aria-label={tr('confirmDeleteBtn')}
                                   onClick={() => {
                                     setConfirmFinishVolKey(null);
                                     setConfirmDeleteKey(delKey);
                                   }}
-                                  className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-800"
+                                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                                 >
-                                  🗑️
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               )}
                             </div>
@@ -2673,26 +2896,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {/* New / Edit Volunteer Form */}
                 <form
                   onSubmit={handleSaveVolunteer}
-                  className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5 lg:col-span-5"
+                  className="kmc-glass rounded-2xl p-5 lg:col-span-5"
                 >
-                  <h2 className="text-base font-bold text-[#3E7480]">
+                  <h2 className="text-base font-semibold text-[#1E2E2E]">
                     {editVolId != null ? tr('editVolTitle') : tr('newVolTitle')}
                   </h2>
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('nameLabel')}</label>
+                  <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
+                    {tr('nameLabel')}
+                  </label>
                   <input
                     type="text"
                     value={vNome}
                     onChange={(e) => setVNome(e.target.value)}
                     placeholder={tr('namePh')}
-                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                   />
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('roleReqLabel')}</label>
+                  <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
+                    {tr('roleReqLabel')}
+                  </label>
                   <select
                     value={vFuncao}
                     onChange={(e) => setVFuncao(e.target.value)}
-                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                   >
                     {FUNCAO_OPTIONS.map((f) => (
                       <option key={f} value={f}>
@@ -2701,9 +2928,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     ))}
                   </select>
 
-                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold">
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                         {tr('phoneWaLabel')}
                       </label>
                       <input
@@ -2711,63 +2938,73 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={vTel}
                         onChange={(e) => setVTel(e.target.value)}
                         placeholder="+34 600 123 456"
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold">{tr('emailOptLabel')}</label>
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
+                        {tr('emailOptLabel')}
+                      </label>
                       <input
                         type="email"
                         value={vEmail}
                         onChange={(e) => setVEmail(e.target.value)}
                         placeholder="maria@email.com"
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-bold">{tr('entryDateLabel')}</label>
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
+                        {tr('entryDateLabel')}
+                      </label>
                       <input
                         type="date"
                         value={vEntrada}
                         onChange={(e) => setVEntrada(e.target.value)}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold">{tr('exitDateLabel')}</label>
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
+                        {tr('exitDateLabel')}
+                      </label>
                       <input
                         type="date"
                         value={vSaida}
                         onChange={(e) => setVSaida(e.target.value)}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('photoOptLabel')}</label>
+                  <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
+                    {tr('photoOptLabel')}
+                  </label>
                   <input
                     type="file"
                     accept="image/*"
                     onChange={(e) => setVFoto(e.target.files?.[0] || null)}
-                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
+                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-1.5 text-xs text-[#5A6E71]"
                   />
 
-                  <label className="mt-3 mb-1 block text-xs font-bold">{tr('notesLabel')}</label>
+                  <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
+                    {tr('notesLabel')}
+                  </label>
                   <input
                     type="text"
                     value={vNotas}
                     onChange={(e) => setVNotas(e.target.value)}
                     placeholder={tr('notesPh')}
-                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                   />
 
                   <button
                     type="submit"
                     disabled={savingVol}
-                    className="mt-4 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-sm font-bold text-white hover:bg-[#325f69] disabled:opacity-60"
+                    className="kmc-btn-primary mt-4 h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-semibold text-white disabled:opacity-60"
                   >
                     {savingVol
                       ? tr('savingBtn')
@@ -2779,7 +3016,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <button
                       type="button"
                       onClick={cancelVolunteerEdit}
-                      className="mt-2 min-h-[38px] w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-bold"
+                      className="mt-2 h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                     >
                       {tr('cancelEditBtn')}
                     </button>
@@ -2803,41 +3040,43 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* TAB 3: TAREFAS / ATIVIDADES */}
           {abaAtual === 'atividades' && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DDD6] border-l-4 border-l-[#FAB80E] bg-gradient-to-br from-white to-[#FFFBF0] p-4">
+            <div className="space-y-5">
+              <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
                 <div>
-                  <h2 className="text-base font-bold text-[#1E2E2E]">
+                  <h2 className="text-base font-semibold text-[#1E2E2E]">
                     {tr('tasksMgmtTitle')}
                   </h2>
-                  <p className="text-xs text-[#5A6E71]">{tr('tasksMgmtDesc')}</p>
+                  <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('tasksMgmtDesc')}</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setTaskSubtab('ia')}
-                    className="cursor-pointer rounded-xl bg-[#31B9B0] px-3 py-2 text-xs font-bold text-white"
+                    className="kmc-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white"
                   >
-                    {tr('createWithAi')}
+                    <Sparkles className="h-3.5 w-3.5 text-[#FAB80E]" />
+                    <span>{tr('createWithAi')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setTaskSubtab('biblio')}
-                    className="cursor-pointer rounded-xl bg-[#3E7480] px-3 py-2 text-xs font-bold text-white"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                   >
-                    {tr('libraryBtn')}
+                    <span>{tr('libraryBtn')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={openNewTask}
-                    className="cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-2 text-xs font-bold text-[#1E2E2E]"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                   >
-                    {tr('newTaskBtn')}
+                    <Plus className="h-3.5 w-3.5 text-[#3E7480]" />
+                    <span>{tr('newTaskBtn')}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4 sm:p-5">
-                <div className="mb-4 flex flex-wrap gap-2 border-b border-[#E6DDD6] pb-3">
+              <div className="kmc-glass rounded-2xl">
+                <div className="flex flex-wrap items-center gap-1 border-b border-[#E6DDD6]/80 px-4 pt-2 sm:px-5">
                   {(
                     [
                       { id: 'lista', label: tr('subLista') },
@@ -2845,96 +3084,98 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       { id: 'nova', label: tr('subNova') },
                       { id: 'biblio', label: tr('subBiblio') },
                     ] as const
-                  ).map((sub) => (
-                    <button
-                      key={sub.id}
-                      type="button"
-                      onClick={() => setTaskSubtab(sub.id)}
-                      className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold ${
-                        taskSubtab === sub.id
-                          ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                          : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:bg-[#FFFBF2]'
-                      }`}
-                    >
-                      {sub.label}
-                    </button>
-                  ))}
+                  ).map((sub) => {
+                    const active = taskSubtab === sub.id;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => setTaskSubtab(sub.id)}
+                        className={`relative cursor-pointer border-b-2 px-3 py-2.5 text-xs transition-colors ${
+                          active
+                            ? 'border-[#3E7480] font-semibold text-[#3E7480]'
+                            : 'border-transparent font-medium text-[#5A6E71] hover:text-[#1E2E2E]'
+                        }`}
+                      >
+                        {sub.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* SUBTAB 1: LISTA */}
-                {taskSubtab === 'lista' && (
-                  <div>
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-                      <select
-                        value={filterStatus}
-                        onChange={(e) => setFilterStatus(e.target.value)}
-                        className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
-                      >
-                        <option value="">{tr('allTasksOpt')}</option>
-                        <option value="pendente">{tr('onlyPendingOpt')}</option>
-                        <option value="concluida">{tr('onlyDoneOpt')}</option>
-                      </select>
-                      <select
-                        value={filterCat}
-                        onChange={(e) => setFilterCat(e.target.value)}
-                        className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
-                      >
-                        <option value="">{tr('allCatsOpt')}</option>
-                        {allCategoryNames.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={filterVol}
-                        onChange={(e) => setFilterVol(e.target.value)}
-                        className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
-                      >
-                        <option value="">{tr('allVolsOpt')}</option>
-                        {activeVolunteers.map((v) => {
-                          const n = v.nome || v.name || '';
-                          return (
-                            <option key={String(v.id)} value={n}>
-                              {n}
+                <div className="p-4 sm:p-5">
+                  {/* SUBTAB 1: LISTA */}
+                  {taskSubtab === 'lista' && (
+                    <div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                        <select
+                          value={filterStatus}
+                          onChange={(e) => setFilterStatus(e.target.value)}
+                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        >
+                          <option value="">{tr('allTasksOpt')}</option>
+                          <option value="pendente">{tr('onlyPendingOpt')}</option>
+                          <option value="concluida">{tr('onlyDoneOpt')}</option>
+                        </select>
+                        <select
+                          value={filterCat}
+                          onChange={(e) => setFilterCat(e.target.value)}
+                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        >
+                          <option value="">{tr('allCatsOpt')}</option>
+                          {allCategoryNames.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
                             </option>
-                          );
-                        })}
-                      </select>
-                      <input
-                        type="text"
-                        value={searchTask}
-                        onChange={(e) => setSearchTask(e.target.value)}
-                        placeholder={tr('searchTaskPh')}
-                        className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
-                      />
-                    </div>
+                          ))}
+                        </select>
+                        <select
+                          value={filterVol}
+                          onChange={(e) => setFilterVol(e.target.value)}
+                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        >
+                          <option value="">{tr('allVolsOpt')}</option>
+                          {activeVolunteers.map((v) => {
+                            const n = v.nome || v.name || '';
+                            return (
+                              <option key={String(v.id)} value={n}>
+                                {n}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6E71]" />
+                          <input
+                            type="text"
+                            value={searchTask}
+                            onChange={(e) => setSearchTask(e.target.value)}
+                            placeholder={tr('searchTaskPh')}
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          />
+                        </div>
+                      </div>
 
-                    {filteredTasks.length === 0 ? (
-                      <p className="mt-4 text-xs text-[#5A6E71]">{tr('noTasks')}</p>
-                    ) : (
-                      <div className="mt-3 space-y-2.5">
-                        {filteredTasks.map((x) => {
-                          const done = isTaskDone(x);
-                          const vis = getTaskVisual(x.titulo, x.categoria);
-                          const delKey = `task-${x.id}`;
-                          const hor =
-                            x.hora_inicio || x.hora_fim
-                              ? `${x.hora_inicio || ''}${x.hora_fim ? ` - ${x.hora_fim}` : ''}`
-                              : '';
-                          return (
-                            <div
-                              key={String(x.id)}
-                              className={`rounded-xl border p-3.5 ${
-                                done
-                                  ? 'border-emerald-200 bg-[#F4FAF6]'
-                                  : 'border-[#E6DDD6] bg-[#FFFBF2]'
-                              }`}
-                            >
-                              <div className="flex flex-wrap items-start justify-between gap-2">
+                      {filteredTasks.length === 0 ? (
+                        <p className="mt-5 text-xs text-[#5A6E71]">{tr('noTasks')}</p>
+                      ) : (
+                        <div className="mt-4 divide-y divide-[#E6DDD6]/75 overflow-hidden rounded-2xl border border-[#E6DDD6]">
+                          {filteredTasks.map((x) => {
+                            const done = isTaskDone(x);
+                            const vis = getTaskVisual(x.titulo, x.categoria);
+                            const delKey = `task-${x.id}`;
+                            const hor =
+                              x.hora_inicio || x.hora_fim
+                                ? `${x.hora_inicio || ''}${x.hora_fim ? ` - ${x.hora_fim}` : ''}`
+                                : '';
+                            return (
+                              <div
+                                key={String(x.id)}
+                                className="flex flex-wrap items-center justify-between gap-3 bg-white/80 px-4 py-3 transition-colors hover:bg-[#FAF6F0]/70"
+                              >
                                 <div className="flex min-w-0 flex-1 items-start gap-3">
                                   <div
-                                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
+                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border p-1"
                                     style={{
                                       backgroundColor: vis.bg,
                                       borderColor: vis.border,
@@ -2944,88 +3185,99 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     }}
                                   />
                                   <div className="min-w-0 flex-1">
-                                    <span className="block text-[10.5px] font-extrabold text-[#3E7480] uppercase">
-                                      {vis.label}
-                                    </span>
-                                    <b className="block text-sm">{x.titulo}</b>
-                                    <div className="mt-0.5 text-xs text-[#5A6E71]">
-                                      👤 {x.responsavel || tr('allFilterWord')}
-                                      {x.data_limite || x.data
-                                        ? ` • 📅 ${x.data_limite || x.data}`
-                                        : ''}
-                                      {hor ? ` • 🕒 ${hor}` : ''}
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span
+                                        className={`h-2 w-2 shrink-0 rounded-full ${
+                                          done ? 'bg-emerald-500' : 'bg-[#FAB80E]'
+                                        }`}
+                                      />
+                                      <b
+                                        className={`text-sm font-medium text-[#1E2E2E] ${
+                                          done ? 'line-through opacity-60' : ''
+                                        }`}
+                                      >
+                                        {x.titulo}
+                                      </b>
+                                      <span
+                                        className={`text-[11px] font-medium ${
+                                          done ? 'text-emerald-700' : 'text-[#B47800]'
+                                        }`}
+                                      >
+                                        {done ? tr('doneStatusBadge') : tr('pendingStatusBadge')}
+                                      </span>
+                                    </div>
+                                    <div className="mt-0.5 text-xs text-[#5A6E71] tabular-nums">
+                                      {[
+                                        vis.label,
+                                        x.responsavel || tr('allFilterWord'),
+                                        x.data_limite || x.data || '',
+                                        hor,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                     </div>
                                     {x.descricao && (
-                                      <p className="mt-1 text-xs text-[#1E2E2E]">
-                                        {x.descricao}
-                                      </p>
+                                      <p className="mt-1 text-xs text-[#5A6E71]">{x.descricao}</p>
                                     )}
                                   </div>
                                 </div>
-                                <span
-                                  className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-bold ${
-                                    done
-                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                      : 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
-                                  }`}
-                                >
-                                  {done ? tr('doneStatusBadge') : tr('pendingStatusBadge')}
-                                </span>
-                              </div>
-                              <div className="mt-3 flex flex-wrap gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => void handleToggleTask(x)}
-                                  className={`cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold ${
-                                    done
-                                      ? 'border-[#E6DDD6] bg-white text-[#1E2E2E]'
-                                      : 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                                  }`}
-                                >
-                                  {done ? tr('reopenAction') : tr('completeBtn')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => startEditTask(x)}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
-                                >
-                                  <Pencil className="mr-1 inline h-3 w-3" />{' '}
-                                  {tr('editBtn').replace('✏️ ', '')}
-                                </button>
-                                {confirmDeleteKey === delKey ? (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => void execDelete('tarefas', x.id)}
-                                      className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
-                                    >
-                                      {tr('confirmDeleteBtn')}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setConfirmDeleteKey(null)}
-                                      className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
-                                    >
-                                      {tr('cancelBtn')}
-                                    </button>
-                                  </>
-                                ) : (
+
+                                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => setConfirmDeleteKey(delKey)}
-                                    className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800"
+                                    onClick={() => void handleToggleTask(x)}
+                                    className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium ${
+                                      done
+                                        ? 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC]'
+                                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    }`}
                                   >
-                                    🗑️
+                                    <Check className="h-3 w-3" />
+                                    <span>{done ? tr('reopenAction') : tr('completeBtn')}</span>
                                   </button>
-                                )}
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditTask(x)}
+                                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  >
+                                    <Pencil className="h-3 w-3 text-[#5A6E71]" />
+                                    <span>{tr('editBtn')}</span>
+                                  </button>
+                                  {confirmDeleteKey === delKey ? (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => void execDelete('tarefas', x.id)}
+                                        className="h-7 cursor-pointer rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white"
+                                      >
+                                        {tr('confirmDeleteBtn')}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteKey(null)}
+                                        className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E]"
+                                      >
+                                        {tr('cancelBtn')}
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={tr('confirmDeleteBtn')}
+                                      onClick={() => setConfirmDeleteKey(delKey)}
+                                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 {/* SUBTAB 2: IA CRIAR TUDO + FIGURA */}
                 {taskSubtab === 'ia' && (
@@ -3042,8 +3294,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 {/* SUBTAB 3: CRIAR / EDITAR TAREFA + CATEGORIA RÁPIDA */}
                 {taskSubtab === 'nova' && (
                   <div className="space-y-6">
-                    <form onSubmit={handleSaveTask} className="space-y-3">
-                      <div className="text-xs font-bold text-[#3E7480]">
+                    <form onSubmit={handleSaveTask} className="space-y-3.5">
+                      <div className="text-xs font-semibold text-[#1E2E2E]">
                         {tr('modelsOneClick')}
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -3056,10 +3308,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               key={m.titulo}
                               type="button"
                               onClick={() => useModelo(m)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold hover:border-[#3E7480] hover:bg-[#EAF2F4]"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#FAF6F0]"
                             >
                               <span
-                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center"
+                                className="inline-flex h-4 w-4 shrink-0 items-center justify-center"
                                 dangerouslySetInnerHTML={{
                                   __html: SVG_ICONS[vis.key] || SVG_ICONS.general,
                                 }}
@@ -3070,7 +3322,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         })}
                       </div>
 
-                      <label className="block text-xs font-bold">
+                      <label className="block text-xs font-medium text-[#1E2E2E]">
                         {tr('chooseCatByIcon')}
                       </label>
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-7">
@@ -3083,14 +3335,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               key={card.categoria}
                               type="button"
                               onClick={() => selectVisualCategory(card.categoria)}
-                              className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] font-bold transition-colors ${
+                              className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] font-medium transition-colors ${
                                 active
-                                  ? 'border-[#3E7480] bg-[#EAF2F4] text-[#3E7480]'
-                                  : 'border-[#E6DDD6] bg-white hover:bg-[#FFFBF2]'
+                                  ? 'border-[#3E7480] bg-[#EBF4F6] font-semibold text-[#3E7480]'
+                                  : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]/60'
                               }`}
                             >
                               <div
-                                className="flex h-10 w-10 items-center justify-center rounded-xl border p-1 shadow-xs"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border p-1"
                                 style={{
                                   backgroundColor: vis.bg,
                                   borderColor: vis.border,
@@ -3106,7 +3358,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-bold">
+                        <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                           {tr('taskTitleLabel')}
                         </label>
                         <input
@@ -3114,13 +3366,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           value={tTitulo}
                           onChange={(e) => handleTaskTitleChange(e.target.value)}
                           placeholder={tr('taskTitlePh')}
-                          className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                          className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                         />
                       </div>
 
-                      <div className="flex items-center gap-3 rounded-xl border border-[#E6DDD6] bg-white p-3">
+                      <div className="flex items-center gap-3 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/75 p-3">
                         <div
-                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-1"
                           style={{
                             backgroundColor: currentTaskVisual.bg,
                             borderColor: currentTaskVisual.border,
@@ -3130,19 +3382,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           }}
                         />
                         <div className="min-w-0 flex-1">
-                          <span className="block text-[10.5px] font-extrabold text-[#3E7480] uppercase">
-                            {tr('autoIconLabel')} ({currentTaskVisual.emoji})
+                          <span className="block text-[11px] font-semibold text-[#3E7480]">
+                            {tr('autoIconLabel')}
                           </span>
-                          <b className="block text-xs">{currentTaskVisual.label}</b>
-                          <p className="text-xs text-[#5A6E71]">
-                            {currentTaskVisual.descAuto}
-                          </p>
+                          <b className="block text-xs text-[#1E2E2E]">{currentTaskVisual.label}</b>
+                          <p className="text-xs text-[#5A6E71]">{currentTaskVisual.descAuto}</p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('selectedCatLabel')}
                           </label>
                           <select
@@ -3151,7 +3401,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               setCatManuallyEdited(true);
                               setTCategoria(e.target.value);
                             }}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                           >
                             <option value="">{tr('noCategoryOpt')}</option>
                             {allCategoryNames.map((c) => (
@@ -3163,13 +3413,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
 
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('volunteerFieldLabel')}
                           </label>
                           <select
                             value={tVoluntario}
                             onChange={(e) => setTVoluntario(e.target.value)}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                           >
                             <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
@@ -3186,42 +3436,44 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('dateOptLabel')}
                           </label>
                           <input
                             type="date"
                             value={tData}
                             onChange={(e) => setTData(e.target.value)}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('startTimeOptLabel')}
                           </label>
                           <input
                             type="time"
                             value={tInicio}
                             onChange={(e) => setTInicio(e.target.value)}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('endTimeOptLabel')}
                           </label>
                           <input
                             type="time"
                             value={tFim}
                             onChange={(e) => setTFim(e.target.value)}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-bold">{tr('descLabel')}</label>
+                        <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
+                          {tr('descLabel')}
+                        </label>
                         <textarea
                           rows={2}
                           value={tDesc}
@@ -3230,14 +3482,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             setTDesc(e.target.value);
                           }}
                           placeholder={tr('descPh')}
-                          className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                          className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                         />
                       </div>
 
                       <div className="flex flex-wrap gap-2 pt-1">
                         <button
                           type="submit"
-                          className="min-h-[42px] flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-sm font-bold text-[#1E2E2E] hover:bg-[#eab00c]"
+                          className="kmc-btn-primary h-10 flex-1 cursor-pointer rounded-xl px-4 text-sm font-semibold text-white"
                         >
                           {editTaskId != null ? tr('saveChangesBtn') : tr('saveTaskBtn')}
                         </button>
@@ -3245,7 +3497,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <button
                             type="button"
                             onClick={resetTaskForm}
-                            className="min-h-[42px] cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-bold"
+                            className="h-10 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                           >
                             {tr('cancelEditBtn')}
                           </button>
@@ -3266,16 +3518,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </form>
 
                     {/* Quick Category Creator inline inside Atividades */}
-                    <div className="rounded-2xl border border-[#E6DDD6] bg-[#FFFBF2] p-4">
-                      <h3 className="text-sm font-bold text-[#3E7480]">
+                    <div className="rounded-2xl border border-[#E6DDD6] bg-[#FAF6F0]/70 p-4">
+                      <h3 className="text-sm font-semibold text-[#1E2E2E]">
                         {tr('quickCatTitle')}
                       </h3>
-                      <p className="mt-0.5 text-xs text-[#5A6E71]">
-                        {tr('quickCatDesc')}
-                      </p>
+                      <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('quickCatDesc')}</p>
                       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('newCatNameLabel')}
                           </label>
                           <input
@@ -3283,20 +3533,22 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             value={cNomeRapido}
                             onChange={(e) => setCNomeRapido(e.target.value)}
                             placeholder={tr('newCatPh')}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-sm"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-bold">{tr('colorLabel')}</label>
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
+                            {tr('colorLabel')}
+                          </label>
                           <input
                             type="color"
                             value={cCorRapido}
                             onChange={(e) => setCCorRapido(e.target.value)}
-                            className="h-10 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white p-1"
+                            className="h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white p-1"
                           />
                         </div>
                       </div>
-                      <label className="mt-3 mb-1 block text-xs font-bold">
+                      <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                         {tr('chooseIconLabel')}
                       </label>
                       <div className="flex flex-wrap gap-1.5">
@@ -3306,9 +3558,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="button"
                             title={ic.label}
                             onClick={() => setCIconeRapido(ic.key)}
-                            className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border p-1 ${
+                            className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border p-1 ${
                               cIconeRapido === ic.key
-                                ? 'border-[#3E7480] bg-[#EAF2F4] shadow-xs'
+                                ? 'border-[#3E7480] bg-[#EBF4F6]'
                                 : 'border-[#E6DDD6] bg-white'
                             }`}
                             dangerouslySetInnerHTML={{
@@ -3320,7 +3572,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <button
                         type="button"
                         onClick={() => void handleQuickCategory()}
-                        className="mt-3 cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E]"
+                        className="kmc-btn-primary mt-3 h-9 cursor-pointer rounded-xl px-4 text-xs font-semibold text-white"
                       >
                         {tr('createQuickCatBtn')}
                       </button>
@@ -3341,10 +3593,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 {/* SUBTAB 4: BIBLIOTECA SEMI-AUTOMÁTICA */}
                 {taskSubtab === 'biblio' && (
-                  <div className="space-y-3">
-                    <div className="rounded-2xl border border-[#C2DCE2] bg-gradient-to-br from-[#F2F8F9] to-[#FFFBF0] p-4">
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-[#E6DDD6] bg-[#FAF6F0]/70 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <b className="text-sm text-[#3E7480]">
+                        <b className="text-sm font-semibold text-[#1E2E2E]">
                           {tr('semiAutoTitle')}
                         </b>
                         <button
@@ -3357,10 +3609,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             setSelectedBatchIndices(next);
                             setAssignStatus({
                               ok: true,
-                              msg: `✨ ${next.size} ${tr('routineSelectedSuffix')}`,
+                              msg: `${next.size} ${tr('routineSelectedSuffix')}`,
                             });
                           }}
-                          className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
+                          className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                         >
                           {tr('selectEssentialRoutine')}
                         </button>
@@ -3368,13 +3620,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                       <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('targetVolLabel')}
                           </label>
                           <select
                             value={batchVol}
                             onChange={(e) => setBatchVol(e.target.value)}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
                           >
                             <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
@@ -3388,14 +3640,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           </select>
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-bold">
+                          <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                             {tr('dateTodayDefault')}
                           </label>
                           <input
                             type="date"
                             value={batchData}
                             onChange={(e) => setBatchData(e.target.value)}
-                            className="w-full rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -3405,14 +3657,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           type="button"
                           disabled={selectedBatchIndices.size === 0}
                           onClick={() => void createBatchTasks()}
-                          className="cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-xs font-bold text-[#1E2E2E] disabled:opacity-50"
+                          className="kmc-btn-primary h-9 cursor-pointer rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-50"
                         >
                           {tr('createSelectedBtn')} ({selectedBatchIndices.size})
                         </button>
                         <button
                           type="button"
                           onClick={() => setSelectedBatchIndices(new Set())}
-                          className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-bold"
+                          className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                         >
                           {tr('clearSelectionBtn')}
                         </button>
@@ -3433,9 +3685,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                     {/* Quick Assign Modal/Bar */}
                     {quickAssignModelo && (
-                      <div className="rounded-2xl border-2 border-[#3E7480] bg-[#3E7480] p-4 text-white">
-                        <b className="text-sm">
-                          {tr('assignTitle')} {quickAssignModelo.icone} {quickAssignModelo.titulo} •{' '}
+                      <div className="kmc-command-surface rounded-2xl p-4 text-white">
+                        <b className="text-sm font-semibold">
+                          {tr('assignTitle')} {quickAssignModelo.titulo} ·{' '}
                           {quickAssignModelo.categoria} ({quickAssignModelo.inicio} -{' '}
                           {quickAssignModelo.fim})
                         </b>
@@ -3443,7 +3695,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <select
                             value={quickAssignVol}
                             onChange={(e) => setQuickAssignVol(e.target.value)}
-                            className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#1E2E2E]"
+                            className="h-9 rounded-xl bg-white px-3 text-xs font-medium text-[#1E2E2E]"
                           >
                             <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
@@ -3459,7 +3711,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="date"
                             value={quickAssignDate}
                             onChange={(e) => setQuickAssignDate(e.target.value)}
-                            className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#1E2E2E]"
+                            className="h-9 rounded-xl bg-white px-3 text-xs font-medium text-[#1E2E2E]"
                           />
                         </div>
                         <div className="mt-3 flex gap-2">
@@ -3472,14 +3724,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 quickAssignDate
                               )
                             }
-                            className="flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-2 text-xs font-bold text-[#1E2E2E]"
+                            className="h-9 flex-1 cursor-pointer rounded-xl bg-white px-3 text-xs font-semibold text-[#1E2E2E] hover:bg-[#FAF6F0]"
                           >
                             {tr('createForVolBtn')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setQuickAssignModelo(null)}
-                            className="cursor-pointer rounded-xl bg-white/15 px-3 py-2 text-xs font-bold text-white"
+                            className="h-9 cursor-pointer rounded-xl bg-white/15 px-3 text-xs font-medium text-white hover:bg-white/25"
                           >
                             {tr('cancelBtn')}
                           </button>
@@ -3487,13 +3739,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </div>
                     )}
 
-                    <input
-                      type="text"
-                      value={searchModelo}
-                      onChange={(e) => setSearchModelo(e.target.value)}
-                      placeholder={tr('searchModelPh')}
-                      className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-xs"
-                    />
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6E71]" />
+                      <input
+                        type="text"
+                        value={searchModelo}
+                        onChange={(e) => setSearchModelo(e.target.value)}
+                        placeholder={tr('searchModelPh')}
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                      />
+                    </div>
 
                     <div className="flex flex-wrap gap-1.5">
                       {['Todas', ...new Set(MODELOS_TAREFAS.map((m) => m.categoria))].map(
@@ -3502,10 +3757,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             key={cat}
                             type="button"
                             onClick={() => setModeloCatFilter(cat)}
-                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-bold ${
+                            className={`h-7 cursor-pointer rounded-lg border px-2.5 text-xs font-medium ${
                               modeloCatFilter === cat
                                 ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                                : 'border-[#E6DDD6] bg-white text-[#1E2E2E]'
+                                : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#BBD6DC] hover:text-[#1E2E2E]'
                             }`}
                           >
                             {cat === 'Todas' ? tr('allFilterWord') : cat}
@@ -3514,7 +3769,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       {filteredModelos.map((m) => {
                         const idx = MODELOS_TAREFAS.indexOf(m);
                         const vis = getTaskVisual(m.titulo, m.categoria);
@@ -3522,16 +3777,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         return (
                           <div
                             key={m.titulo}
-                            className={`rounded-xl border p-3 ${
+                            className={`rounded-2xl border p-3.5 transition-colors ${
                               isSel
-                                ? 'border-[#3E7480] bg-[#F1F8FA]'
-                                : 'border-[#E6DDD6] bg-white'
+                                ? 'border-[#3E7480] bg-[#EBF4F6]/65'
+                                : 'border-[#E6DDD6] bg-white/85'
                             }`}
-                            style={{ borderTop: `4px solid ${m.cor}` }}
                           >
-                            <div className="flex items-start gap-2.5">
+                            <div className="flex items-start gap-3">
                               <div
-                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border p-1"
                                 style={{
                                   backgroundColor: vis.bg,
                                   borderColor: vis.border,
@@ -3541,10 +3795,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 }}
                               />
                               <div className="min-w-0 flex-1">
-                                <span className="block text-[10px] font-extrabold text-[#3E7480] uppercase">
-                                  {vis.label}
-                                </span>
-                                <b className="block text-sm">{m.titulo}</b>
+                                <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#5A6E71]">
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: m.cor }}
+                                  />
+                                  <span>{vis.label}</span>
+                                </div>
+                                <b className="block text-sm font-semibold text-[#1E2E2E]">
+                                  {m.titulo}
+                                </b>
                               </div>
                               <input
                                 type="checkbox"
@@ -3555,30 +3815,25 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   else next.add(idx);
                                   setSelectedBatchIndices(next);
                                 }}
-                                className="h-5 w-5 cursor-pointer accent-[#3E7480]"
+                                className="h-4 w-4 cursor-pointer accent-[#3E7480]"
                               />
                             </div>
-                            <p className="mt-1 text-xs text-[#5A6E71]">{m.desc}</p>
-                            <div className="mt-1.5 flex items-center gap-2 text-[11px] font-semibold text-[#5A6E71]">
-                              <span className="rounded bg-[#EAF2F4] px-2 py-0.5 text-[#3E7480]">
-                                {m.categoria}
-                              </span>
-                              <span>
-                                🕒 {m.inicio} - {m.fim}
-                              </span>
+                            <p className="mt-1.5 text-xs text-[#5A6E71]">{m.desc}</p>
+                            <div className="mt-1.5 text-xs text-[#5A6E71] tabular-nums">
+                              {m.categoria} · {m.inicio} - {m.fim}
                             </div>
-                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                            <div className="mt-3 flex flex-wrap gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => useModelo(m)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-bold"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                               >
                                 {tr('customizeBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setQuickAssignModelo(m)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-2.5 py-1.5 text-xs font-bold"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                               >
                                 {tr('chooseVolBtn')}
                               </button>
@@ -3587,7 +3842,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 onClick={() =>
                                   void sendModeloNow(m, batchVol, batchData || hojeISO())
                                 }
-                                className="flex-1 cursor-pointer rounded-xl bg-[#FAB80E] px-3 py-1.5 text-xs font-bold text-[#1E2E2E]"
+                                className="kmc-btn-primary h-7 flex-1 cursor-pointer rounded-lg px-3 text-xs font-semibold text-white"
                               >
                                 {tr('sendNowBtn')}
                               </button>
@@ -3598,20 +3853,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     </div>
                   </div>
                 )}
+                </div>
               </div>
             </div>
           )}
 
           {/* TAB 4: HORÁRIOS (FULL CRUD + SUBTITLE) */}
           {abaAtual === 'horarios' && (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
               <form
                 onSubmit={handleSaveHorario}
-                className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5 lg:col-span-5"
+                className="kmc-glass rounded-2xl p-5 lg:col-span-5"
               >
-                <h2 className="text-base font-bold text-[#3E7480]">{tr('newHorTitle')}</h2>
+                <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('newHorTitle')}</h2>
 
-                <label className="mt-3 mb-1 block text-xs font-bold">
+                <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('horSubLabel')}
                 </label>
                 <div className="flex gap-2">
@@ -3620,18 +3876,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={horSubtitulo}
                     onChange={(e) => setHorSubtitulo(e.target.value)}
                     placeholder={tr('horSubPh')}
-                    className="flex-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                    className="h-9 flex-1 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => void handleSaveHorSubtitle()}
-                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-bold"
+                    className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                   >
                     {tr('saveSubBtn')}
                   </button>
                 </div>
 
-                <label className="mt-3 mb-1 block text-xs font-bold">
+                <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('titleReqLabel')}
                 </label>
                 <input
@@ -3639,16 +3895,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   value={hTitulo}
                   onChange={(e) => setHTitulo(e.target.value)}
                   placeholder={tr('horTitlePh')}
-                  className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                 />
 
-                <label className="mt-3 mb-1 block text-xs font-bold">
+                <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('weekdayLabel')}
                 </label>
                 <select
                   value={hDia}
                   onChange={(e) => setHDia(e.target.value)}
-                  className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                 >
                   {DIAS_SEMANA.map((d) => (
                     <option key={d} value={d}>
@@ -3657,38 +3913,38 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   ))}
                 </select>
 
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <div className="mt-3 grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-1 block text-xs font-bold">
+                    <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                       {tr('startTimeLabel')}
                     </label>
                     <input
                       type="time"
                       value={hInicio}
                       onChange={(e) => setHInicio(e.target.value)}
-                      className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold">
+                    <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                       {tr('endTimeLabel')}
                     </label>
                     <input
                       type="time"
                       value={hFim}
                       onChange={(e) => setHFim(e.target.value)}
-                      className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <label className="mt-3 mb-1 block text-xs font-bold">
+                <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('responsibleLabel')}
                 </label>
                 <select
                   value={hResp}
                   onChange={(e) => setHResp(e.target.value)}
-                  className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                 >
                   <option value="">{tr('noRespOpt')}</option>
                   {activeVolunteers.map((v) => {
@@ -3703,7 +3959,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 <button
                   type="submit"
-                  className="mt-4 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-sm font-bold text-white hover:bg-[#325f69]"
+                  className="kmc-btn-primary mt-4 h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-semibold text-white"
                 >
                   {tr('saveHorBtn')}
                 </button>
@@ -3721,32 +3977,32 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
               </form>
 
-              <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5 lg:col-span-7">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#3E7480]">
+              <div className="kmc-glass overflow-hidden rounded-2xl lg:col-span-7">
+                <div className="flex items-center justify-between border-b border-[#E6DDD6]/80 px-5 py-3.5">
+                  <h2 className="text-sm font-semibold text-[#1E2E2E]">
                     {tr('publishedHorTitle')}
                   </h2>
-                  <span className="rounded-lg bg-[#EAF2F4] px-2.5 py-0.5 text-xs font-extrabold text-[#3E7480]">
+                  <span className="font-mono text-xs font-semibold text-[#3E7480] tabular-nums">
                     {horarios.length}
                   </span>
                 </div>
                 {horarios.length === 0 ? (
-                  <p className="text-xs text-[#5A6E71]">{tr('noHor')}</p>
+                  <p className="p-5 text-xs text-[#5A6E71]">{tr('noHor')}</p>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="divide-y divide-[#E6DDD6]/75">
                     {horarios.map((h) => {
                       const delKey = `hor-${h.id}`;
                       return (
                         <div
                           key={String(h.id)}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3"
+                          className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 hover:bg-[#FAF6F0]/60"
                         >
                           <div>
-                            <b className="text-sm">{h.titulo}</b>
-                            <div className="text-xs text-[#5A6E71]">
-                              {h.dia_semana ? trDay(h.dia_semana) : '—'} • {h.hora_inicio || ''} -{' '}
+                            <b className="text-sm font-medium text-[#1E2E2E]">{h.titulo}</b>
+                            <div className="mt-0.5 text-xs text-[#5A6E71] tabular-nums">
+                              {h.dia_semana ? trDay(h.dia_semana) : '—'} · {h.hora_inicio || ''} -{' '}
                               {h.hora_fim || ''}
-                              {h.responsavel ? ` • 👤 ${h.responsavel}` : ''}
+                              {h.responsavel ? ` · ${h.responsavel}` : ''}
                             </div>
                           </div>
                           {confirmDeleteKey === delKey ? (
@@ -3754,14 +4010,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void execDelete('horarios', h.id)}
-                                className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800"
+                                className="h-7 cursor-pointer rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white"
                               >
                                 {tr('confirmWord')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E]"
                               >
                                 {tr('noWord')}
                               </button>
@@ -3769,10 +4025,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           ) : (
                             <button
                               type="button"
+                              aria-label={tr('confirmDeleteBtn')}
                               onClick={() => setConfirmDeleteKey(delKey)}
-                              className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-800"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                             >
-                              🗑️
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
@@ -3791,16 +4048,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* TAB 6: MENSAGENS */}
           {abaAtual === 'mensagens' && (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-              <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#31B9B0] bg-white p-4 sm:p-5">
-                <h2 className="text-base font-bold text-[#3E7480]">{tr('sendMsgTitle')}</h2>
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+              <div className="kmc-glass rounded-2xl p-5">
+                <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('sendMsgTitle')}</h2>
 
-                <div className="mt-3 rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] px-3 py-2.5 text-xs">
+                <div className="mt-3 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-[#1E2E2E]">
+                    <span className="font-medium text-[#1E2E2E]">
                       {tr('webPushLabel')} {pushStats.totalDevices} {tr('activeDevicesSuffix')}
                     </span>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-[#3E7480]">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#3E7480]">
                       <input
                         type="checkbox"
                         checked={sendPushEnabled}
@@ -3817,14 +4074,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   )}
                 </div>
 
-                <div className="mt-3 mb-4 flex gap-2 border-b border-[#E6DDD6] pb-3">
+                <div className="mt-4 flex gap-1 border-b border-[#E6DDD6]">
                   <button
                     type="button"
                     onClick={() => setMsgMode('ind')}
-                    className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                    className={`cursor-pointer border-b-2 px-3 py-2 text-xs transition-colors ${
                       msgMode === 'ind'
-                        ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                        : 'border-[#E6DDD6] bg-white text-[#5A6E71]'
+                        ? 'border-[#3E7480] font-semibold text-[#3E7480]'
+                        : 'border-transparent font-medium text-[#5A6E71] hover:text-[#1E2E2E]'
                     }`}
                   >
                     {tr('indTab')}
@@ -3832,10 +4089,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setMsgMode('grp')}
-                    className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold ${
+                    className={`cursor-pointer border-b-2 px-3 py-2 text-xs transition-colors ${
                       msgMode === 'grp'
-                        ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                        : 'border-[#E6DDD6] bg-white text-[#5A6E71]'
+                        ? 'border-[#3E7480] font-semibold text-[#3E7480]'
+                        : 'border-transparent font-medium text-[#5A6E71] hover:text-[#1E2E2E]'
                     }`}
                   >
                     {tr('grpTab')}
@@ -3843,15 +4100,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
 
                 {msgMode === 'ind' ? (
-                  <form onSubmit={handleSendIndividualMsg} className="space-y-3">
+                  <form onSubmit={handleSendIndividualMsg} className="mt-4 space-y-3">
                     <div>
-                      <label className="mb-1 block text-xs font-bold">
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                         {tr('chooseVolLabel')}
                       </label>
                       <select
                         value={msgVolId}
                         onChange={(e) => setMsgVolId(e.target.value)}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       >
                         {activeVolunteers.map((v) => (
                           <option key={String(v.id)} value={String(v.id)}>
@@ -3861,7 +4118,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold">
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                         {tr('indMsgLabel')}
                       </label>
                       <textarea
@@ -3869,12 +4126,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={msgIndText}
                         onChange={(e) => setMsgIndText(e.target.value)}
                         placeholder={tr('writeHerePh')}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#31B9B0] px-4 py-2 text-sm font-bold text-white"
+                      className="kmc-btn-primary flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white"
                     >
                       <Send className="h-4 w-4" />
                       <span>{tr('sendIndBtn')}</span>
@@ -3892,9 +4149,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     )}
                   </form>
                 ) : (
-                  <form onSubmit={handleSendGroupMsg} className="space-y-3">
+                  <form onSubmit={handleSendGroupMsg} className="mt-4 space-y-3">
                     <div>
-                      <label className="mb-1 block text-xs font-bold">
+                      <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                         {tr('grpMsgLabel')}
                       </label>
                       <textarea
@@ -3902,12 +4159,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={msgGroupText}
                         onChange={(e) => setMsgGroupText(e.target.value)}
                         placeholder={tr('writeAllPh')}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="flex min-h-[42px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#FAB80E] px-4 py-2 text-sm font-bold text-[#1E2E2E]"
+                      className="kmc-btn-primary flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white"
                     >
                       <Send className="h-4 w-4" />
                       <span>{tr('sendGrpBtn')}</span>
@@ -3927,35 +4184,39 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
               </div>
 
-              <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5">
-                <h2 className="text-base font-bold text-[#3E7480]">
-                  {tr('latestMsgsTitle')}
-                </h2>
+              <div className="kmc-glass overflow-hidden rounded-2xl">
+                <div className="border-b border-[#E6DDD6]/80 px-5 py-3.5">
+                  <h2 className="text-sm font-semibold text-[#1E2E2E]">
+                    {tr('latestMsgsTitle')}
+                  </h2>
+                </div>
                 {messages.length === 0 ? (
-                  <p className="mt-3 text-xs text-[#5A6E71]">{tr('noMsg')}</p>
+                  <p className="p-5 text-xs text-[#5A6E71]">{tr('noMsg')}</p>
                 ) : (
-                  <div className="mt-3 space-y-2.5">
+                  <div className="divide-y divide-[#E6DDD6]/75">
                     {messages.slice(0, 15).map((m) => {
                       const delKey = `msg-${m.id}`;
                       return (
                         <div
                           key={String(m.id)}
-                          className="flex items-start justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3"
+                          className="flex items-start justify-between gap-2 px-5 py-3 hover:bg-[#FAF6F0]/60"
                         >
                           <div className="min-w-0">
-                            <b className="text-xs">
-                              {m.type === 'vol_admin'
-                                ? `${tr('noticeFromPrefix')} ${
-                                    m.recipient_name || tr('volunteerRoleDefault')
-                                  }`
-                                : `🔔 ${m.recipient_name || tr('allPeopleWord')}`}
-                            </b>
-                            {m.created_at && (
-                              <span className="ml-1.5 text-[11px] text-[#5A6E71]">
-                                • {new Date(m.created_at).toLocaleString(localeCode)}
-                              </span>
-                            )}
-                            <p className="mt-1 text-xs text-[#1E2E2E]">
+                            <div className="text-xs">
+                              <b className="font-semibold text-[#1E2E2E]">
+                                {m.type === 'vol_admin'
+                                  ? `${tr('noticeFromPrefix')} ${
+                                      m.recipient_name || tr('volunteerRoleDefault')
+                                    }`
+                                  : m.recipient_name || tr('allPeopleWord')}
+                              </b>
+                              {m.created_at && (
+                                <span className="ml-1.5 text-[11px] text-[#5A6E71]/70 tabular-nums">
+                                  · {new Date(m.created_at).toLocaleString(localeCode)}
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-xs text-[#5A6E71]">
                               {m.message || m.content || ''}
                             </p>
                           </div>
@@ -3964,14 +4225,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void execDelete('mensagens', m.id)}
-                                className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2 py-1 text-xs font-bold text-red-800"
+                                className="h-7 cursor-pointer rounded-lg bg-red-600 px-2 text-xs font-semibold text-white"
                               >
                                 {tr('confirmWord')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-xs font-bold"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2 text-xs font-medium text-[#1E2E2E]"
                               >
                                 {tr('noWord')}
                               </button>
@@ -3979,10 +4240,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           ) : (
                             <button
                               type="button"
+                              aria-label={tr('confirmDeleteBtn')}
                               onClick={() => setConfirmDeleteKey(delKey)}
-                              className="shrink-0 cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2 py-1 text-xs font-bold text-red-800"
+                              className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                             >
-                              🗑️
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
@@ -3996,13 +4258,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* TAB 7: CATEGORIAS */}
           {abaAtual === 'categorias' && (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
               <form
                 onSubmit={handleSaveCategory}
-                className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#FAB80E] bg-white p-4 sm:p-5"
+                className="kmc-glass rounded-2xl p-5"
               >
-                <h2 className="text-base font-bold text-[#3E7480]">{tr('newCatTitle')}</h2>
-                <label className="mt-3 mb-1 block text-xs font-bold">
+                <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('newCatTitle')}</h2>
+                <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('catNameReqLabel')}
                 </label>
                 <input
@@ -4010,10 +4272,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   value={cNome}
                   onChange={(e) => setCNome(e.target.value)}
                   placeholder={tr('catNamePh')}
-                  className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                 />
 
-                <label className="mt-3 mb-1 block text-xs font-bold">
+                <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('repIconLabel')}
                 </label>
                 <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-8">
@@ -4023,10 +4285,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="button"
                       title={ic.label}
                       onClick={() => setCIcone(ic.key)}
-                      className={`flex h-11 cursor-pointer items-center justify-center rounded-xl border p-1.5 ${
+                      className={`flex h-10 cursor-pointer items-center justify-center rounded-xl border p-1.5 ${
                         cIcone === ic.key
-                          ? 'border-[#3E7480] bg-[#EAF2F4] shadow-xs'
-                          : 'border-[#E6DDD6] bg-white'
+                          ? 'border-[#3E7480] bg-[#EBF4F6]'
+                          : 'border-[#E6DDD6] bg-white hover:border-[#BBD6DC]'
                       }`}
                       dangerouslySetInnerHTML={{
                         __html: SVG_ICONS[ic.key] || SVG_ICONS.general,
@@ -4037,16 +4299,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-bold">{tr('colorLabel')}</label>
+                    <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
+                      {tr('colorLabel')}
+                    </label>
                     <input
                       type="color"
                       value={cCor}
                       onChange={(e) => setCCor(e.target.value)}
-                      className="h-10 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white p-1"
+                      className="h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white p-1"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold">
+                    <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                       {tr('bgImgOptLabel')}
                     </label>
                     <input
@@ -4054,21 +4318,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       value={cImagem}
                       onChange={(e) => setCImagem(e.target.value)}
                       placeholder="https://..."
-                      className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="mt-4 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#FAB80E] px-4 py-2 text-sm font-bold text-[#1E2E2E]"
+                  className="kmc-btn-primary mt-4 h-10 w-full cursor-pointer rounded-xl px-4 text-sm font-semibold text-white"
                 >
                   {tr('createCatBtn')}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleCreateDefaultCategories()}
-                  className="mt-2 min-h-[42px] w-full cursor-pointer rounded-xl bg-[#3E7480] px-4 py-2 text-sm font-bold text-white"
+                  className="mt-2 h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                 >
                   {tr('createDefaultCatsBtn')}
                 </button>
@@ -4086,36 +4350,44 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
               </form>
 
-              <div className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-5">
-                <h2 className="text-base font-bold text-[#3E7480]">
-                  {tr('activeCatsTitle')}
-                </h2>
+              <div className="kmc-glass overflow-hidden rounded-2xl">
+                <div className="border-b border-[#E6DDD6]/80 px-5 py-3.5">
+                  <h2 className="text-sm font-semibold text-[#1E2E2E]">
+                    {tr('activeCatsTitle')}
+                  </h2>
+                </div>
                 {categories.length === 0 ? (
-                  <p className="mt-3 text-xs text-[#5A6E71]">{tr('noCat')}</p>
+                  <p className="p-5 text-xs text-[#5A6E71]">{tr('noCat')}</p>
                 ) : (
-                  <div className="mt-3 space-y-2">
+                  <div className="divide-y divide-[#E6DDD6]/75">
                     {categories.map((c) => {
                       const vis = getTaskVisual(c.nome, c.nome, c.icone || undefined);
                       const delKey = `cat-${c.id}`;
                       return (
                         <div
                           key={String(c.id)}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-3"
-                          style={{ borderLeft: `4px solid ${c.cor || vis.color}` }}
+                          className="flex items-center justify-between gap-2 px-5 py-3 hover:bg-[#FAF6F0]/60"
                         >
-                          <div className="flex items-center gap-2.5">
+                          <div className="flex items-center gap-3">
                             <div
-                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border p-1 shadow-xs"
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border p-1"
                               style={{
                                 backgroundColor: vis.bg,
                                 borderColor: vis.border,
                               }}
                               dangerouslySetInnerHTML={{
-                                __html: SVG_ICONS[c.icone || ''] || SVG_ICONS[vis.key] || SVG_ICONS.general,
+                                __html:
+                                  SVG_ICONS[c.icone || ''] || SVG_ICONS[vis.key] || SVG_ICONS.general,
                               }}
                             />
                             <div>
-                              <b className="block text-sm">{c.nome}</b>
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: c.cor || vis.color }}
+                                />
+                                <b className="text-sm font-medium text-[#1E2E2E]">{c.nome}</b>
+                              </div>
                               <span className="text-[11px] text-[#5A6E71]">{vis.label}</span>
                             </div>
                           </div>
@@ -4124,14 +4396,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void execDelete('categoria', c.id)}
-                                className="cursor-pointer rounded-xl border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-800"
+                                className="h-7 cursor-pointer rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white"
                               >
                                 {tr('confirmWord')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteKey(null)}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E]"
                               >
                                 {tr('noWord')}
                               </button>
@@ -4139,10 +4411,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           ) : (
                             <button
                               type="button"
+                              aria-label={tr('confirmDeleteBtn')}
                               onClick={() => setConfirmDeleteKey(delKey)}
-                              className="cursor-pointer rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-800"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-red-200 hover:bg-red-50 hover:text-red-600"
                             >
-                              🗑️
+                              <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           )}
                         </div>
@@ -4158,33 +4431,33 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {abaAtual === 'conteudos' && (
             <form
               onSubmit={handleSaveContents}
-              className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5"
+              className="kmc-glass rounded-2xl p-5"
             >
-              <h2 className="text-base font-bold text-[#3E7480]">
+              <h2 className="text-base font-semibold text-[#1E2E2E]">
                 {tr('contentsVolTitle')}
               </h2>
 
-              <label className="mt-3 mb-1 block text-xs font-bold">
+              <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                 {tr('welcomeFieldLabel')}
               </label>
               <textarea
                 rows={2}
                 value={ctBienvenida}
                 onChange={(e) => setCtBienvenida(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
               />
 
-              <label className="mt-3 mb-1 block text-xs font-bold">
+              <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                 {tr('recsFieldLabel')}
               </label>
               <textarea
                 rows={4}
                 value={ctRecomendacoes}
                 onChange={(e) => setCtRecomendacoes(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
               />
 
-              <label className="mt-3 mb-1 block text-xs font-bold">
+              <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                 {tr('horSubFieldLabel')}
               </label>
               <input
@@ -4192,34 +4465,36 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 value={horSubtitulo}
                 onChange={(e) => setHorSubtitulo(e.target.value)}
                 placeholder={tr('horSubPh')}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
               />
 
-              <label className="mt-3 mb-1 block text-xs font-bold">
+              <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
                 {tr('weeklyProgFieldLabel')}
               </label>
-              <div className="rounded-xl border border-[#D9E6EA] bg-[#EAF2F4] p-3 text-xs text-[#1E2E2E]">
-                {tr('weeklyProgHint')} <b>📅 {tr('progSemNav')}</b>. {tr('weeklyProgHintAfter')}
+              <div className="rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-3 text-xs text-[#1E2E2E]">
+                {tr('weeklyProgHint')} <b>{tr('progSemNav')}</b>. {tr('weeklyProgHintAfter')}
                 <button
                   type="button"
                   onClick={() => menuGo('tarefas-semanais')}
-                  className="mt-2 block cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-bold"
+                  className="mt-2 block h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                 >
                   {tr('goWeeklyProgBtn')}
                 </button>
               </div>
 
-              <label className="mt-3 mb-1 block text-xs font-bold">{tr('noteFieldLabel')}</label>
+              <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
+                {tr('noteFieldLabel')}
+              </label>
               <textarea
                 rows={2}
                 value={ctNota}
                 onChange={(e) => setCtNota(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
               />
 
               <button
                 type="submit"
-                className="mt-4 min-h-[42px] cursor-pointer rounded-xl bg-[#3E7480] px-5 py-2 text-sm font-bold text-white hover:bg-[#325f69]"
+                className="kmc-btn-primary mt-4 h-10 cursor-pointer rounded-xl px-5 text-sm font-semibold text-white"
               >
                 {tr('savePublishBtn')}
               </button>
@@ -4240,20 +4515,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* TAB 9: VISÃO DO VOLUNTÁRIO */}
           {abaAtual === 'volpanel' && (
-            <div className="space-y-4 rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-bold text-[#3E7480]">
-                    {tr('volViewTitle')}
-                  </h2>
-                  <p className="text-xs text-[#5A6E71]">
-                    {tr('volViewDesc')}
-                  </p>
-                </div>
+            <div className="kmc-glass space-y-5 rounded-2xl p-5">
+              <div>
+                <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('volViewTitle')}</h2>
+                <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('volViewDesc')}</p>
               </div>
 
-              <div className="rounded-xl border border-[#D9E6EA] bg-[#F7FAFB] p-3.5">
-                <div className="mb-2 text-xs font-bold text-[#3E7480]">
+              <div className="rounded-2xl border border-[#E6DDD6] bg-[#FAF6F0]/75 p-4">
+                <div className="mb-2 text-xs font-semibold text-[#1E2E2E]">
                   {tr('volAccessLinkTitle')}
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -4264,17 +4533,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     aria-label={tr('volAccessLinkTitle')}
                     onFocus={(e) => e.currentTarget.select()}
                     onClick={(e) => e.currentTarget.select()}
-                    className="min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 font-mono text-xs text-[#1E2E2E]"
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 font-mono text-xs text-[#1E2E2E]"
                   />
                   <button
                     type="button"
                     onClick={() => void handleCopyVolLink()}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-[#1E2E2E] hover:border-[#3E7480]"
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] hover:border-[#BBD6DC]"
                   >
                     {copiedVolLink ? (
                       <>
-                        <Check className="h-3.5 w-3.5 text-emerald-700" />
-                        <span className="text-emerald-800">{tr('copiedVolRoute')}</span>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">{tr('copiedVolRoute')}</span>
                       </>
                     ) : (
                       <>
@@ -4290,7 +4559,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={customWaPhone}
                     onChange={(e) => setCustomWaPhone(e.target.value)}
                     placeholder={tr('waAnyPhoneHint')}
-                    className="min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs text-[#1E2E2E]"
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
                   />
                   <a
                     href={waAnyVolLinkUrl}
@@ -4302,7 +4571,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         setWaTick((n) => n + 1);
                       }
                     }}
-                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold whitespace-nowrap text-white transition-colors hover:bg-emerald-700"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
                     <span>{tr('sendVolLinkWa')}</span>
@@ -4311,13 +4580,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold">
+                <label className="mb-1 block text-xs font-medium text-[#1E2E2E]">
                   {tr('selectVolLabel')}
                 </label>
                 <select
                   value={volPanelId}
                   onChange={(e) => setVolPanelId(e.target.value)}
-                  className="w-full max-w-md rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm"
+                  className="h-9 w-full max-w-md rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
                 >
                   <option value="">{tr('chooseOpt')}</option>
                   {volunteers.map((v) => (
@@ -4330,7 +4599,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               </div>
 
               {previewVolunteer && (
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {(() => {
                     const minhas = tasks.filter((t) =>
                       taskBelongsToVolunteer(t, previewVolunteer, String(previewVolunteer.id))
@@ -4355,53 +4624,60 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     );
                     const tVol = (k: keyof typeof TRANSLATIONS.pt) =>
                       TRANSLATIONS[lang]?.[k] ?? TRANSLATIONS.pt[k] ?? String(k);
+                    const previewWaUrl = buildVolunteerWaLink(previewVolunteer, minhas);
+                    const previewTel = previewVolunteer.telefone || previewVolunteer.whatsapp || '';
 
                     return (
                       <>
-                        <div className="rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-4">
+                        <div className="kmc-command-surface rounded-2xl p-4 text-white">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <b className="text-base text-[#1E2E2E]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <b className="text-base font-semibold text-white">
                                 {previewVolunteer.nome || previewVolunteer.name}
                               </b>
-                              <span className="ml-2 rounded-md bg-[#EAF2F4] px-2 py-0.5 text-[11px] font-bold text-[#3E7480]">
+                              <span className="text-xs font-medium text-[#FAB80E]">
                                 {previewVolunteer.funcao
                                   ? trRole(previewVolunteer.funcao)
                                   : tr('volunteerRoleDefault')}
                               </span>
                               {isPendenteVol(previewVolunteer) && (
-                                <span className="ml-2 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                                <span className="rounded-lg border border-[#FAB80E]/50 bg-[#FAB80E]/15 px-1.5 py-0.5 text-[11px] font-medium text-[#FAB80E]">
                                   {tr('pendingApprovalTag')}
                                 </span>
                               )}
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#5A6E71]">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
                               <span>
-                                {[previewVolunteer.telefone || previewVolunteer.whatsapp, previewVolunteer.email]
-                                  .filter(Boolean)
-                                  .join(' • ')}
+                                {[previewTel, previewVolunteer.email].filter(Boolean).join(' · ')}
                               </span>
-                              {buildVolunteerWaLink(previewVolunteer, minhas) && (
+                              {previewWaUrl && (
                                 <a
-                                  href={buildVolunteerWaLink(previewVolunteer, minhas)}
-                                  target="_blank"
+                                  href={previewWaUrl}
+                                  target={getWhatsAppLinkTarget(previewWaUrl)}
                                   rel="noopener noreferrer"
-                                  className="rounded-lg border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                                  onClick={() => {
+                                    if (previewTel) {
+                                      markWhatsAppContacted(previewTel);
+                                      setWaTick((n) => n + 1);
+                                    }
+                                  }}
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/20 bg-white/12 px-2.5 text-xs font-medium text-white hover:bg-white/20"
                                 >
-                                  {tr('sendScaleWaBtn')}
+                                  <MessageCircle className="h-3 w-3 text-emerald-300" />
+                                  <span>{tr('sendScaleWaBtn')}</span>
                                 </a>
                               )}
                             </div>
                           </div>
-                          <div className="mt-1.5 text-xs text-[#5A6E71]">
-                            {dias !== null ? `${tr('daysRemainingLabel')} ${dias} • ` : ''}
-                            {feitas}/{minhas.length} {tr('tasksProgressWord')} ({perc}%) •{' '}
-                            {meusHor.length} {tr('horariosUnit')} • {minhasMsgs.length}{' '}
+                          <div className="mt-1.5 text-xs text-white/80 tabular-nums">
+                            {dias !== null ? `${tr('daysRemainingLabel')} ${dias} · ` : ''}
+                            {feitas}/{minhas.length} {tr('tasksProgressWord')} ({perc}%) ·{' '}
+                            {meusHor.length} {tr('horariosUnit')} · {minhasMsgs.length}{' '}
                             {tr('msgsUnit')}
                           </div>
-                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#ECEAE6]">
+                          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
                             <div
-                              className="h-full bg-gradient-to-r from-[#3E7480] to-[#FAB80E]"
+                              className="kmc-progress-fill h-full rounded-full transition-[width] duration-300"
                               style={{ width: `${perc}%` }}
                             />
                           </div>
@@ -4423,46 +4699,44 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           />
                         )}
 
-                        <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
-                          <h3 className="text-sm font-bold text-[#3E7480]">
+                        <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
+                          <h3 className="text-sm font-semibold text-[#1E2E2E]">
                             {tr('allVolTasksTitle')} ({minhas.length})
                           </h3>
                           {nonAiMinhas.length === 0 && minhas.length === 0 ? (
                             <p className="mt-2 text-xs text-[#5A6E71]">{tr('noTasks')}</p>
                           ) : nonAiMinhas.length === 0 ? (
-                            <p className="mt-2 text-xs text-[#5A6E71]">
-                              {tr('allTasksInAiCards')}
-                            </p>
+                            <p className="mt-2 text-xs text-[#5A6E71]">{tr('allTasksInAiCards')}</p>
                           ) : (
-                            <ul className="mt-2 space-y-2 text-xs">
+                            <ul className="mt-3 divide-y divide-[#E6DDD6]/75 overflow-hidden rounded-xl border border-[#E6DDD6] text-xs">
                               {nonAiMinhas.map((tk) => {
                                 const done = isTaskDone(tk);
                                 return (
                                   <li
                                     key={String(tk.id)}
-                                    className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 ${
-                                      done
-                                        ? 'border-emerald-200 bg-emerald-50/70'
-                                        : 'border-[#E6DDD6] bg-[#FFFBF2]'
-                                    }`}
+                                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                                   >
                                     <div>
-                                      <b className={done ? 'line-through opacity-65' : ''}>
+                                      <b
+                                        className={`font-medium text-[#1E2E2E] ${
+                                          done ? 'line-through opacity-60' : ''
+                                        }`}
+                                      >
                                         {tk.titulo}
                                       </b>
-                                      <div className="text-[#5A6E71]">
+                                      <div className="text-[#5A6E71] tabular-nums">
                                         {[tk.categoria, tk.data_limite || tk.data, tk.hora_inicio]
                                           .filter(Boolean)
-                                          .join(' • ')}
+                                          .join(' · ')}
                                       </div>
                                     </div>
                                     <button
                                       type="button"
                                       onClick={() => void handleToggleTask(tk)}
-                                      className={`cursor-pointer rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                                      className={`h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-medium ${
                                         done
-                                          ? 'border border-emerald-300 bg-white text-emerald-800'
-                                          : 'bg-[#FAB80E] text-[#1E2E2E]'
+                                          ? 'border border-[#E6DDD6] bg-white text-[#1E2E2E]'
+                                          : 'kmc-btn-primary text-white'
                                       }`}
                                     >
                                       {done ? tr('doneWord') : tr('markDoneBtn')}
@@ -4475,27 +4749,22 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </div>
 
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                          <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
-                            <h3 className="text-sm font-bold text-[#3E7480]">
-                              🕒 {tr('horNav')}
-                            </h3>
+                          <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
+                            <h3 className="text-sm font-semibold text-[#1E2E2E]">{tr('horNav')}</h3>
                             {conteudos.horarios_subtitle && (
-                              <p className="text-xs text-[#5A6E71]">
+                              <p className="mt-0.5 text-xs text-[#5A6E71]">
                                 {conteudos.horarios_subtitle}
                               </p>
                             )}
                             {meusHor.length === 0 ? (
                               <p className="mt-2 text-xs text-[#5A6E71]">{tr('noHor')}</p>
                             ) : (
-                              <ul className="mt-2 space-y-1.5 text-xs">
+                              <ul className="mt-2 divide-y divide-[#E6DDD6]/75 text-xs">
                                 {meusHor.map((h) => (
-                                  <li
-                                    key={String(h.id)}
-                                    className="rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] p-2"
-                                  >
-                                    <b>{h.titulo}</b>
-                                    <div className="text-[#5A6E71]">
-                                      {h.dia_semana ? trDay(h.dia_semana) : '—'} • {h.hora_inicio}{' '}
+                                  <li key={String(h.id)} className="py-2 first:pt-0 last:pb-0">
+                                    <b className="font-medium text-[#1E2E2E]">{h.titulo}</b>
+                                    <div className="text-[#5A6E71] tabular-nums">
+                                      {h.dia_semana ? trDay(h.dia_semana) : '—'} · {h.hora_inicio}{' '}
                                       - {h.hora_fim}
                                     </div>
                                   </li>
@@ -4504,28 +4773,25 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             )}
                           </div>
 
-                          <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
-                            <h3 className="text-sm font-bold text-[#3E7480]">
+                          <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
+                            <h3 className="text-sm font-semibold text-[#1E2E2E]">
                               {tr('msgsVisibleTitle')} ({minhasMsgs.length})
                             </h3>
                             {minhasMsgs.length === 0 ? (
                               <p className="mt-2 text-xs text-[#5A6E71]">{tr('noMsg')}</p>
                             ) : (
-                              <ul className="mt-2 max-h-60 space-y-2 overflow-y-auto text-xs">
+                              <ul className="mt-2 max-h-60 divide-y divide-[#E6DDD6]/75 overflow-y-auto text-xs">
                                 {minhasMsgs.map((m) => (
-                                  <li
-                                    key={String(m.id)}
-                                    className="rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] p-2.5"
-                                  >
-                                    <div className="flex items-center justify-between gap-2 font-bold text-[#1E2E2E]">
+                                  <li key={String(m.id)} className="py-2.5 first:pt-0 last:pb-0">
+                                    <div className="flex items-center justify-between gap-2 font-medium text-[#1E2E2E]">
                                       <span>{m.recipient_name || tr('groupWord')}</span>
                                       {m.created_at && (
-                                        <span className="font-mono text-[10px] font-normal text-[#6B7E80]">
+                                        <span className="font-mono text-[10px] font-normal text-[#5A6E71]/70">
                                           {new Date(m.created_at).toLocaleString(localeCode)}
                                         </span>
                                       )}
                                     </div>
-                                    <p className="mt-1 whitespace-pre-wrap text-[#384B4E]">
+                                    <p className="mt-1 whitespace-pre-wrap text-[#5A6E71]">
                                       {m.message || m.content || ''}
                                     </p>
                                   </li>
@@ -4537,18 +4803,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                         <WeeklyProgramme conteudos={conteudos} t={tVol} />
 
-                        <div className="rounded-xl border border-[#E6DDD6] bg-white p-4">
-                          <h3 className="text-sm font-bold text-[#3E7480]">
+                        <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
+                          <h3 className="text-sm font-semibold text-[#1E2E2E]">
                             {tr('generalContentsTitle')}
                           </h3>
-                          <div className="mt-2 rounded-lg bg-[#EAF2F4] p-3 text-xs">
-                            <b className="block">
+                          <div className="mt-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 p-3 text-xs text-[#1E2E2E]">
+                            <b className="block font-semibold text-[#1E2E2E]">
                               {conteudos.bienvenida || tr('welcomeFieldLabel')}
                             </b>
                             {conteudos.recomendacoes && (
-                              <p className="mt-1 whitespace-pre-line">
-                                {conteudos.recomendacoes}
-                              </p>
+                              <p className="mt-1 whitespace-pre-line">{conteudos.recomendacoes}</p>
                             )}
                             {conteudos.nota && (
                               <p className="mt-1 text-[#5A6E71]">{conteudos.nota}</p>
@@ -4565,18 +4829,18 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
           {/* TAB 10: BANCO HISTÓRICO PERMANENTE DE VOLUNTÁRIOS (EXCLUSIVO ADMIN) */}
           {abaAtual === 'historico' && (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-[#E6DDD6] border-t-4 border-t-[#3E7480] bg-white p-4 sm:p-5">
+            <div className="space-y-5">
+              <div className="kmc-glass rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="mb-1 inline-flex items-center gap-1.5 rounded-lg border border-[#BBD6DC] bg-[#EAF2F4] px-2.5 py-0.5 text-[11px] font-bold text-[#3E7480]">
+                    <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3E7480]">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       <span>{tr('histOnlyBadge')}</span>
                     </div>
-                    <h2 className="text-base font-bold text-[#1E2E2E]">{tr('histTitle')}</h2>
+                    <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('histTitle')}</h2>
                     <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('histDesc')}</p>
                   </div>
-                  <span className="rounded-xl bg-[#EAF2F4] px-3 py-1.5 text-sm font-extrabold text-[#3E7480] tabular-nums">
+                  <span className="font-mono text-lg font-semibold text-[#1E2E2E] tabular-nums">
                     {volunteerHistory.length}
                   </span>
                 </div>
@@ -4594,13 +4858,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
 
                 <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <input
-                    type="text"
-                    value={historySearch}
-                    onChange={(e) => setHistorySearch(e.target.value)}
-                    placeholder={tr('histSearchPh')}
-                    className="w-full rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-2 text-sm sm:max-w-md"
-                  />
+                  <div className="relative w-full sm:max-w-md">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6E71]" />
+                    <input
+                      type="text"
+                      value={historySearch}
+                      onChange={(e) => setHistorySearch(e.target.value)}
+                      placeholder={tr('histSearchPh')}
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    />
+                  </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
@@ -4637,16 +4904,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           key={f.key}
                           type="button"
                           onClick={() => setHistoryStatusFilter(f.key)}
-                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
                             active
                               ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                              : 'border-[#E6DDD6] bg-[#FFFBF2] text-[#1E2E2E] hover:border-[#3E7480]'
+                              : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC]'
                           }`}
                         >
                           <span>{f.label}</span>
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                              active ? 'bg-white/20 text-white' : 'bg-black/8 text-[#3E7480]'
+                            className={`font-mono text-[11px] tabular-nums ${
+                              active ? 'text-[#FAB80E]' : 'text-[#5A6E71]'
                             }`}
                           >
                             {f.count}
@@ -4674,35 +4941,39 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                 if (list.length === 0) {
                   return (
-                    <div className="rounded-2xl border border-[#E6DDD6] bg-white p-6 text-center text-xs text-[#5A6E71]">
+                    <div className="kmc-glass rounded-2xl p-8 text-center text-xs text-[#5A6E71]">
                       {tr('histEmpty')}
                     </div>
                   );
                 }
 
                 return (
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {list.map((rec) => {
                       const cleanNotes = cleanVolunteerReadableNotes(rec.notas);
                       const statusMeta =
                         rec.status === 'ativo'
                           ? {
                               label: tr('histFilterActive'),
-                              cls: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                              cls: 'text-emerald-700',
+                              dot: 'bg-emerald-500',
                             }
                           : rec.status === 'pendente'
                           ? {
                               label: tr('histFilterPending'),
-                              cls: 'border-amber-200 bg-amber-50 text-amber-900',
+                              cls: 'text-[#B47800]',
+                              dot: 'bg-[#FAB80E]',
                             }
                           : rec.status === 'concluido'
                           ? {
                               label: tr('histFilterFinished'),
-                              cls: 'border-[#BBD6DC] bg-[#EAF2F4] text-[#3E7480]',
+                              cls: 'text-[#3E7480]',
+                              dot: 'bg-[#3E7480]',
                             }
                           : {
                               label: tr('histFilterRemoved'),
-                              cls: 'border-red-200 bg-red-50 text-red-800',
+                              cls: 'text-red-700',
+                              dot: 'bg-red-500',
                             };
                       const tel = rec.telefone || rec.whatsapp || '';
                       const waUrl = tel
@@ -4719,27 +4990,27 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       return (
                         <div
                           key={rec.historyId}
-                          className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6DDD6] bg-white p-4 shadow-xs"
+                          className="kmc-glass kmc-glass-hover flex flex-col justify-between gap-3 rounded-2xl p-4"
                         >
-                          <div className="space-y-2.5">
+                          <div className="space-y-3">
                             <div className="flex items-start justify-between gap-2.5">
                               <div className="flex min-w-0 items-center gap-3">
                                 {rec.fotoPerfil ? (
                                   <img
                                     src={rec.fotoPerfil}
                                     alt={rec.nome}
-                                    className="h-12 w-12 shrink-0 rounded-xl border border-[#E6DDD6] object-cover"
+                                    className="h-11 w-11 shrink-0 rounded-xl border border-[#E6DDD6] object-cover"
                                   />
                                 ) : (
-                                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#3E7480] text-sm font-extrabold text-white">
+                                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-xs font-semibold text-[#3E7480]">
                                     {initials(rec.nome)}
                                   </div>
                                 )}
                                 <div className="min-w-0">
-                                  <h3 className="truncate text-sm font-extrabold text-[#1E2E2E]">
+                                  <h3 className="truncate text-sm font-semibold text-[#1E2E2E]">
                                     {rec.nome}
                                   </h3>
-                                  <div className="text-xs font-medium text-[#5A6E71]">
+                                  <div className="text-xs text-[#5A6E71]">
                                     {trRole(rec.funcao)} ·{' '}
                                     {rec.origem === 'auto_cadastro'
                                       ? tr('histOriginSelf')
@@ -4748,54 +5019,59 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 </div>
                               </div>
                               <span
-                                className={`shrink-0 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${statusMeta.cls}`}
+                                className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${statusMeta.cls}`}
                               >
-                                {statusMeta.label}
+                                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
+                                <span>{statusMeta.label}</span>
                               </span>
                             </div>
 
-                            <div className="space-y-1 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] p-2.5 text-xs text-[#384B4E]">
+                            <div className="space-y-1 rounded-xl border border-[#E6DDD6]/80 bg-[#FAF6F0]/75 p-2.5 text-xs text-[#5A6E71]">
                               {(tel || rec.email) && (
                                 <div className="font-medium text-[#1E2E2E]">
-                                  {[tel, rec.email].filter(Boolean).join(' • ')}
+                                  {[tel, rec.email].filter(Boolean).join(' · ')}
                                 </div>
                               )}
-                              <div>
-                                <b>{tr('histRegisteredLabel')}</b>{' '}
+                              <div className="tabular-nums">
+                                <span className="font-medium text-[#1E2E2E]">
+                                  {tr('histRegisteredLabel')}
+                                </span>{' '}
                                 {new Date(rec.registeredAt).toLocaleDateString(localeCode)}
                                 {(rec.dataEntrada || rec.dataSaida) && (
                                   <>
-                                    {' '}
-                                    · <b>{tr('histStayLabel')}</b> {rec.dataEntrada || '—'} →{' '}
-                                    {rec.dataSaida || '—'}
+                                    {' · '}
+                                    <span className="font-medium text-[#1E2E2E]">
+                                      {tr('histStayLabel')}
+                                    </span>{' '}
+                                    {rec.dataEntrada || '—'} → {rec.dataSaida || '—'}
                                   </>
                                 )}
                               </div>
                               {rec.archivedAt && (
-                                <div className="text-[#5A6E71]">
-                                  <b>{tr('histArchivedLabel')}</b>{' '}
+                                <div className="text-[#5A6E71] tabular-nums">
+                                  <span className="font-medium text-[#1E2E2E]">
+                                    {tr('histArchivedLabel')}
+                                  </span>{' '}
                                   {new Date(rec.archivedAt).toLocaleDateString(localeCode)}
                                   {rec.archivedReason ? ` (${rec.archivedReason})` : ''}
                                 </div>
                               )}
-                              {cleanNotes && (
-                                <div className="text-[#5A6E71]">{cleanNotes}</div>
-                              )}
+                              {cleanNotes && <div className="text-[#5A6E71]">{cleanNotes}</div>}
                             </div>
 
                             {(rec.tasksTotalCount ?? 0) > 0 && (
-                              <div className="rounded-xl border border-[#E6DDD6] bg-[#F7FAFB] p-2.5 text-xs">
-                                <div className="flex items-center justify-between font-bold text-[#3E7480]">
-                                  <span className="inline-flex items-center gap-1">
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                              <div className="rounded-xl border border-[#E6DDD6]/80 bg-white/80 p-2.5 text-xs">
+                                <div className="flex items-center justify-between font-medium text-[#1E2E2E]">
+                                  <span className="inline-flex items-center gap-1.5">
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3E7480]" />
                                     {tr('histTasksSummary')}
                                   </span>
-                                  <span className="tabular-nums">
+                                  <span className="font-mono tabular-nums text-[#5A6E71]">
                                     {rec.tasksCompletedCount ?? 0}/{rec.tasksTotalCount ?? 0}
                                   </span>
                                 </div>
                                 {rec.tasksSnapshot && rec.tasksSnapshot.length > 0 && (
-                                  <ul className="mt-1.5 max-h-24 space-y-0.5 overflow-y-auto text-[11px] text-[#384B4E]">
+                                  <ul className="mt-1.5 max-h-24 space-y-0.5 overflow-y-auto text-[11px] text-[#5A6E71]">
                                     {rec.tasksSnapshot.map((line, i) => (
                                       <li key={i} className="truncate">
                                         {line}
@@ -4808,7 +5084,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
                             {(rec.fotoPerfil || rec.fotoDocumento) && (
                               <div className="space-y-1">
-                                <div className="text-[11px] font-bold text-[#5A6E71]">
+                                <div className="text-[11px] font-medium text-[#5A6E71]">
                                   {tr('histDocsLabel')}
                                 </div>
                                 <div className="flex flex-wrap gap-2">
@@ -4817,12 +5093,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       href={rec.fotoPerfil}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] px-2 py-1 text-[11px] font-bold text-[#3E7480] hover:border-[#3E7480]"
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                                     >
                                       <img
                                         src={rec.fotoPerfil}
                                         alt={tr('histProfilePhoto')}
-                                        className="h-7 w-7 rounded object-cover"
+                                        className="h-6 w-6 rounded object-cover"
                                       />
                                       <span>{tr('histProfilePhoto')}</span>
                                     </a>
@@ -4832,12 +5108,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       href={rec.fotoDocumento}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FFFBF2] px-2 py-1 text-[11px] font-bold text-[#3E7480] hover:border-[#3E7480]"
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                                     >
                                       <img
                                         src={rec.fotoDocumento}
                                         alt={tr('histDocPhoto')}
-                                        className="h-7 w-10 rounded object-cover"
+                                        className="h-6 w-9 rounded object-cover"
                                       />
                                       <span>{tr('histDocPhoto')}</span>
                                     </a>
@@ -4848,7 +5124,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           </div>
 
                           {(waUrl || isArchived) && (
-                            <div className="flex flex-wrap gap-2 border-t border-dashed border-[#E6DDD6] pt-2.5">
+                            <div className="flex flex-wrap gap-2 border-t border-[#E6DDD6]/75 pt-2.5">
                               {waUrl && (
                                 <a
                                   href={waUrl}
@@ -4858,9 +5134,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     markWhatsAppContacted(tel);
                                     setWaTick((n) => n + 1);
                                   }}
-                                  className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FFFBF2] px-3 py-1.5 text-xs font-bold text-[#1E2E2E] hover:border-[#3E7480]"
+                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
                                 >
-                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                                   <span>WhatsApp</span>
                                 </a>
                               )}
@@ -4869,7 +5145,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   type="button"
                                   disabled={reactivatingHistoryId === rec.historyId}
                                   onClick={() => void handleReactivateFromHistory(rec)}
-                                  className="inline-flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#3E7480] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#315d67] disabled:opacity-60"
+                                  className="kmc-btn-primary inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-white disabled:opacity-60"
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" />
                                   <span>{tr('reactivateBtn')}</span>
@@ -4889,33 +5165,37 @@ export const AdminView: React.FC<AdminViewProps> = ({
       </div>
 
       {/* Mobile Bottom Nav */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E6DDD6] bg-white/95 px-1 py-1.5 backdrop-blur-md lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#E6DDD6] bg-white/88 px-1 py-1.5 backdrop-blur-xl lg:hidden pb-safe">
         {(
           [
-            { tab: 'admin' as AdminTab, label: tr('mobPanel'), ico: '🏠' },
-            { tab: 'voluntarios' as AdminTab, label: tr('mobVols'), ico: '👥' },
-            { tab: 'atividades' as AdminTab, label: tr('mobTasks'), ico: '✅' },
-            { tab: 'horarios' as AdminTab, label: tr('mobHor'), ico: '🕒' },
+            { tab: 'admin' as AdminTab, label: tr('mobPanel'), Icon: LayoutGrid },
+            { tab: 'voluntarios' as AdminTab, label: tr('mobVols'), Icon: Users },
+            { tab: 'atividades' as AdminTab, label: tr('mobTasks'), Icon: ClipboardCheck },
+            { tab: 'horarios' as AdminTab, label: tr('mobHor'), Icon: Clock },
           ] as const
-        ).map((b) => (
-          <button
-            key={b.tab}
-            type="button"
-            onClick={() => menuGo(b.tab)}
-            className={`flex cursor-pointer flex-col items-center rounded-xl py-1 text-[10.5px] font-bold ${
-              abaAtual === b.tab ? 'bg-[#EAF2F4] text-[#3E7480]' : 'text-[#5A6E71]'
-            }`}
-          >
-            <span>{b.ico}</span>
-            <span>{b.label}</span>
-          </button>
-        ))}
+        ).map((b) => {
+          const Icon = b.Icon;
+          const active = abaAtual === b.tab;
+          return (
+            <button
+              key={b.tab}
+              type="button"
+              onClick={() => menuGo(b.tab)}
+              className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10.5px] font-medium transition-colors ${
+                active ? 'bg-[#EBF4F6] font-semibold text-[#3E7480]' : 'text-[#5A6E71]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{b.label}</span>
+            </button>
+          );
+        })}
         <button
           type="button"
           onClick={() => setSidebarOpen(true)}
-          className="flex cursor-pointer flex-col items-center rounded-xl py-1 text-[10.5px] font-bold text-[#5A6E71]"
+          className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10.5px] font-medium text-[#5A6E71]"
         >
-          <span>☰</span>
+          <Menu className="h-4 w-4" />
           <span>{tr('mobMore')}</span>
         </button>
       </nav>

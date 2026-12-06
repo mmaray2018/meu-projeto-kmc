@@ -53,11 +53,11 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }
   return (
     <section
       id="section-programa"
-      className="rounded-2xl border border-[#E6DDD6] bg-white p-4 sm:p-6"
+      className="kmc-glass rounded-2xl p-4 sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2.5">
-        <Calendar className="h-5 w-5 shrink-0 text-[#3E7480]" />
-        <h2 className="text-lg font-bold text-[#1E2E2E]">{t('programaTitle')}</h2>
+        <Calendar className="h-4.5 w-4.5 shrink-0 text-[#3E7480]" />
+        <h2 className="text-base font-semibold text-[#1E2E2E]">{t('programaTitle')}</h2>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-[#E6DDD6]">
@@ -67,10 +67,10 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }
               {data.headers.map((h, idx) => (
                 <th
                   key={`${h.dia}-${idx}`}
-                  className="border border-white/30 bg-[#3E7480] px-2 py-2.5 font-bold leading-tight text-white"
+                  className="border border-white/20 bg-gradient-to-b from-[#23464E] to-[#3E7480] px-2 py-2.5 font-semibold leading-tight text-white"
                 >
                   <div>{h.dia}</div>
-                  <div className="mt-0.5 font-mono text-[11px] font-medium opacity-90 tabular-nums">
+                  <div className="mt-0.5 font-mono text-[11px] font-medium opacity-85 tabular-nums">
                     {h.data}
                   </div>
                 </th>
@@ -84,17 +84,17 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }
                   const variant = getCellVariant(cell);
                   const cellClasses =
                     variant === 'meal'
-                      ? 'bg-[#EFECE8] font-semibold italic text-[#1E2E2E]'
+                      ? 'bg-[#EFECE6] font-semibold italic text-[#1E2E2E]'
                       : variant === 'dark'
-                      ? 'bg-[#3E7480] font-bold text-white'
+                      ? 'bg-[#2B4649] font-semibold text-white'
                       : variant === 'name'
-                      ? 'bg-white font-extrabold text-[#1E2E2E]'
-                      : 'bg-white text-[#1E2E2E]';
+                      ? 'bg-white font-bold text-[#1E2E2E]'
+                      : 'bg-white/95 text-[#1E2E2E]';
 
                   return (
                     <td
                       key={cIdx}
-                      className={`min-h-[42px] whitespace-pre-wrap border border-[#E6DDD6] px-2 py-2 align-middle leading-snug tabular-nums ${cellClasses}`}
+                      className={`min-h-[40px] whitespace-pre-wrap border border-[#E6DDD6] px-2 py-2 align-middle leading-snug tabular-nums ${cellClasses}`}
                     >
                       {cell}
                     </td>
