@@ -6,7 +6,7 @@
   "start_url": "/voluntario",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#3E7480",
+  "theme_color": "#006D79",
   "background_color": "#F6F5F3",
   "icons": [
     {

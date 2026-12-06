@@ -70,7 +70,7 @@ export const PendingView: React.FC<PendingViewProps> = ({
           </div>
         )}
 
-        <p className="mt-4 text-xs leading-relaxed font-medium text-[#3E7480]">
+        <p className="mt-4 text-xs leading-relaxed font-medium text-[#006D79]">
           {t('autoCheckActive')}
         </p>
 
@@ -88,9 +88,9 @@ export const PendingView: React.FC<PendingViewProps> = ({
           <button
             type="button"
             onClick={onBack}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-5 py-2.5 text-sm font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-5 py-2.5 text-sm font-medium text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
           >
-            <ArrowLeft className="h-4 w-4 shrink-0 text-[#3E7480]" />
+            <ArrowLeft className="h-4 w-4 shrink-0 text-[#006D79]" />
             <span>{t('voltarBtn')}</span>
           </button>
         </div>

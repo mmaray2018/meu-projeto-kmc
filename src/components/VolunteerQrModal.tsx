@@ -343,7 +343,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
 
       // Header Obsidian-Teal Command Card
       const headerGrad = ctx.createLinearGradient(56, 48, W - 56, 300);
-      headerGrad.addColorStop(0, '#172629');
+      headerGrad.addColorStop(0, '#002F35');
       headerGrad.addColorStop(0.6, '#1E3C42');
       headerGrad.addColorStop(1, '#2D5A64');
       drawRoundedRect(ctx, 56, 48, W - 112, 232, 32);
@@ -397,7 +397,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
           ctx.fillStyle = '#FFFFFF';
           ctx.fill();
           ctx.lineWidth = 3;
-          ctx.strokeStyle = '#3E7480';
+          ctx.strokeStyle = '#006D79';
           ctx.stroke();
           ctx.drawImage(logoImg, W / 2 - 36, 368 + 280 - 36, 72, 72);
         }
@@ -408,7 +408,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
       ctx.font = '700 28px system-ui, -apple-system, sans-serif';
       ctx.fillText(txt.posterFooterHint, W / 2, 990);
 
-      ctx.fillStyle = '#3E7480';
+      ctx.fillStyle = '#006D79';
       ctx.font = '600 20px monospace';
       ctx.fillText(targetUrl.replace(/^https?:\/\//, '').slice(0, 58), W / 2, 1028);
 
@@ -449,7 +449,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="qr-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#172629]/55 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#002F35]/55 p-4 backdrop-blur-md"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -458,7 +458,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-[#006D79]">
               <QrCode className="h-5 w-5" />
             </div>
             <div>
@@ -472,7 +472,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label={txt.closeLabel}
-            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#5A6E71] transition-colors hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#5A6E71] transition-colors hover:border-[#9ECBD0] hover:text-[#1E2E2E]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -487,11 +487,11 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
                 onClick={() => setMode('general')}
                 className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-all ${
                   mode === 'general'
-                    ? 'bg-white text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/70'
+                    ? 'bg-white text-[#1E2E2E] shadow-xs ring-1 ring-[#9ECBD0]/70'
                     : 'text-[#5A6E71] hover:text-[#1E2E2E]'
                 }`}
               >
-                <UserPlus className="h-3.5 w-3.5 text-[#3E7480]" />
+                <UserPlus className="h-3.5 w-3.5 text-[#006D79]" />
                 <span className="truncate">{txt.modeGeneral}</span>
               </button>
               <button
@@ -504,7 +504,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
                 }}
                 className={`inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-all ${
                   mode === 'specific'
-                    ? 'bg-white text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/70'
+                    ? 'bg-white text-[#1E2E2E] shadow-xs ring-1 ring-[#9ECBD0]/70'
                     : 'text-[#5A6E71] hover:text-[#1E2E2E]'
                 }`}
               >
@@ -521,7 +521,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
                 <select
                   value={selectedVolId}
                   onChange={(e) => setSelectedVolId(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs font-medium text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs font-medium text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                 >
                   <option value="">{txt.selectVolPh}</option>
                   {sortedVolunteers.map((v) => {
@@ -552,7 +552,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
                 />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#3E7480] bg-white p-1 shadow-xs"
+                  className="pointer-events-none absolute flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[#006D79] bg-white p-1 shadow-xs"
                 >
                   <img
                     src={KMC_LOGO_PATH}
@@ -583,7 +583,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
         <div className="mt-3.5 space-y-1 border-t border-[#E6DDD6] pt-3 text-xs text-[#5A6E71]">
           <div>{txt.step1}</div>
           <div>{txt.step2}</div>
-          <div className="font-medium text-[#3E7480]">{txt.step3}</div>
+          <div className="font-medium text-[#006D79]">{txt.step3}</div>
         </div>
 
         {showManualUrl && (
@@ -612,7 +612,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-semibold whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-semibold whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
           >
             {copied ? (
               <>
@@ -621,7 +621,7 @@ export const VolunteerQrModal: React.FC<VolunteerQrModalProps> = ({
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
+                <Copy className="h-3.5 w-3.5 text-[#006D79]" />
                 <span>{txt.copyLink}</span>
               </>
             )}

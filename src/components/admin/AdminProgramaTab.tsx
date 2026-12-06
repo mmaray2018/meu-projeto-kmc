@@ -258,7 +258,7 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
                         rows={Math.max(1, (cell || '').split('\n').length)}
                         value={cell}
                         onChange={(e) => updateCell(ri, ci, e.target.value)}
-                        className="w-full resize-none bg-transparent text-center text-xs leading-snug focus:bg-[#EBF4F6]/60 focus:text-[#1E2E2E] focus:outline-none"
+                        className="w-full resize-none bg-transparent text-center text-xs leading-snug focus:bg-[#E6F3F5]/60 focus:text-[#1E2E2E] focus:outline-none"
                       />
                     </td>
                   ))}

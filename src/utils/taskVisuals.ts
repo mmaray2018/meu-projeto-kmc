@@ -618,8 +618,8 @@ export const MODELOS_TAREFAS: TaskModelo[] = [
   { icone: '🌳', titulo: 'Exteriores', categoria: 'Exteriores', inicio: '10:00', fim: '13:00', cor: '#16A34A', desc: 'Cuidar dos exteriores, varrer e ordenar.', rotina: false },
   { icone: '🌿', titulo: 'Limpiar y ordenar Patio exterior', categoria: 'Exteriores', inicio: '12:00', fim: '14:00', cor: '#16A34A', desc: 'Limpar e ordenar o pátio exterior.', rotina: false },
   { icone: '💻', titulo: 'Programar', categoria: 'Técnica', inicio: '15:00', fim: '17:00', cor: '#2563EB', desc: 'Trabalho de programação / sistema.', rotina: false },
-  { icone: '🛕', titulo: 'Limpiar Templo A FONDO', categoria: 'Templo', inicio: '10:00', fim: '12:00', cor: '#3E7480', desc: 'Limpeza profunda do templo e sala de meditação.', rotina: true },
-  { icone: '⛩️', titulo: 'Entrada Templo + escaleras', categoria: 'Templo', inicio: '10:00', fim: '11:00', cor: '#3E7480', desc: 'Limpar entrada do templo e escadas.', rotina: false },
+  { icone: '🛕', titulo: 'Limpiar Templo A FONDO', categoria: 'Templo', inicio: '10:00', fim: '12:00', cor: '#006D79', desc: 'Limpeza profunda do templo e sala de meditação.', rotina: true },
+  { icone: '⛩️', titulo: 'Entrada Templo + escaleras', categoria: 'Templo', inicio: '10:00', fim: '11:00', cor: '#006D79', desc: 'Limpar entrada do templo e escadas.', rotina: false },
   { icone: '🧘', titulo: 'Limpiar esterillas', categoria: 'Templo', inicio: '11:00', fim: '12:00', cor: '#31B9B0', desc: 'Limpar e arrumar as esterillas (ex: hab 5 e 6).', rotina: false },
   { icone: '🚽', titulo: 'Baños Templo', categoria: 'Banheiros', inicio: '12:00', fim: '13:00', cor: '#0284C7', desc: 'Limpar os banheiros do templo.', rotina: true },
   { icone: '🗄️', titulo: 'Limpiar oficina', categoria: 'Oficina', inicio: '13:00', fim: '14:00', cor: '#475569', desc: 'Limpar e ordenar a oficina.', rotina: false },
@@ -638,7 +638,7 @@ export const MODELOS_TAREFAS: TaskModelo[] = [
   { icone: '🥫', titulo: 'Recoger comedor y despensa', categoria: 'Comedor', inicio: '19:15', fim: '20:00', cor: '#F43F5E', desc: 'Recolher comedor e ordenar despensa.', rotina: false },
   { icone: '🪜', titulo: 'Pasillo, escaleras, Potala', categoria: 'Limpeza Geral', inicio: '15:00', fim: '16:00', cor: '#CA8A04', desc: 'Limpar corredor 15, escadas e Potala.', rotina: false },
   { icone: '☕', titulo: 'Limpiar Café de la Paz', categoria: 'Café de la Paz', inicio: '16:00', fim: '17:00', cor: '#B45309', desc: 'Limpar o Café de la Paz.', rotina: false },
-  { icone: '🛕', titulo: 'Limpiar Templo', categoria: 'Templo', inicio: '10:00', fim: '11:00', cor: '#3E7480', desc: 'Limpeza leve / manutenção do templo.', rotina: false },
+  { icone: '🛕', titulo: 'Limpiar Templo', categoria: 'Templo', inicio: '10:00', fim: '11:00', cor: '#006D79', desc: 'Limpeza leve / manutenção do templo.', rotina: false },
   { icone: '🛏️', titulo: 'Limpiar Habitación A FONDO', categoria: 'Quartos', inicio: '10:00', fim: '12:00', cor: '#4F46E5', desc: 'Limpeza profunda de quarto.', rotina: false },
 ];
 
@@ -661,7 +661,7 @@ export const TASK_CATEGORY_CARDS: CategoryCardPreset[] = [
 
 export const CATEGORIAS_PADRAO: DefaultCategoria[] = [
   { nome: 'Cozinha', icone: 'kitchen', cor: '#B37E00' },
-  { nome: 'Templo', icone: 'temple', cor: '#3E7480' },
+  { nome: 'Templo', icone: 'temple', cor: '#006D79' },
   { nome: 'Quartos', icone: 'rooms', cor: '#4338CA' },
   { nome: 'Banheiros', icone: 'bath', cor: '#0369A1' },
   { nome: 'Comedor', icone: 'dining', cor: '#BE123C' },
@@ -744,8 +744,8 @@ function detectTaskVisual(titulo?: string | null, categoria?: string | null): Ta
       catAuto: 'Templo',
       descAuto: 'Alinhar, limpar e organizar esterillas e almofadas.',
       bg: '#EAF2F4',
-      color: '#3E7480',
-      border: '#BBD6DC',
+      color: '#006D79',
+      border: '#9ECBD0',
     };
   }
   if (s.includes('templo') || s.includes('medit') || s.includes('entrada templo')) {
@@ -756,8 +756,8 @@ function detectTaskVisual(titulo?: string | null, categoria?: string | null): Ta
       catAuto: 'Templo',
       descAuto: 'Limpeza cuidadosa do templo, entrada e sala de meditação.',
       bg: '#EAF2F4',
-      color: '#3E7480',
-      border: '#BBD6DC',
+      color: '#006D79',
+      border: '#9ECBD0',
     };
   }
   if (s.includes('escalera') || s.includes('escada') || s.includes('potala')) {
@@ -887,7 +887,7 @@ function detectTaskVisual(titulo?: string | null, categoria?: string | null): Ta
     catAuto: categoria || '',
     descAuto: 'Realizar a atividade atribuída e marcar como feita ao terminar.',
     bg: '#EAF2F4',
-    color: '#3E7480',
+    color: '#006D79',
     border: '#CBE0E5',
   };
 }

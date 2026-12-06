@@ -399,7 +399,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Volunteer Spatial Command Summary Card */}
         <section
           id="volMyCard"
-          className="kmc-command-surface scroll-mt-20 relative overflow-hidden rounded-2xl border border-[#3E7480]/40 p-5 text-white sm:p-6"
+          className="kmc-command-surface scroll-mt-20 relative overflow-hidden rounded-2xl border border-[#006D79]/40 p-5 text-white sm:p-6"
         >
           <div
             aria-hidden="true"
@@ -527,7 +527,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() =>
                       setNoteText((prev) => (prev.trim() ? `${prev.trim()} — ${chip}` : chip))
                     }
-                    className="cursor-pointer rounded-lg border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 py-1 text-[11px] font-semibold text-[#3E7480] hover:bg-[#dcecef]"
+                    className="cursor-pointer rounded-lg border border-[#9ECBD0] bg-[#E6F3F5] px-2.5 py-1 text-[11px] font-semibold text-[#006D79] hover:bg-[#dcecef]"
                   >
                     {chip}
                   </button>
@@ -538,7 +538,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 placeholder={t('notePlaceholder')}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0] px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0] px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
               />
               <button
                 type="submit"
@@ -650,7 +650,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openNoteComposer(displayTitle)}
-                            className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#5A6E71] transition-colors hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
+                            className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#5A6E71] transition-colors hover:border-[#9ECBD0] hover:text-[#1E2E2E]"
                           >
                             {t('addTaskNoteBtn')}
                           </button>
@@ -688,8 +688,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="kmc-glass scroll-mt-20 rounded-2xl p-5"
         >
           <div className="mb-3 flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#BBD6DC] bg-[#EBF4F6]">
-              <Clock className="h-4 w-4 text-[#3E7480]" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#9ECBD0] bg-[#E6F3F5]">
+              <Clock className="h-4 w-4 text-[#006D79]" />
             </div>
             <div>
               <h2 className="text-base font-bold text-[#1E2E2E]">{t('horariosTitle')}</h2>
@@ -792,8 +792,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {/* Contents & Notes */}
         <section className="kmc-glass rounded-2xl p-5">
           <div className="mb-3 flex items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#BBD6DC] bg-[#EBF4F6]">
-              <FileText className="h-4 w-4 text-[#3E7480]" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#9ECBD0] bg-[#E6F3F5]">
+              <FileText className="h-4 w-4 text-[#006D79]" />
             </div>
             <h2 className="text-base font-bold text-[#1E2E2E]">{t('conteudosTitle')}</h2>
           </div>

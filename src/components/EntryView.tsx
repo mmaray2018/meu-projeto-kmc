@@ -254,7 +254,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   if (e.target.value) setTypedName('');
                   setEntryError('');
                 }}
-                className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] transition-all focus:border-[#3E7480] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3E7480]/15"
+                className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] transition-all focus:border-[#006D79] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006D79]/15"
               >
                 <option value="">
                   {loading
@@ -285,7 +285,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   setEntryError('');
                 }}
                 placeholder={t('namePlaceholder')}
-                className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 transition-all focus:border-[#3E7480] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3E7480]/15"
+                className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 transition-all focus:border-[#006D79] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006D79]/15"
               />
             </div>
 
@@ -322,7 +322,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                 setShowSignup((prev) => !prev);
                 setCadStatus(null);
               }}
-              className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/70 px-5 py-2.5 text-sm font-semibold text-[#1E2E2E] transition-all hover:border-[#BBD6DC] hover:bg-white"
+              className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/70 px-5 py-2.5 text-sm font-semibold text-[#1E2E2E] transition-all hover:border-[#9ECBD0] hover:bg-white"
             >
               {showSignup ? (
                 <>
@@ -331,7 +331,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                 </>
               ) : (
                 <>
-                  <UserPlus className="h-4 w-4 shrink-0 text-[#3E7480]" />
+                  <UserPlus className="h-4 w-4 shrink-0 text-[#006D79]" />
                   <span>{t('souNovoBtn')}</span>
                 </>
               )}
@@ -342,9 +342,9 @@ export const EntryView: React.FC<EntryViewProps> = ({
               onClick={() => setQrOpen(true)}
               title={t('qrAccessTitle')}
               aria-label={t('qrAccessTitle')}
-              className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2.5 text-xs font-semibold text-[#1E2E2E] transition-all hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+              className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2.5 text-xs font-semibold text-[#1E2E2E] transition-all hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
             >
-              <QrCode className="h-4 w-4 text-[#3E7480]" />
+              <QrCode className="h-4 w-4 text-[#006D79]" />
               <span>QR Code</span>
             </button>
           </div>
@@ -363,7 +363,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowSignup(false)}
-                  className="cursor-pointer text-xs font-semibold text-[#3E7480] hover:underline"
+                  className="cursor-pointer text-xs font-semibold text-[#006D79] hover:underline"
                 >
                   {t('qrAlreadyRegistered')}
                 </button>
@@ -379,7 +379,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   value={cadNome}
                   onChange={(e) => setCadNome(e.target.value)}
                   placeholder={t('cadNomePh')}
-                  className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none"
                 />
               </div>
 
@@ -394,7 +394,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     value={cadEmail}
                     onChange={(e) => setCadEmail(e.target.value)}
                     placeholder={t('cadEmailPh')}
-                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -408,7 +408,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     value={cadTel}
                     onChange={(e) => setCadTel(e.target.value)}
                     placeholder={t('cadTelPh')}
-                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -422,17 +422,17 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => perfilFileInputRef.current?.click()}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
                   >
-                    <FolderOpen className="h-4 w-4 text-[#3E7480]" />
+                    <FolderOpen className="h-4 w-4 text-[#006D79]" />
                     <span>{t('escolherArquivo')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => perfilCamInputRef.current?.click()}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
                   >
-                    <Camera className="h-4 w-4 text-[#3E7480]" />
+                    <Camera className="h-4 w-4 text-[#006D79]" />
                     <span>{t('tirarFoto')}</span>
                   </button>
                 </div>
@@ -455,7 +455,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   <img
                     src={perfilPreview}
                     alt={t('fotoPerfilLabel')}
-                    className="mt-3 h-20 w-20 rounded-full border-2 border-[#3E7480] object-cover"
+                    className="mt-3 h-20 w-20 rounded-full border-2 border-[#006D79] object-cover"
                   />
                 )}
               </div>
@@ -469,17 +469,17 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   <button
                     type="button"
                     onClick={() => docFileInputRef.current?.click()}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
                   >
-                    <FolderOpen className="h-4 w-4 text-[#3E7480]" />
+                    <FolderOpen className="h-4 w-4 text-[#006D79]" />
                     <span>{t('escolherArquivo')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => docCamInputRef.current?.click()}
-                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+                    className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
                   >
-                    <Camera className="h-4 w-4 text-[#3E7480]" />
+                    <Camera className="h-4 w-4 text-[#006D79]" />
                     <span>{t('tirarFoto')}</span>
                   </button>
                 </div>
@@ -502,7 +502,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   <img
                     src={docPreview}
                     alt={t('fotoDocLabel')}
-                    className="mt-3 h-24 w-40 rounded-xl border-2 border-[#3E7480] object-cover"
+                    className="mt-3 h-24 w-40 rounded-xl border-2 border-[#006D79] object-cover"
                   />
                 )}
               </div>

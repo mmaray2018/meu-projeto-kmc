@@ -194,7 +194,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                   onClick={() => onSetLang(opt.code)}
                   className={`flex h-7 min-w-[32px] cursor-pointer items-center justify-center rounded-md px-1.5 transition-all ${
                     active
-                      ? 'bg-white shadow-xs ring-1 ring-[#BBD6DC]'
+                      ? 'bg-white shadow-xs ring-1 ring-[#9ECBD0]'
                       : 'opacity-70 hover:opacity-100'
                   }`}
                 >
@@ -208,7 +208,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
 
       <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         {/* Immersive Spatial Hero Emblem */}
-        <div className="kmc-command-surface relative mb-6 overflow-hidden rounded-2xl border border-[#3E7480]/30 px-6 py-8 text-center text-white">
+        <div className="kmc-command-surface relative mb-6 overflow-hidden rounded-2xl border border-[#006D79]/30 px-6 py-8 text-center text-white">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#FAB80E]/15 blur-2xl"
@@ -240,14 +240,14 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
             className="kmc-glass kmc-glass-hover rounded-2xl p-5 sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#3E7480]">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]">
+              <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#006D79]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-[#9ECBD0] bg-[#E6F3F5] text-[#006D79]">
                   <ShieldCheck className="h-3.5 w-3.5" />
                 </span>
                 <span>{txt.adminTag}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#5A6E71] tabular-nums">
-                <Users className="h-3.5 w-3.5 text-[#3E7480]" />
+                <Users className="h-3.5 w-3.5 text-[#006D79]" />
                 <span>
                   {activeVolunteersCount} {txt.activeVols}
                   {pendingVolunteersCount > 0
@@ -288,7 +288,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleCopyVolLink()}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-white"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-white"
                 >
                   {copied ? (
                     <>
@@ -297,7 +297,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
+                      <Copy className="h-3.5 w-3.5 text-[#006D79]" />
                       <span>{txt.copyVolLink}</span>
                     </>
                   )}
@@ -305,7 +305,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setQrOpen(true)}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 text-xs font-semibold whitespace-nowrap text-[#3E7480] transition-colors hover:bg-[#dcecef]"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#9ECBD0] bg-[#E6F3F5] px-2.5 text-xs font-semibold whitespace-nowrap text-[#006D79] transition-colors hover:bg-[#dcecef]"
                 >
                   <QrCode className="h-3.5 w-3.5" />
                   <span>QR Code</span>
@@ -355,7 +355,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
           </blockquote>
           <p className="mt-2 text-xs italic text-[#5A6E71]">
             {TRANSLATIONS[lang]?.quoteAuthorPrefix ?? TRANSLATIONS.pt.quoteAuthorPrefix} ·{' '}
-            <span className="font-semibold text-[#3E7480]">
+            <span className="font-semibold text-[#006D79]">
               {TRANSLATIONS[lang]?.quoteAuthorName ?? TRANSLATIONS.pt.quoteAuthorName}
             </span>
           </p>

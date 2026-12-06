@@ -1031,7 +1031,7 @@ export default function App() {
                 type="button"
                 onClick={() => scrollToSection('volMyCard', 'inicio')}
                 className={`shrink-0 cursor-pointer whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
-                  activeTab === 'inicio' ? 'font-bold text-[#3E7480]' : ''
+                  activeTab === 'inicio' ? 'font-bold text-[#006D79]' : ''
                 }`}
               >
                 {t('navInicio')}
@@ -1087,9 +1087,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSwitchVolunteer}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E6DDD6] bg-white px-3 text-xs font-semibold text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#E6DDD6] bg-white px-3 text-xs font-semibold text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-[#3E7480]" />
+                <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-[#006D79]" />
                 <span>{t('trocar')}</span>
               </button>
             )}
@@ -1122,7 +1122,7 @@ export default function App() {
                   onClick={() => handleSetLang(opt.code)}
                   className={`flex h-8 min-w-[38px] cursor-pointer items-center justify-center rounded-lg px-2 transition-all ${
                     active
-                      ? 'bg-[#EBF4F6] ring-1 ring-[#BBD6DC]'
+                      ? 'bg-[#E6F3F5] ring-1 ring-[#9ECBD0]'
                       : 'opacity-70 hover:opacity-100'
                   }`}
                 >
@@ -1140,12 +1140,12 @@ export default function App() {
               title={soundEnabled ? t('soundOn') : t('soundOff')}
               className={`inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-xs font-medium backdrop-blur-md transition-colors ${
                 soundEnabled
-                  ? 'border-[#BBD6DC] bg-white/90 text-[#1E2E2E] hover:bg-white'
+                  ? 'border-[#9ECBD0] bg-white/90 text-[#1E2E2E] hover:bg-white'
                   : 'border-[#E6DDD6] bg-white/75 text-[#5A6E71] hover:bg-white'
               }`}
             >
               {soundEnabled ? (
-                <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#3E7480]" />
+                <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#006D79]" />
               ) : (
                 <VolumeX className="h-3.5 w-3.5 shrink-0 text-[#5A6E71]" />
               )}
@@ -1158,10 +1158,10 @@ export default function App() {
               type="button"
               onClick={() => loadAll()}
               disabled={refreshing}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E6DDD6] bg-white/90 px-3.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-md transition-colors hover:border-[#BBD6DC] hover:bg-white disabled:opacity-60"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E6DDD6] bg-white/90 px-3.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-md transition-colors hover:border-[#9ECBD0] hover:bg-white disabled:opacity-60"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 text-[#3E7480] ${refreshing ? 'animate-spin' : ''}`}
+                className={`h-3.5 w-3.5 text-[#006D79] ${refreshing ? 'animate-spin' : ''}`}
               />
               <span>{t('atualizar')}</span>
             </button>
@@ -1292,7 +1292,7 @@ export default function App() {
           <p className="mt-2.5 text-xs italic text-[#5A6E71]">
             {t('quoteAuthorPrefix')}
           </p>
-          <p className="mt-0.5 text-xs font-semibold italic text-[#3E7480]">
+          <p className="mt-0.5 text-xs font-semibold italic text-[#006D79]">
             {t('quoteAuthorName')}
           </p>
         </footer>
@@ -1310,7 +1310,7 @@ export default function App() {
               onClick={() => scrollToSection('volMyCard', 'inicio')}
               className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'inicio'
-                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
+                  ? 'bg-[#E6F3F5] font-bold text-[#006D79]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >

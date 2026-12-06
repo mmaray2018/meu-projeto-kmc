@@ -413,7 +413,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Quick category creator inside Atividades
   const [cNomeRapido, setCNomeRapido] = useState('');
   const [cIconeRapido, setCIconeRapido] = useState('general');
-  const [cCorRapido, setCCorRapido] = useState('#3E7480');
+  const [cCorRapido, setCCorRapido] = useState('#006D79');
   const [catRapidoStatus, setCatRapidoStatus] = useState<{ ok: boolean; msg: string } | null>(
     null
   );
@@ -462,7 +462,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   // Categories state
   const [cNome, setCNome] = useState('');
   const [cIcone, setCIcone] = useState('temple');
-  const [cCor, setCCor] = useState('#3E7480');
+  const [cCor, setCCor] = useState('#006D79');
   const [cImagem, setCImagem] = useState('');
   const [catStatus, setCatStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -1563,13 +1563,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-40 bg-[#172629]/45 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-40 bg-[#002F35]/45 backdrop-blur-[2px] lg:hidden"
         />
       )}
 
       {/* Kadampa Obsidian-Teal Command Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[252px] shrink-0 flex-col border-r border-white/10 bg-gradient-to-b from-[#172629] via-[#1C363C] to-[#21434B] px-3 py-4 text-white/90 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[252px] shrink-0 flex-col border-r border-white/10 bg-gradient-to-b from-[#002F35] via-[#00474F] to-[#005E68] px-3 py-4 text-white/90 transition-transform duration-200 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
@@ -1715,7 +1715,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label={tr('menuBtn')}
-              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0] lg:hidden"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6DDD6] bg-white text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0] lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -1746,7 +1746,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 value={globalSearch}
                 onChange={(e) => handleGlobalSearch(e.target.value)}
                 placeholder={tr('searchPh')}
-                className="h-8 w-44 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-2.5 text-xs text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none md:w-52"
+                className="h-8 w-44 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-2.5 text-xs text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none md:w-52"
               />
             </div>
 
@@ -1760,7 +1760,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   onClick={() => onSetLang(opt.code)}
                   className={`flex h-7 min-w-[30px] cursor-pointer items-center justify-center rounded-lg px-1.5 transition-all ${
                     lang === opt.code
-                      ? 'bg-white shadow-xs ring-1 ring-[#BBD6DC]'
+                      ? 'bg-white shadow-xs ring-1 ring-[#9ECBD0]'
                       : 'hover:bg-white/75'
                   }`}
                 >
@@ -1776,7 +1776,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               aria-label={soundOn ? tr('soundOn') : tr('soundOff')}
               className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
                 soundOn
-                  ? 'border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]'
+                  ? 'border-[#9ECBD0] bg-[#E6F3F5] text-[#006D79]'
                   : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
@@ -1788,9 +1788,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
               onClick={() => void onReload()}
               title={tr('refreshBtn')}
               aria-label={tr('refreshBtn')}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#3E7480]" />
+              <RefreshCw className="h-3.5 w-3.5 text-[#006D79]" />
               <span className="hidden md:inline">{tr('refreshBtn')}</span>
             </button>
           </div>
@@ -1825,7 +1825,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 onClick={() => menuGo(p.tab)}
                 className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-all ${
                   active
-                    ? 'bg-[#3E7480] text-white shadow-xs'
+                    ? 'bg-[#006D79] text-white shadow-xs'
                     : 'text-[#5A6E71] hover:bg-[#FAF6F0] hover:text-[#1E2E2E]'
                 }`}
               >
@@ -1859,7 +1859,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     menuGo('atividades');
                     setLiveBanner(null);
                   }}
-                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E2E2E] hover:border-[#BBD6DC]"
+                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E2E2E] hover:border-[#9ECBD0]"
                 >
                   {tr('viewTasksBtn')}
                 </button>
@@ -1933,7 +1933,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <div className="p-4">
                     <div className="flex items-center justify-between text-xs font-medium text-[#5A6E71]">
                       <span>{tr('doneStat')}</span>
-                      <span className="font-mono text-[11px] font-semibold text-[#3E7480] tabular-nums">
+                      <span className="font-mono text-[11px] font-semibold text-[#006D79] tabular-nums">
                         {donePercent}%
                       </span>
                     </div>
@@ -1968,9 +1968,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <button
                       type="button"
                       onClick={openNewTask}
-                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-sm transition-colors hover:border-[#BBD6DC] hover:bg-white"
+                      className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-sm transition-colors hover:border-[#9ECBD0] hover:bg-white"
                     >
-                      <Plus className="h-3.5 w-3.5 text-[#3E7480]" />
+                      <Plus className="h-3.5 w-3.5 text-[#006D79]" />
                       <span>{tr('newTaskBtn').replace(/^\+\s*/, '')}</span>
                     </button>
                   </div>
@@ -2040,11 +2040,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           }
                           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
                             expandedAlertSection === 'notes'
-                              ? 'border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]'
-                              : 'border-[#E6DDD6] bg-[#FAF6F0]/80 text-[#1E2E2E] hover:border-[#BBD6DC]'
+                              ? 'border-[#9ECBD0] bg-[#E6F3F5] text-[#006D79]'
+                              : 'border-[#E6DDD6] bg-[#FAF6F0]/80 text-[#1E2E2E] hover:border-[#9ECBD0]'
                           }`}
                         >
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#3E7480]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#006D79]" />
                           <span>
                             {tr('volNotesTitle')} ({volFeedbackMessages.length})
                           </span>
@@ -2122,7 +2122,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       markWhatsAppContacted(pendingTel);
                                       setWaTick((n) => n + 1);
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                   >
                                     <MessageCircle className="h-3 w-3 text-emerald-600" />
                                     <span>WhatsApp</span>
@@ -2138,7 +2138,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => menuGo('voluntarios')}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   {tr('manageInVols')}
                                 </button>
@@ -2195,7 +2195,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       markWhatsAppContacted(senderTel);
                                       setWaTick((n) => n + 1);
                                     }}
-                                    className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                    className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E2E2E] hover:border-[#9ECBD0]"
                                   >
                                     {tr('replyBtn')}
                                   </a>
@@ -2203,7 +2203,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void execDelete('mensagens', m.id)}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   {tr('resolveBtn')}
                                 </button>
@@ -2247,7 +2247,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     markWhatsAppContacted(tel);
                                     setWaTick((n) => n + 1);
                                   }}
-                                  className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   WhatsApp
                                 </a>
@@ -2280,7 +2280,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleRenewVolunteer(v)}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   {tr('plus30Days')}
                                 </button>
@@ -2293,7 +2293,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       markWhatsAppContacted(tel);
                                       setWaTick((n) => n + 1);
                                     }}
-                                    className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                    className="rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                   >
                                     WhatsApp
                                   </a>
@@ -2321,13 +2321,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onClick={() => setOverviewTab('today')}
                         className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                           activeWorkspaceTab === 'today'
-                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/60'
+                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#9ECBD0]/60'
                             : 'text-[#5A6E71] hover:text-[#1E2E2E]'
                         }`}
                       >
                         {tr('todaySummaryTitle').split('—')[0].trim()}
                         {todaySummary.length > 0 && (
-                          <span className="ml-1.5 font-mono text-[11px] text-[#3E7480] tabular-nums">
+                          <span className="ml-1.5 font-mono text-[11px] text-[#006D79] tabular-nums">
                             {todaySummary.length}
                           </span>
                         )}
@@ -2340,7 +2340,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onClick={() => setOverviewTab('pending')}
                         className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                           activeWorkspaceTab === 'pending'
-                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/60'
+                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#9ECBD0]/60'
                             : 'text-[#5A6E71] hover:text-[#1E2E2E]'
                         }`}
                       >
@@ -2357,7 +2357,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onClick={() => setOverviewTab('done')}
                         className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-all ${
                           activeWorkspaceTab === 'done'
-                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#BBD6DC]/60'
+                            ? 'bg-white font-semibold text-[#1E2E2E] shadow-xs ring-1 ring-[#9ECBD0]/60'
                             : 'text-[#5A6E71] hover:text-[#1E2E2E]'
                         }`}
                       >
@@ -2373,7 +2373,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setTodayOnlyPending((prev) => !prev)}
-                          className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#5A6E71] hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
+                          className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#5A6E71] hover:border-[#9ECBD0] hover:text-[#1E2E2E]"
                         >
                           {todayOnlyPending ? tr('showAllToday') : tr('onlyPendingToday')}
                         </button>
@@ -2381,7 +2381,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <button
                         type="button"
                         onClick={() => menuGo('atividades')}
-                        className="cursor-pointer text-xs font-semibold text-[#3E7480] hover:underline"
+                        className="cursor-pointer text-xs font-semibold text-[#006D79] hover:underline"
                       >
                         {tr('viewAllArrow')}
                       </button>
@@ -2411,7 +2411,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <div key={`ts-${volKey}`} className="px-4 py-3 transition-colors hover:bg-[#FAF6F0]/60">
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                   <div className="flex min-w-0 items-center gap-3">
-                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-xs font-bold text-[#3E7480]">
+                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-xs font-bold text-[#006D79]">
                                       {initials(nome)}
                                     </div>
                                     <div className="min-w-0">
@@ -2435,7 +2435,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                               <button
                                                 type="button"
                                                 onClick={() => setExpandedTodayVolId(volKey)}
-                                                className="ml-1.5 cursor-pointer font-semibold text-[#3E7480] hover:underline"
+                                                className="ml-1.5 cursor-pointer font-semibold text-[#006D79] hover:underline"
                                               >
                                                 +{pendingToday.length - 2}
                                               </button>
@@ -2469,7 +2469,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                           markWhatsAppContacted(tel);
                                           setWaTick((n) => n + 1);
                                         }}
-                                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                       >
                                         <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                                         <span>WhatsApp</span>
@@ -2481,7 +2481,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                         setVolPanelId(volKey);
                                         menuGo('volpanel');
                                       }}
-                                      className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                      className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                     >
                                       {tr('viewPanelBtn')}
                                     </button>
@@ -2598,7 +2598,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleToggleTask(x)}
-                                  className="h-8 shrink-0 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#5A6E71] transition-colors hover:border-[#BBD6DC] hover:text-[#1E2E2E]"
+                                  className="h-8 shrink-0 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#5A6E71] transition-colors hover:border-[#9ECBD0] hover:text-[#1E2E2E]"
                                 >
                                   {tr('reopenBtn')}
                                 </button>
@@ -2665,7 +2665,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     markWhatsAppContacted(tel);
                                     setWaTick((n) => n + 1);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                                   <span>WhatsApp</span>
@@ -2740,7 +2740,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <h2 className="text-base font-semibold text-[#1E2E2E]">
                           {tr('volsListTitle')}
                         </h2>
-                        <span className="font-mono text-xs font-semibold text-[#3E7480] tabular-nums">
+                        <span className="font-mono text-xs font-semibold text-[#006D79] tabular-nums">
                           {filteredVolunteers.length}
                         </span>
                       </div>
@@ -2748,7 +2748,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <button
                           type="button"
                           onClick={() => openVolunteerQr('')}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 py-1.5 text-xs font-semibold text-[#3E7480] transition-colors hover:bg-[#dcecef]"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] px-2.5 py-1.5 text-xs font-semibold text-[#006D79] transition-colors hover:bg-[#dcecef]"
                         >
                           <QrCode className="h-3.5 w-3.5" />
                           <span>QR Code</span>
@@ -2756,9 +2756,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <button
                           type="button"
                           onClick={() => menuGo('historico')}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-white"
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0] hover:bg-white"
                         >
-                          <Archive className="h-3.5 w-3.5 text-[#3E7480]" />
+                          <Archive className="h-3.5 w-3.5 text-[#006D79]" />
                           <span>
                             {tr('histShortcutBtn')} ({volunteerHistory.length})
                           </span>
@@ -2786,7 +2786,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           value={searchVol}
                           onChange={(e) => setSearchVol(e.target.value)}
                           placeholder={tr('searchVolPh')}
-                          className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none"
                         />
                       </div>
                       <div
@@ -2849,7 +2849,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         return (
                           <div key={String(v.id)} className="p-4 transition-colors hover:bg-[#FAF6F0]/55">
                             <div className="flex items-start gap-3">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-xs font-bold text-[#3E7480]">
+                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-xs font-bold text-[#006D79]">
                                 {initials(nome)}
                               </div>
                               <div className="min-w-0 flex-1">
@@ -2901,7 +2901,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       ? 'Primer contacte: enviar enllaç i obrir xat'
                                       : 'Primeiro contato: enviar link e abrir conversa'
                                   }
-                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   <MessageCircle className="h-3 w-3 text-emerald-600" />
                                   <span>WhatsApp</span>
@@ -2919,7 +2919,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     ? 'QR directe del voluntari'
                                     : 'QR direto do voluntário'
                                 }
-                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2 text-xs font-medium text-[#3E7480] hover:border-[#BBD6DC]"
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2 text-xs font-medium text-[#006D79] hover:border-[#9ECBD0]"
                               >
                                 <QrCode className="h-3 w-3" />
                                 <span>QR</span>
@@ -2927,7 +2927,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => startEditVolunteer(v)}
-                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                               >
                                 <Pencil className="h-3 w-3 text-[#5A6E71]" />
                                 <span>{tr('editBtn')}</span>
@@ -2935,7 +2935,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => void handleRenewVolunteer(v)}
-                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                               >
                                 <RotateCw className="h-3 w-3 text-[#5A6E71]" />
                                 <span>{tr('plus30Days')}</span>
@@ -2964,7 +2964,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     setConfirmDeleteKey(null);
                                     setConfirmFinishVolKey(finishKey);
                                   }}
-                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 text-xs font-medium text-[#3E7480] hover:bg-[#dcecef]"
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#9ECBD0] bg-[#E6F3F5] px-2.5 text-xs font-medium text-[#006D79] hover:bg-[#dcecef]"
                                 >
                                   <span>{tr('finishStayBtn')}</span>
                                 </button>
@@ -3024,7 +3024,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={vNome}
                     onChange={(e) => setVNome(e.target.value)}
                     placeholder={tr('namePh')}
-                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
 
                   <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
@@ -3033,7 +3033,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <select
                     value={vFuncao}
                     onChange={(e) => setVFuncao(e.target.value)}
-                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                   >
                     {FUNCAO_OPTIONS.map((f) => (
                       <option key={f} value={f}>
@@ -3052,7 +3052,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={vTel}
                         onChange={(e) => setVTel(e.target.value)}
                         placeholder="+34 600 123 456"
-                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -3064,7 +3064,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={vEmail}
                         onChange={(e) => setVEmail(e.target.value)}
                         placeholder="maria@email.com"
-                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -3078,7 +3078,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         type="date"
                         value={vEntrada}
                         onChange={(e) => setVEntrada(e.target.value)}
-                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
@@ -3089,7 +3089,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         type="date"
                         value={vSaida}
                         onChange={(e) => setVSaida(e.target.value)}
-                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
@@ -3112,7 +3112,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={vNotas}
                     onChange={(e) => setVNotas(e.target.value)}
                     placeholder={tr('notesPh')}
-                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
 
                   <button
@@ -3130,7 +3130,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     <button
                       type="button"
                       onClick={cancelVolunteerEdit}
-                      className="mt-2 h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                      className="mt-2 h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                     >
                       {tr('cancelEditBtn')}
                     </button>
@@ -3225,7 +3225,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <select
                           value={filterStatus}
                           onChange={(e) => setFilterStatus(e.target.value)}
-                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                         >
                           <option value="">{tr('allTasksOpt')}</option>
                           <option value="pendente">{tr('onlyPendingOpt')}</option>
@@ -3234,7 +3234,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <select
                           value={filterCat}
                           onChange={(e) => setFilterCat(e.target.value)}
-                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                         >
                           <option value="">{tr('allCatsOpt')}</option>
                           {allCategoryNames.map((c) => (
@@ -3246,7 +3246,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <select
                           value={filterVol}
                           onChange={(e) => setFilterVol(e.target.value)}
-                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          className="h-9 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                         >
                           <option value="">{tr('allVolsOpt')}</option>
                           {activeVolunteers.map((v) => {
@@ -3265,7 +3265,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             value={searchTask}
                             onChange={(e) => setSearchTask(e.target.value)}
                             placeholder={tr('searchTaskPh')}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                           />
                         </div>
                       </div>
@@ -3342,7 +3342,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     onClick={() => void handleToggleTask(x)}
                                     className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2.5 text-xs font-medium ${
                                       done
-                                        ? 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC]'
+                                        ? 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#9ECBD0]'
                                         : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                     }`}
                                   >
@@ -3352,7 +3352,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => startEditTask(x)}
-                                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                   >
                                     <Pencil className="h-3 w-3 text-[#5A6E71]" />
                                     <span>{tr('editBtn')}</span>
@@ -3422,7 +3422,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               key={m.titulo}
                               type="button"
                               onClick={() => useModelo(m)}
-                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#3E7480] hover:bg-[#FAF6F0]"
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#006D79] hover:bg-[#FAF6F0]"
                             >
                               <span
                                 className="inline-flex h-4 w-4 shrink-0 items-center justify-center"
@@ -3451,8 +3451,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               onClick={() => selectVisualCategory(card.categoria)}
                               className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] font-medium transition-colors ${
                                 active
-                                  ? 'border-[#3E7480] bg-[#EBF4F6] font-semibold text-[#3E7480]'
-                                  : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-[#FAF6F0]/60'
+                                  ? 'border-[#006D79] bg-[#E6F3F5] font-semibold text-[#006D79]'
+                                  : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#9ECBD0] hover:bg-[#FAF6F0]/60'
                               }`}
                             >
                               <div
@@ -3480,7 +3480,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           value={tTitulo}
                           onChange={(e) => handleTaskTitleChange(e.target.value)}
                           placeholder={tr('taskTitlePh')}
-                          className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                         />
                       </div>
 
@@ -3496,7 +3496,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           }}
                         />
                         <div className="min-w-0 flex-1">
-                          <span className="block text-[11px] font-semibold text-[#3E7480]">
+                          <span className="block text-[11px] font-semibold text-[#006D79]">
                             {tr('autoIconLabel')}
                           </span>
                           <b className="block text-xs text-[#1E2E2E]">{currentTaskVisual.label}</b>
@@ -3515,7 +3515,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               setCatManuallyEdited(true);
                               setTCategoria(e.target.value);
                             }}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                           >
                             <option value="">{tr('noCategoryOpt')}</option>
                             {allCategoryNames.map((c) => (
@@ -3533,7 +3533,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <select
                             value={tVoluntario}
                             onChange={(e) => setTVoluntario(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                           >
                             <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
@@ -3557,7 +3557,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="date"
                             value={tData}
                             onChange={(e) => setTData(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                           />
                         </div>
                         <div>
@@ -3568,7 +3568,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="time"
                             value={tInicio}
                             onChange={(e) => setTInicio(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                           />
                         </div>
                         <div>
@@ -3579,7 +3579,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="time"
                             value={tFim}
                             onChange={(e) => setTFim(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                           />
                         </div>
                       </div>
@@ -3596,7 +3596,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             setTDesc(e.target.value);
                           }}
                           placeholder={tr('descPh')}
-                          className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                          className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                         />
                       </div>
 
@@ -3611,7 +3611,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <button
                             type="button"
                             onClick={resetTaskForm}
-                            className="h-10 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                            className="h-10 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                           >
                             {tr('cancelEditBtn')}
                           </button>
@@ -3647,7 +3647,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             value={cNomeRapido}
                             onChange={(e) => setCNomeRapido(e.target.value)}
                             placeholder={tr('newCatPh')}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:outline-none"
                           />
                         </div>
                         <div>
@@ -3674,7 +3674,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             onClick={() => setCIconeRapido(ic.key)}
                             className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border p-1 ${
                               cIconeRapido === ic.key
-                                ? 'border-[#3E7480] bg-[#EBF4F6]'
+                                ? 'border-[#006D79] bg-[#E6F3F5]'
                                 : 'border-[#E6DDD6] bg-white'
                             }`}
                             dangerouslySetInnerHTML={{
@@ -3726,7 +3726,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               msg: `${next.size} ${tr('routineSelectedSuffix')}`,
                             });
                           }}
-                          className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                          className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                         >
                           {tr('selectEssentialRoutine')}
                         </button>
@@ -3740,7 +3740,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           <select
                             value={batchVol}
                             onChange={(e) => setBatchVol(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:outline-none"
                           >
                             <option value="">{tr('everyoneOpt')}</option>
                             {activeVolunteers.map((v) => {
@@ -3761,7 +3761,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             type="date"
                             value={batchData}
                             onChange={(e) => setBatchData(e.target.value)}
-                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
+                            className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:outline-none"
                           />
                         </div>
                       </div>
@@ -3778,7 +3778,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setSelectedBatchIndices(new Set())}
-                          className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                          className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                         >
                           {tr('clearSelectionBtn')}
                         </button>
@@ -3860,7 +3860,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={searchModelo}
                         onChange={(e) => setSearchModelo(e.target.value)}
                         placeholder={tr('searchModelPh')}
-                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                       />
                     </div>
 
@@ -3873,8 +3873,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             onClick={() => setModeloCatFilter(cat)}
                             className={`h-7 cursor-pointer rounded-lg border px-2.5 text-xs font-medium ${
                               modeloCatFilter === cat
-                                ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                                : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#BBD6DC] hover:text-[#1E2E2E]'
+                                ? 'border-[#006D79] bg-[#006D79] text-white'
+                                : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#9ECBD0] hover:text-[#1E2E2E]'
                             }`}
                           >
                             {cat === 'Todas' ? tr('allFilterWord') : cat}
@@ -3893,7 +3893,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             key={m.titulo}
                             className={`rounded-2xl border p-3.5 transition-colors ${
                               isSel
-                                ? 'border-[#3E7480] bg-[#EBF4F6]/65'
+                                ? 'border-[#006D79] bg-[#E6F3F5]/65'
                                 : 'border-[#E6DDD6] bg-white/85'
                             }`}
                           >
@@ -3929,7 +3929,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   else next.add(idx);
                                   setSelectedBatchIndices(next);
                                 }}
-                                className="h-4 w-4 cursor-pointer accent-[#3E7480]"
+                                className="h-4 w-4 cursor-pointer accent-[#006D79]"
                               />
                             </div>
                             <p className="mt-1.5 text-xs text-[#5A6E71]">{m.desc}</p>
@@ -3940,14 +3940,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => useModelo(m)}
-                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                               >
                                 {tr('customizeBtn')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setQuickAssignModelo(m)}
-                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                className="h-7 cursor-pointer rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                               >
                                 {tr('chooseVolBtn')}
                               </button>
@@ -3990,12 +3990,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={horSubtitulo}
                     onChange={(e) => setHorSubtitulo(e.target.value)}
                     placeholder={tr('horSubPh')}
-                    className="h-9 flex-1 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                    className="h-9 flex-1 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => void handleSaveHorSubtitle()}
-                    className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                    className="h-9 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                   >
                     {tr('saveSubBtn')}
                   </button>
@@ -4009,7 +4009,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   value={hTitulo}
                   onChange={(e) => setHTitulo(e.target.value)}
                   placeholder={tr('horTitlePh')}
-                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                 />
 
                 <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
@@ -4018,7 +4018,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <select
                   value={hDia}
                   onChange={(e) => setHDia(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                 >
                   {DIAS_SEMANA.map((d) => (
                     <option key={d} value={d}>
@@ -4036,7 +4036,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="time"
                       value={hInicio}
                       onChange={(e) => setHInicio(e.target.value)}
-                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -4047,7 +4047,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       type="time"
                       value={hFim}
                       onChange={(e) => setHFim(e.target.value)}
-                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -4058,7 +4058,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <select
                   value={hResp}
                   onChange={(e) => setHResp(e.target.value)}
-                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                 >
                   <option value="">{tr('noRespOpt')}</option>
                   {activeVolunteers.map((v) => {
@@ -4096,7 +4096,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <h2 className="text-sm font-semibold text-[#1E2E2E]">
                     {tr('publishedHorTitle')}
                   </h2>
-                  <span className="font-mono text-xs font-semibold text-[#3E7480] tabular-nums">
+                  <span className="font-mono text-xs font-semibold text-[#006D79] tabular-nums">
                     {horarios.length}
                   </span>
                 </div>
@@ -4391,7 +4391,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   value={cNome}
                   onChange={(e) => setCNome(e.target.value)}
                   placeholder={tr('catNamePh')}
-                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                 />
 
                 <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
@@ -4406,8 +4406,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       onClick={() => setCIcone(ic.key)}
                       className={`flex h-10 cursor-pointer items-center justify-center rounded-xl border p-1.5 ${
                         cIcone === ic.key
-                          ? 'border-[#3E7480] bg-[#EBF4F6]'
-                          : 'border-[#E6DDD6] bg-white hover:border-[#BBD6DC]'
+                          ? 'border-[#006D79] bg-[#E6F3F5]'
+                          : 'border-[#E6DDD6] bg-white hover:border-[#9ECBD0]'
                       }`}
                       dangerouslySetInnerHTML={{
                         __html: SVG_ICONS[ic.key] || SVG_ICONS.general,
@@ -4437,7 +4437,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       value={cImagem}
                       onChange={(e) => setCImagem(e.target.value)}
                       placeholder="https://..."
-                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -4451,7 +4451,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleCreateDefaultCategories()}
-                  className="mt-2 h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                  className="mt-2 h-9 w-full cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-4 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                 >
                   {tr('createDefaultCatsBtn')}
                 </button>
@@ -4563,7 +4563,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 rows={2}
                 value={ctBienvenida}
                 onChange={(e) => setCtBienvenida(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
               />
 
               <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
@@ -4573,7 +4573,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 rows={4}
                 value={ctRecomendacoes}
                 onChange={(e) => setCtRecomendacoes(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
               />
 
               <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
@@ -4584,7 +4584,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 value={horSubtitulo}
                 onChange={(e) => setHorSubtitulo(e.target.value)}
                 placeholder={tr('horSubPh')}
-                className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
               />
 
               <label className="mt-3 mb-1 block text-xs font-medium text-[#1E2E2E]">
@@ -4595,7 +4595,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <button
                   type="button"
                   onClick={() => menuGo('tarefas-semanais')}
-                  className="mt-2 block h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                  className="mt-2 block h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                 >
                   {tr('goWeeklyProgBtn')}
                 </button>
@@ -4608,7 +4608,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 rows={2}
                 value={ctNota}
                 onChange={(e) => setCtNota(e.target.value)}
-                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
               />
 
               <button
@@ -4657,7 +4657,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopyVolLink()}
-                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] hover:border-[#BBD6DC]"
+                    className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium whitespace-nowrap text-[#1E2E2E] hover:border-[#9ECBD0]"
                   >
                     {copiedVolLink ? (
                       <>
@@ -4666,7 +4666,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3.5 w-3.5 text-[#3E7480]" />
+                        <Copy className="h-3.5 w-3.5 text-[#006D79]" />
                         <span>{tr('copyVolRoute')}</span>
                       </>
                     )}
@@ -4678,7 +4678,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     value={customWaPhone}
                     onChange={(e) => setCustomWaPhone(e.target.value)}
                     placeholder={tr('waAnyPhoneHint')}
-                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#3E7480] focus:outline-none"
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs text-[#1E2E2E] focus:border-[#006D79] focus:outline-none"
                   />
                   <a
                     href={waAnyVolLinkUrl}
@@ -4705,7 +4705,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <select
                   value={volPanelId}
                   onChange={(e) => setVolPanelId(e.target.value)}
-                  className="h-9 w-full max-w-md rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                  className="h-9 w-full max-w-md rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                 >
                   <option value="">{tr('chooseOpt')}</option>
                   {volunteers.map((v) => (
@@ -4952,7 +4952,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
               <div className="kmc-glass rounded-2xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3E7480]">
+                    <div className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#006D79]">
                       <ShieldCheck className="h-3.5 w-3.5" />
                       <span>{tr('histOnlyBadge')}</span>
                     </div>
@@ -4984,7 +4984,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       value={historySearch}
                       onChange={(e) => setHistorySearch(e.target.value)}
                       placeholder={tr('histSearchPh')}
-                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                      className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 pl-8 pr-3 text-sm text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -5025,8 +5025,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           onClick={() => setHistoryStatusFilter(f.key)}
                           className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium transition-colors ${
                             active
-                              ? 'border-[#3E7480] bg-[#3E7480] text-white'
-                              : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#BBD6DC]'
+                              ? 'border-[#006D79] bg-[#006D79] text-white'
+                              : 'border-[#E6DDD6] bg-white text-[#1E2E2E] hover:border-[#9ECBD0]'
                           }`}
                         >
                           <span>{f.label}</span>
@@ -5086,8 +5086,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           : rec.status === 'concluido'
                           ? {
                               label: tr('histFilterFinished'),
-                              cls: 'text-[#3E7480]',
-                              dot: 'bg-[#3E7480]',
+                              cls: 'text-[#006D79]',
+                              dot: 'bg-[#006D79]',
                             }
                           : {
                               label: tr('histFilterRemoved'),
@@ -5121,7 +5121,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     className="h-11 w-11 shrink-0 rounded-xl border border-[#E6DDD6] object-cover"
                                   />
                                 ) : (
-                                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-xs font-semibold text-[#3E7480]">
+                                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-xs font-semibold text-[#006D79]">
                                     {initials(rec.nome)}
                                   </div>
                                 )}
@@ -5182,7 +5182,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               <div className="rounded-xl border border-[#E6DDD6]/80 bg-white/80 p-2.5 text-xs">
                                 <div className="flex items-center justify-between font-medium text-[#1E2E2E]">
                                   <span className="inline-flex items-center gap-1.5">
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#3E7480]" />
+                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#006D79]" />
                                     {tr('histTasksSummary')}
                                   </span>
                                   <span className="font-mono tabular-nums text-[#5A6E71]">
@@ -5212,7 +5212,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       href={rec.fotoPerfil}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                     >
                                       <img
                                         src={rec.fotoPerfil}
@@ -5227,7 +5227,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                       href={rec.fotoDocumento}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                     >
                                       <img
                                         src={rec.fotoDocumento}
@@ -5253,7 +5253,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     markWhatsAppContacted(tel);
                                     setWaTick((n) => n + 1);
                                   }}
-                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                                   <span>WhatsApp</span>
@@ -5305,7 +5305,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 active
                   ? isTasks
                     ? 'bg-[#fab80e]/18 font-bold text-[#8A6100]'
-                    : 'bg-[#EBF4F6] font-semibold text-[#3E7480]'
+                    : 'bg-[#E6F3F5] font-semibold text-[#006D79]'
                   : 'text-[#5A6E71]'
               }`}
             >
