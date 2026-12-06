@@ -17,6 +17,8 @@ import { TRANSLATIONS, type TranslationKeys } from './i18n/translations';
 import { KMC_LOGO_PATH } from './constants/programa';
 import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToLocalSync, subscribeToRealtimeChanges } from './services/supabase';
 import { lsGet, lsRemove, lsSet } from './utils/storage';
+import { detectGlobalPreferredLanguage } from './utils/localeDetect';
+import { getCachedRealtimeTranslation, requestRealtimeTranslations } from './utils/realtimeTranslate';
 import {
   applyPendingTogglesToTasks,
   loadPendingTaskQueue,
@@ -113,11 +115,7 @@ const LANG_OPTIONS: { code: LangCode; name: string }[] = [
 ];
 
 export default function App() {
-  const [lang, setLang] = useState<LangCode>(() => {
-    const saved = lsGet('kmc_lang');
-    if (saved === 'pt' || saved === 'es' || saved === 'en' || saved === 'ca') return saved;
-    return 'pt';
-  });
+  const [lang, setLang] = useState<LangCode>(() => detectGlobalPreferredLanguage());
 
   const forceEntryOnBoot = useMemo(() => hasForceVolunteerEntryParam(), []);
   const qrOnboardingOnBoot = useMemo(() => hasQrOnboardingParam(), []);
@@ -179,6 +177,7 @@ export default function App() {
   });
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [newMessageBanner, setNewMessageBanner] = useState<Message | null>(null);
+  const [rtBannerTick, setRtBannerTick] = useState<number>(0);
 
   const knownMsgIdsRef = useRef<Set<string> | null>(null);
   const soundEnabledRef = useRef<boolean>(soundEnabled);
@@ -220,6 +219,33 @@ export default function App() {
     setLang(next);
     lsSet('kmc_lang', next);
   };
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    const raw = (newMessageBanner?.message || newMessageBanner?.content || '').trim();
+    if (!raw) return;
+    let active = true;
+    void requestRealtimeTranslations([raw], lang).then((res) => {
+      if (active && Object.keys(res).length > 0) {
+        setRtBannerTick((n) => n + 1);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [newMessageBanner, lang]);
+
+  const bannerPreviewText = useMemo(() => {
+    const raw = newMessageBanner?.message || newMessageBanner?.content || '';
+    if (!raw) return '';
+    void rtBannerTick;
+    return getCachedRealtimeTranslation(raw, lang);
+  }, [newMessageBanner, lang, rtBannerTick]);
 
   const handleToggleSound = () => {
     unlockAudioContext();
@@ -1192,7 +1218,7 @@ export default function App() {
                   <span className="font-semibold text-[#1E2E2E]">
                     {newMessageBanner.recipient_name || t('groupFallback')}:{' '}
                   </span>
-                  {newMessageBanner.message || newMessageBanner.content || ''}
+                  {bannerPreviewText}
                 </p>
               </div>
             </div>

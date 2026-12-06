@@ -8,6 +8,7 @@ import {
   parseTasksWithAi,
   transcribeAudioBase64,
   translatePlansWithAi,
+  translateTextsBatchWithAi,
   type PlanToTranslateInput,
 } from './api/_lib/ai.ts';
 import {
@@ -62,6 +63,7 @@ async function startServer() {
       const {
         mode,
         plans,
+        texts,
         text,
         volunteers = [],
         dayLabel = '',
@@ -72,6 +74,18 @@ async function startServer() {
       if (mode === 'translate') {
         const plansInput = Array.isArray(plans) ? (plans as PlanToTranslateInput[]) : [];
         const translated = await translatePlansWithAi(plansInput);
+        res.json(translated);
+        return;
+      }
+
+      if (mode === 'translate_texts') {
+        const textsInput = Array.isArray(texts)
+          ? texts.filter((item): item is string => typeof item === 'string')
+          : [];
+        const translated = await translateTextsBatchWithAi({
+          lang: typeof lang === 'string' ? lang : 'pt',
+          texts: textsInput,
+        });
         res.json(translated);
         return;
       }

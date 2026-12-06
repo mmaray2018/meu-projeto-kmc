@@ -1,12 +1,19 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar } from 'lucide-react';
-import type { Conteudos, ProgramaSemanal } from '../types';
+import type { Conteudos, LangCode, ProgramaSemanal } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { PROGRAMA_PADRAO } from '../constants/programa';
+import { translateDayLabelFallback } from '../utils/planI18n';
+import {
+  getCachedRealtimeTranslation,
+  hasCachedRealtimeTranslation,
+  requestRealtimeTranslations,
+} from '../utils/realtimeTranslate';
 import { lsGet } from '../utils/storage';
 
 interface WeeklyProgrammeProps {
   conteudos: Conteudos;
+  lang?: LangCode;
   t: (key: TranslationKeys) => string;
 }
 
@@ -24,7 +31,37 @@ function getCellVariant(txt: string): 'meal' | 'dark' | 'name' | 'default' {
   return 'default';
 }
 
-export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }) => {
+function localizeMealInstant(cell: string, lang: LangCode): string {
+  const clean = cell.trim();
+  const lower = clean.toLowerCase();
+  if (lower.startsWith('comida')) {
+    const label = lang === 'pt' ? 'Almoço' : lang === 'en' ? 'Lunch' : lang === 'ca' ? 'Dinar' : 'Comida';
+    return clean.replace(/^comida/i, label);
+  }
+  if (lower.startsWith('cena')) {
+    const label = lang === 'pt' ? 'Jantar' : lang === 'en' ? 'Dinner' : lang === 'ca' ? 'Sopar' : 'Cena';
+    return clean.replace(/^cena/i, label);
+  }
+  return cell;
+}
+
+function shouldBatchTranslateCell(cell: string): boolean {
+  const clean = cell.trim();
+  if (!clean || clean.length < 4) return false;
+  const variant = getCellVariant(clean);
+  if (variant === 'name' || variant === 'meal') return false;
+  // Skip short acronyms like PFM, PF, PGB or pure times
+  if (/^[A-Z0-9\s.:h/-]{1,12}$/.test(clean)) return false;
+  return true;
+}
+
+export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({
+  conteudos,
+  lang = 'pt',
+  t,
+}) => {
+  const [rtTick, setRtTick] = useState(0);
+
   const data = useMemo<ProgramaSemanal>(() => {
     try {
       if (conteudos.programa_semanal) {
@@ -50,6 +87,35 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }
     return PROGRAMA_PADRAO;
   }, [conteudos.programa_semanal]);
 
+  const translatableCells = useMemo(() => {
+    const items: string[] = [];
+    data.rows.forEach((row) => {
+      row.forEach((cell) => {
+        if (shouldBatchTranslateCell(cell)) {
+          items.push(cell.trim());
+        }
+      });
+    });
+    return items;
+  }, [data]);
+
+  const cellsSignature = translatableCells.join('\n');
+
+  useEffect(() => {
+    if (translatableCells.length === 0) return;
+    let active = true;
+    void requestRealtimeTranslations(translatableCells, lang).then((res) => {
+      if (active && Object.keys(res).length > 0) {
+        setRtTick((n) => n + 1);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang, cellsSignature, translatableCells]);
+
+  void rtTick;
+
   return (
     <section
       id="section-programa"
@@ -69,7 +135,7 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }
                   key={`${h.dia}-${idx}`}
                   className="border border-white/20 bg-gradient-to-b from-[#23464E] to-[#3E7480] px-2 py-2.5 font-semibold leading-tight text-white"
                 >
-                  <div>{h.dia}</div>
+                  <div className="uppercase">{translateDayLabelFallback(h.dia, lang)}</div>
                   <div className="mt-0.5 font-mono text-[11px] font-medium opacity-85 tabular-nums">
                     {h.data}
                   </div>
@@ -91,12 +157,19 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({ conteudos, t }
                       ? 'bg-white font-bold text-[#1E2E2E]'
                       : 'bg-white/95 text-[#1E2E2E]';
 
+                  const displayCell =
+                    variant === 'meal'
+                      ? localizeMealInstant(cell, lang)
+                      : shouldBatchTranslateCell(cell) && hasCachedRealtimeTranslation(cell, lang)
+                      ? getCachedRealtimeTranslation(cell, lang)
+                      : cell;
+
                   return (
                     <td
                       key={cIdx}
                       className={`min-h-[40px] whitespace-pre-wrap border border-[#E6DDD6] px-2 py-2 align-middle leading-snug tabular-nums ${cellClasses}`}
                     >
-                      {cell}
+                      {displayCell}
                     </td>
                   );
                 })}

@@ -1042,3 +1042,204 @@ export async function translatePlansWithAi(
   throw lastErr instanceof Error ? lastErr : new Error('Erro ao traduzir tarefas com IA.');
 }
 
+const TARGET_LANG_DISPLAY: Record<SupportedLang, string> = {
+  pt: 'Português (Brasil)',
+  es: 'Español',
+  en: 'English',
+  ca: 'Català',
+};
+
+function normalizeSupportedLangCode(raw?: string): SupportedLang {
+  const clean = String(raw || '').trim().toLowerCase();
+  if (clean === 'es' || clean === 'en' || clean === 'ca' || clean === 'pt') {
+    return clean;
+  }
+  return 'pt';
+}
+
+function normalizeBatchTextTranslationsResponse(
+  rawJsonText: string,
+  uniqueTexts: string[]
+): { translations: Record<string, string> } {
+  const cleaned = rawJsonText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  const parsed = JSON.parse(cleaned || '{}') as {
+    items?: Array<{ i?: number; dst?: string }>;
+  };
+
+  const out: Record<string, string> = {};
+  uniqueTexts.forEach((src) => {
+    out[src] = src;
+  });
+
+  if (Array.isArray(parsed.items)) {
+    for (const item of parsed.items) {
+      if (!item || typeof item.i !== 'number') continue;
+      const idx = Math.trunc(item.i);
+      if (idx < 0 || idx >= uniqueTexts.length) continue;
+      const dst = typeof item.dst === 'string' ? item.dst.trim() : '';
+      if (dst) {
+        out[uniqueTexts[idx]] = dst;
+      }
+    }
+  }
+
+  return { translations: out };
+}
+
+export async function translateTextsBatchWithAi(params: {
+  lang?: string;
+  texts: string[];
+}): Promise<{ translations: Record<string, string> }> {
+  const targetLang = normalizeSupportedLangCode(params.lang);
+  const uniqueTexts: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of params.texts || []) {
+    const clean = String(raw || '').trim().slice(0, 1200);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    uniqueTexts.push(clean);
+    if (uniqueTexts.length >= 28) break;
+  }
+
+  if (uniqueTexts.length === 0) {
+    return { translations: {} };
+  }
+
+  const geminiKey = getGeminiApiKey();
+  const groqKey = getGroqApiKey();
+  const xaiKey = getXaiApiKey();
+
+  if (!geminiKey && !groqKey && !xaiKey) {
+    throw new Error('Nenhuma chave de IA configurada no servidor.');
+  }
+
+  const targetLangName = TARGET_LANG_DISPLAY[targetLang];
+  const systemPrompt =
+    `Você é um tradutor especializado do centro budista Kadampa KMC Barcelona. ` +
+    `Traduza cada item para ${targetLangName} (${targetLang}) de forma natural, acolhedora e fiel. ` +
+    `Se o texto já estiver em ${targetLangName}, mantenha-o natural nesse idioma. ` +
+    `Preserve horários, datas, números, URLs, quebras de linha e nomes próprios (ex: Tushita, KMC Barcelona, Kadampa, nomes de pessoas). ` +
+    `Responda estritamente em JSON válido no formato {"items": [{"i": number, "dst": string}]}.`;
+
+  const userPrompt = [
+    `Traduza todos os itens abaixo para ${targetLangName} (${targetLang}), mantendo exatamente o índice "i":`,
+    JSON.stringify(uniqueTexts.map((text, i) => ({ i, text }))),
+  ].join('\n');
+
+  let lastErr: unknown;
+
+  if (geminiKey) {
+    const ai = getAiClient();
+    const geminiTimeoutMs = groqKey || xaiKey ? 6000 : 9000;
+    const runGemini = (model: string, useLowThinking: boolean) =>
+      withTimeout(
+        ai.models.generateContent({
+          model,
+          contents: userPrompt,
+          config: {
+            ...(useLowThinking ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } } : {}),
+            systemInstruction: systemPrompt,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                items: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      i: { type: Type.INTEGER },
+                      dst: { type: Type.STRING },
+                    },
+                    required: ['i', 'dst'],
+                  },
+                },
+              },
+              required: ['items'],
+            },
+          },
+        }),
+        geminiTimeoutMs
+      );
+
+    try {
+      const response = await runGemini('gemini-4-hydrogen', true);
+      return normalizeBatchTextTranslationsResponse(response.text ?? '{}', uniqueTexts);
+    } catch (primaryErr) {
+      lastErr = primaryErr;
+      if (isModelFallbackError(primaryErr)) {
+        try {
+          const response = await runGemini('gemini-3.1-flash-lite', false);
+          return normalizeBatchTextTranslationsResponse(response.text ?? '{}', uniqueTexts);
+        } catch (secondaryErr) {
+          lastErr = secondaryErr;
+        }
+      } else if (!groqKey && !xaiKey) {
+        throw primaryErr;
+      }
+    }
+  }
+
+  if (groqKey) {
+    const preferredGroqModels = [
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'qwen/qwen3.8-27b',
+    ];
+    for (const groqModel of preferredGroqModels) {
+      try {
+        const raw = await callOpenAiCompatibleJson({
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: groqModel,
+          systemPrompt,
+          userPrompt,
+        });
+        return normalizeBatchTextTranslationsResponse(raw, uniqueTexts);
+      } catch (groqErr) {
+        lastErr = groqErr;
+      }
+    }
+    const discoveredModels = await listActiveGroqChatModels(groqKey);
+    for (const dynamicModel of discoveredModels.filter((m) => !preferredGroqModels.includes(m)).slice(0, 2)) {
+      try {
+        const raw = await callOpenAiCompatibleJson({
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: groqKey,
+          model: dynamicModel,
+          systemPrompt,
+          userPrompt,
+        });
+        return normalizeBatchTextTranslationsResponse(raw, uniqueTexts);
+      } catch (groqErr) {
+        lastErr = groqErr;
+      }
+    }
+  }
+
+  if (xaiKey) {
+    try {
+      const raw = await callOpenAiCompatibleJson({
+        endpoint: 'https://api.x.ai/v1/chat/completions',
+        apiKey: xaiKey,
+        model: 'grok-3-mini',
+        systemPrompt,
+        userPrompt,
+      });
+      return normalizeBatchTextTranslationsResponse(raw, uniqueTexts);
+    } catch (xaiErr) {
+      lastErr = xaiErr;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('Erro ao traduzir textos com IA.');
+}
+
+

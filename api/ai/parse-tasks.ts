@@ -2,6 +2,7 @@ import {
   formatGeminiHttpError,
   parseTasksWithAi,
   translatePlansWithAi,
+  translateTextsBatchWithAi,
   type PlanToTranslateInput,
 } from '../_lib/ai.js';
 import {
@@ -20,6 +21,7 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
     const body = parseJsonBody<{
       mode?: unknown;
       plans?: unknown;
+      texts?: unknown;
       text?: unknown;
       volunteers?: unknown;
       dayLabel?: unknown;
@@ -32,6 +34,18 @@ export default async function handler(req: VercelLikeRequest, res: VercelLikeRes
         ? (body.plans as PlanToTranslateInput[])
         : [];
       const translated = await translatePlansWithAi(plansInput);
+      res.status(200).json(translated);
+      return;
+    }
+
+    if (body.mode === 'translate_texts') {
+      const textsInput = Array.isArray(body.texts)
+        ? body.texts.filter((item): item is string => typeof item === 'string')
+        : [];
+      const translated = await translateTextsBatchWithAi({
+        lang: typeof body.lang === 'string' ? body.lang : 'pt',
+        texts: textsInput,
+      });
       res.status(200).json(translated);
       return;
     }

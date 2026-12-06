@@ -22,12 +22,19 @@ import type {
   Volunteer,
 } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
+import { DIA_LABELS, FUNCAO_LABELS } from '../i18n/adminTranslations';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import {
   buildTaskTranslationLookup,
   planNeedsAiTranslation,
   resolveLocalizedDirectTask,
+  translateDayLabelFallback,
 } from '../utils/planI18n';
+import {
+  getCachedRealtimeTranslation,
+  hasCachedRealtimeTranslation,
+  requestRealtimeTranslations,
+} from '../utils/realtimeTranslate';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import {
   getCurrentPushState,
@@ -94,6 +101,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
   const [pushBusy, setPushBusy] = useState(false);
   const [pushFeedback, setPushFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rtTick, setRtTick] = useState(0);
 
   const volDisplayName = volunteer?.nome || volunteer?.name || '';
 
@@ -215,6 +223,78 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     [aiPlannings]
   );
 
+  const scopedTasks = useMemo(
+    () => (volunteer ? tasks.filter((x) => taskBelongsToVolunteer(x, volunteer, volId)) : []),
+    [tasks, volunteer, volId]
+  );
+
+  const aiPlanTaskIds = useMemo(
+    () =>
+      volunteer
+        ? collectPlanningTaskIds(aiPlannings, scopedTasks, volunteer, volId)
+        : new Set<string>(),
+    [aiPlannings, scopedTasks, volunteer, volId]
+  );
+
+  const nonAiTasks = useMemo(
+    () => scopedTasks.filter((tk) => !aiPlanTaskIds.has(String(tk.id))),
+    [scopedTasks, aiPlanTaskIds]
+  );
+
+  const meusHorarios = useMemo(
+    () => (volunteer ? horarios.filter((h) => horarioBelongsToVolunteer(h, volunteer, volId)) : []),
+    [horarios, volunteer, volId]
+  );
+
+  const minhasMsgs = useMemo(
+    () => (volunteer ? messages.filter((m) => messageBelongsToVolunteer(m, volunteer, volId)) : []),
+    [messages, volunteer, volId]
+  );
+
+  const dynamicTextsForTranslation = useMemo(() => {
+    if (!volunteer) return [];
+    const list: string[] = [];
+    if (volunteer.funcao && !FUNCAO_LABELS[lang]?.[volunteer.funcao]) {
+      list.push(volunteer.funcao);
+    }
+    if (conteudos.horarios_subtitle) list.push(conteudos.horarios_subtitle);
+    if (conteudos.bienvenida) list.push(conteudos.bienvenida);
+    if (conteudos.recomendacoes) list.push(conteudos.recomendacoes);
+    if (conteudos.nota) list.push(conteudos.nota);
+
+    meusHorarios.forEach((h) => {
+      if (h.titulo) list.push(h.titulo);
+    });
+
+    minhasMsgs.slice(0, 10).forEach((m) => {
+      const txt = m.message || m.content || '';
+      if (txt) list.push(txt);
+    });
+
+    nonAiTasks.forEach((tk) => {
+      if (tk.titulo) list.push(tk.titulo);
+      if (tk.categoria && !FUNCAO_LABELS[lang]?.[tk.categoria]) list.push(tk.categoria);
+      if (tk.descricao) list.push(tk.descricao);
+    });
+
+    return list;
+  }, [volunteer, lang, conteudos, meusHorarios, minhasMsgs, nonAiTasks]);
+
+  const dynamicSignature = dynamicTextsForTranslation.join('\n');
+
+  useEffect(() => {
+    if (dynamicTextsForTranslation.length === 0) return;
+    let active = true;
+    void requestRealtimeTranslations(dynamicTextsForTranslation, lang).then((res) => {
+      if (active && Object.keys(res).length > 0) {
+        setRtTick((n) => n + 1);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang, dynamicSignature, dynamicTextsForTranslation]);
+
   if (!volunteer) {
     return (
       <div className="kmc-glass rounded-2xl p-6 text-sm text-[#5A6E71]">
@@ -223,23 +303,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   }
 
+  void rtTick;
   const nome = volunteer.nome || volunteer.name || '';
-  const minhas = tasks.filter((x) => taskBelongsToVolunteer(x, volunteer, volId));
-  const aiPlanTaskIds = collectPlanningTaskIds(aiPlannings, minhas, volunteer, volId);
-  const nonAiTasks = minhas.filter((tk) => !aiPlanTaskIds.has(String(tk.id)));
+  const minhas = scopedTasks;
   const hasAiPlannings = aiPlanTaskIds.size > 0;
   const feitas = minhas.filter(
     (x) => x.status === 'concluida' || x.concluida === true
   ).length;
   const perc = minhas.length > 0 ? Math.round((feitas / minhas.length) * 100) : 0;
-
-  const meusHorarios = horarios.filter((h) =>
-    horarioBelongsToVolunteer(h, volunteer, volId)
-  );
-
-  const minhasMsgs = messages.filter((m) =>
-    messageBelongsToVolunteer(m, volunteer, volId)
-  );
+  const displayRole = volunteer.funcao
+    ? FUNCAO_LABELS[lang]?.[volunteer.funcao] ||
+      getCachedRealtimeTranslation(volunteer.funcao, lang)
+    : t('volunteerRoleFallback');
 
   const handleToggleTask = async (taskId: string | number, done: boolean) => {
     setTaskError(null);
@@ -333,7 +408,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="relative flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold tracking-wide text-[#F3D17A]">
-                {volunteer.funcao || t('volunteerRoleFallback')}
+                {displayRole}
               </p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
                 {t('hello')} {nome}
@@ -532,9 +607,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   const feita = tk.status === 'concluida' || tk.concluida === true;
                   const isBusy = busyTaskId === String(tk.id);
                   const locTask = resolveLocalizedDirectTask(tk, taskTranslationMap, lang);
-                  const displayTitle = locTask.titulo || tk.titulo;
-                  const displayCat = locTask.categoria || tk.categoria;
-                  const displayDesc = locTask.descricao ?? tk.descricao;
+                  const displayTitle = hasCachedRealtimeTranslation(tk.titulo, lang)
+                    ? getCachedRealtimeTranslation(tk.titulo, lang)
+                    : locTask.titulo || tk.titulo;
+                  const displayCat =
+                    (tk.categoria && FUNCAO_LABELS[lang]?.[tk.categoria]) ||
+                    (tk.categoria && hasCachedRealtimeTranslation(tk.categoria, lang)
+                      ? getCachedRealtimeTranslation(tk.categoria, lang)
+                      : locTask.categoria || tk.categoria);
+                  const displayDesc =
+                    tk.descricao && hasCachedRealtimeTranslation(tk.descricao, lang)
+                      ? getCachedRealtimeTranslation(tk.descricao, lang)
+                      : locTask.descricao ?? tk.descricao;
                   const horarioLabel =
                     tk.hora_inicio || tk.hora_fim
                       ? `${tk.hora_inicio || ''}${tk.hora_fim ? ` - ${tk.hora_fim}` : ''}`
@@ -593,7 +677,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
 
         {/* Weekly Programme */}
-        <WeeklyProgramme conteudos={conteudos} t={t} />
+        <WeeklyProgramme conteudos={conteudos} lang={lang} t={t} />
       </div>
 
       {/* Right / Secondary Column */}
@@ -610,7 +694,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div>
               <h2 className="text-base font-bold text-[#1E2E2E]">{t('horariosTitle')}</h2>
               {conteudos.horarios_subtitle && (
-                <p className="text-xs text-[#5A6E71]">{conteudos.horarios_subtitle}</p>
+                <p className="text-xs text-[#5A6E71]">
+                  {getCachedRealtimeTranslation(conteudos.horarios_subtitle, lang)}
+                </p>
               )}
             </div>
           </div>
@@ -624,10 +710,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   h.hora_inicio || h.hora_fim
                     ? `${h.hora_inicio || ''} - ${h.hora_fim || ''}`
                     : '';
-                const parts = [h.dia_semana || '', timeRange].filter(Boolean);
+                const dayLabel = h.dia_semana
+                  ? DIA_LABELS[lang]?.[h.dia_semana] ||
+                    translateDayLabelFallback(h.dia_semana, lang)
+                  : '';
+                const parts = [dayLabel, timeRange].filter(Boolean);
                 return (
                   <li key={String(h.id)} className="py-2.5 first:pt-1 last:pb-1">
-                    <div className="text-sm font-semibold text-[#1E2E2E]">{h.titulo}</div>
+                    <div className="text-sm font-semibold text-[#1E2E2E]">
+                      {getCachedRealtimeTranslation(h.titulo, lang)}
+                    </div>
                     {parts.length > 0 && (
                       <div className="mt-0.5 font-mono text-xs text-[#5A6E71] tabular-nums">
                         {parts.join(' · ')}
@@ -689,7 +781,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#5A6E71]">
-                    {m.message || m.content || ''}
+                    {getCachedRealtimeTranslation(m.message || m.content || '', lang)}
                   </p>
                 </li>
               ))}
@@ -708,14 +800,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           <div className="space-y-2.5 text-sm leading-relaxed text-[#5A6E71]">
             <p className="font-semibold text-[#1E2E2E]">
-              {conteudos.bienvenida || t('welcomeFallback')}
+              {conteudos.bienvenida
+                ? getCachedRealtimeTranslation(conteudos.bienvenida, lang)
+                : t('welcomeFallback')}
             </p>
             {conteudos.recomendacoes && (
-              <p className="whitespace-pre-wrap">{conteudos.recomendacoes}</p>
+              <p className="whitespace-pre-wrap">
+                {getCachedRealtimeTranslation(conteudos.recomendacoes, lang)}
+              </p>
             )}
             {conteudos.nota && (
               <p className="whitespace-pre-wrap border-t border-[#E6DDD6] pt-2.5 text-xs text-[#5A6E71]">
-                {conteudos.nota}
+                {getCachedRealtimeTranslation(conteudos.nota, lang)}
               </p>
             )}
           </div>
