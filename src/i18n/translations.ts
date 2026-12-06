@@ -110,6 +110,10 @@ export const TRANSLATIONS = {
     quoteText: '“O propósito da meditação é pacificar e acalmar a mente”',
     quoteAuthorPrefix: 'Pelo mestre de meditação budista',
     quoteAuthorName: 'Venerável Geshe Kelsang Gyatso Rinpoche',
+    autoCheckActive:
+      'Verificação automática ativa — seu acesso completo abrirá automaticamente assim que a administração aprovar.',
+    qrAccessTitle: 'QR Code de Acesso',
+    qrAlreadyRegistered: 'Já tenho cadastro — voltar para entrar',
   },
   es: {
     hello: '¡Hola,',
@@ -220,6 +224,10 @@ export const TRANSLATIONS = {
     quoteText: '“El propósito de la meditación es pacificar y calmar la mente”',
     quoteAuthorPrefix: 'Por el maestro de meditación budista',
     quoteAuthorName: 'Venerable Gueshe Kelsang Gyatso Rimpoché',
+    autoCheckActive:
+      'Verificación automática activa — tu acceso total se abrirá automáticamente en cuanto administración lo apruebe.',
+    qrAccessTitle: 'Código QR de Acceso',
+    qrAlreadyRegistered: 'Ya tengo registro — volver para entrar',
   },
   en: {
     hello: 'Hello,',
@@ -330,6 +338,10 @@ export const TRANSLATIONS = {
     quoteText: '“The purpose of meditation is to make our mind calm and peaceful”',
     quoteAuthorPrefix: 'By the Buddhist meditation master',
     quoteAuthorName: 'Venerable Geshe Kelsang Gyatso Rinpoche',
+    autoCheckActive:
+      'Auto-check active — your full access will open automatically as soon as admin approves.',
+    qrAccessTitle: 'Access QR Code',
+    qrAlreadyRegistered: 'Already registered — back to sign in',
   },
   ca: {
     hello: 'Hola,',
@@ -440,6 +452,10 @@ export const TRANSLATIONS = {
     quoteText: '“El propòsit de la meditació és pacificar i calmar la ment”',
     quoteAuthorPrefix: 'Pel mestre de meditació budista',
     quoteAuthorName: 'Venerable Gueshe Kelsang Gyatso Rimpoché',
+    autoCheckActive:
+      'Verificació automàtica activa — el teu accés total s’obrirà automàticament quan l’administració t’aprovi.',
+    qrAccessTitle: 'Codi QR d’Accés',
+    qrAlreadyRegistered: 'Ja tinc registre — torna per entrar',
   },
 } as const satisfies Record<LangCode, Record<string, string>>;
 

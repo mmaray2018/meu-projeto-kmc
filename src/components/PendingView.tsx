@@ -70,7 +70,11 @@ export const PendingView: React.FC<PendingViewProps> = ({
           </div>
         )}
 
-        <div className="mt-5 space-y-2.5">
+        <p className="mt-4 text-xs leading-relaxed font-medium text-[#3E7480]">
+          {t('autoCheckActive')}
+        </p>
+
+        <div className="mt-4 space-y-2.5">
           <button
             type="button"
             disabled={checking}

@@ -32,6 +32,7 @@ import {
   Plus,
   Trash2,
   RotateCw,
+  QrCode,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -83,6 +84,7 @@ import {
   getTaskVisual,
 } from '../utils/taskVisuals';
 import { FlagIcon } from './FlagIcon';
+import { VolunteerQrModal } from './VolunteerQrModal';
 import { AdminAiTab } from './admin/AdminAiTab';
 import { AdminProgramaTab } from './admin/AdminProgramaTab';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
@@ -231,6 +233,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [customWaPhone, setCustomWaPhone] = useState('');
   const [waMode, setWaMode] = useState<WhatsAppOpenMode>(() => getWhatsAppOpenMode());
   const [waTick, setWaTick] = useState(0);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [qrInitialVolId, setQrInitialVolId] = useState('');
+
+  const openVolunteerQr = (volIdToFocus = '') => {
+    setQrInitialVolId(volIdToFocus);
+    setQrModalOpen(true);
+  };
 
   const stripUiEmoji = (text: string) =>
     text
@@ -1641,6 +1650,22 @@ export const AdminView: React.FC<AdminViewProps> = ({
               className="w-full rounded-lg border border-white/15 bg-black/25 px-2.5 py-1.5 font-mono text-[11px] text-white/90"
             />
           )}
+          <button
+            type="button"
+            onClick={() => openVolunteerQr('')}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[#FAB80E] transition-colors hover:bg-white/10"
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            <span>
+              {lang === 'es'
+                ? 'QR Code Voluntario'
+                : lang === 'en'
+                ? 'Volunteer QR Code'
+                : lang === 'ca'
+                ? 'QR Code Voluntari'
+                : 'QR Code Voluntário'}
+            </span>
+          </button>
           <a
             href={waSidebarVolLinkUrl}
             target={getWhatsAppLinkTarget(waSidebarVolLinkUrl)}
@@ -2657,16 +2682,26 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           {filteredVolunteers.length}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => menuGo('historico')}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-white"
-                      >
-                        <Archive className="h-3.5 w-3.5 text-[#3E7480]" />
-                        <span>
-                          {tr('histShortcutBtn')} ({volunteerHistory.length})
-                        </span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openVolunteerQr('')}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 py-1.5 text-xs font-semibold text-[#3E7480] transition-colors hover:bg-[#dcecef]"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          <span>QR Code</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => menuGo('historico')}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC] hover:bg-white"
+                        >
+                          <Archive className="h-3.5 w-3.5 text-[#3E7480]" />
+                          <span>
+                            {tr('histShortcutBtn')} ({volunteerHistory.length})
+                          </span>
+                        </button>
+                      </div>
                     </div>
 
                     {volStatus && (
@@ -2810,6 +2845,23 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   <span>WhatsApp</span>
                                 </a>
                               )}
+                              <button
+                                type="button"
+                                onClick={() => openVolunteerQr(String(v.id))}
+                                title={
+                                  lang === 'es'
+                                    ? 'QR directo del voluntario'
+                                    : lang === 'en'
+                                    ? 'Direct volunteer QR'
+                                    : lang === 'ca'
+                                    ? 'QR directe del voluntari'
+                                    : 'QR direto do voluntário'
+                                }
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2 text-xs font-medium text-[#3E7480] hover:border-[#BBD6DC]"
+                              >
+                                <QrCode className="h-3 w-3" />
+                                <span>QR</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => startEditVolunteer(v)}
@@ -5199,6 +5251,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
           <span>{tr('mobMore')}</span>
         </button>
       </nav>
+
+      <VolunteerQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        lang={lang}
+        volunteers={volunteers}
+        initialVolunteerId={qrInitialVolId}
+      />
     </div>
   );
 };

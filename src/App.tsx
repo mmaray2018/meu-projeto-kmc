@@ -61,7 +61,11 @@ function detectModeFromLocation(): AppMode {
     path.startsWith('/voluntario/') ||
     search.get('vol') === '1' ||
     search.get('mode') === 'voluntario' ||
-    hash === '#voluntario'
+    search.get('qr') === '1' ||
+    search.get('cadastro') === '1' ||
+    Boolean(search.get('vid') || search.get('volid')) ||
+    hash === '#voluntario' ||
+    hash === '#cadastro'
   ) {
     return 'volunteer';
   }
@@ -82,6 +86,23 @@ function hasForceVolunteerEntryParam(): boolean {
   );
 }
 
+function hasQrOnboardingParam(): boolean {
+  if (typeof window === 'undefined') return false;
+  const search = new URLSearchParams(window.location.search);
+  const hash = window.location.hash.toLowerCase();
+  return (
+    search.get('qr') === '1' ||
+    search.get('cadastro') === '1' ||
+    hash === '#cadastro'
+  );
+}
+
+function getQrVolunteerIdParam(): string {
+  if (typeof window === 'undefined') return '';
+  const search = new URLSearchParams(window.location.search);
+  return (search.get('vid') || search.get('volid') || '').trim();
+}
+
 type ActiveTab = 'inicio' | 'tarefas' | 'horarios' | 'mensagens';
 
 const LANG_OPTIONS: { code: LangCode; name: string }[] = [
@@ -99,6 +120,11 @@ export default function App() {
   });
 
   const forceEntryOnBoot = useMemo(() => hasForceVolunteerEntryParam(), []);
+  const qrOnboardingOnBoot = useMemo(() => hasQrOnboardingParam(), []);
+  const [qrVolunteerIdParam, setQrVolunteerIdParam] = useState<string>(() =>
+    getQrVolunteerIdParam()
+  );
+  const [qrSignupDefault, setQrSignupDefault] = useState<boolean>(() => qrOnboardingOnBoot);
 
   const [volId, setVolId] = useState<string>(() => {
     if (forceEntryOnBoot) {
@@ -458,7 +484,13 @@ export default function App() {
       let effectiveVolunteer = resolvedVol;
       const currentPendId = lsGet('kmc_vol_pendente_id');
       if (currentPendId && vRes.status === 'fulfilled') {
-        const match = v.find((item) => String(item.id) === String(currentPendId));
+        const match = currentPendId.startsWith('nome:')
+          ? v.find(
+              (item) =>
+                normalizeText(item.nome || item.name) ===
+                normalizeText(currentPendId.slice(5))
+            )
+          : v.find((item) => String(item.id) === String(currentPendId));
         if (match && !isPendenteVol(match)) {
           lsRemove('kmc_vol_pendente_id');
           lsRemove('kmc_vol_pendente_nome');
@@ -564,18 +596,60 @@ export default function App() {
   }, [loadAll]);
 
   useEffect(() => {
-    if (forceEntryOnBoot && typeof window !== 'undefined') {
+    if ((forceEntryOnBoot || qrOnboardingOnBoot) && typeof window !== 'undefined') {
       try {
-        window.history.replaceState({}, '', window.location.pathname || '/voluntario');
+        window.history.replaceState({}, '', '/voluntario');
       } catch {
         // Ignore history errors
       }
     }
-  }, [forceEntryOnBoot]);
+  }, [forceEntryOnBoot, qrOnboardingOnBoot]);
+
+  useEffect(() => {
+    if (!qrVolunteerIdParam || volunteers.length === 0) return;
+    const match = volunteers.find((item) => String(item.id) === String(qrVolunteerIdParam));
+    setQrVolunteerIdParam('');
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.replaceState({}, '', '/voluntario');
+      } catch {
+        // Ignore history errors
+      }
+    }
+    if (!match) return;
+    const matchId = String(match.id);
+    const matchNome = match.nome || match.name || '';
+    if (isPendenteVol(match)) {
+      lsSet('kmc_vol_pendente_id', matchId);
+      lsSet('kmc_vol_pendente_nome', matchNome);
+      lsSet('kmc_vol_id', matchId);
+      setPendingId(matchId);
+      setPendingNome(matchNome);
+      setVolId(matchId);
+      setVolNome(matchNome);
+    } else {
+      lsRemove('kmc_vol_pendente_id');
+      lsRemove('kmc_vol_pendente_nome');
+      lsSet('kmc_vol_id', matchId);
+      if (matchNome) lsSet('kmc_vol_nome', matchNome);
+      setPendingId('');
+      setPendingNome('');
+      setVolId(matchId);
+      setVolNome(matchNome);
+      setActiveTab('inicio');
+    }
+  }, [qrVolunteerIdParam, volunteers]);
 
   useEffect(() => {
     const onPopState = () => {
       setAppMode(detectModeFromLocation());
+      if (hasQrOnboardingParam()) {
+        setQrSignupDefault(true);
+      }
+      const nextVid = getQrVolunteerIdParam();
+      if (nextVid) {
+        setQrVolunteerIdParam(nextVid);
+      }
       if (hasForceVolunteerEntryParam()) {
         lsRemove('kmc_vol_id');
         lsRemove('kmc_vol_nome');
@@ -1147,6 +1221,8 @@ export default function App() {
           <EntryView
             volunteers={volunteers}
             loading={loading}
+            lang={lang}
+            initialShowSignup={qrSignupDefault}
             t={t}
             onEnterVolunteer={handleEnterVolunteer}
             onEnterPending={handleEnterPending}

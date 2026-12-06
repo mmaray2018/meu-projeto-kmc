@@ -1,16 +1,19 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X } from 'lucide-react';
-import type { Volunteer } from '../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X, QrCode } from 'lucide-react';
+import type { LangCode, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
 import { recordVolunteerHistory } from '../services/volunteerHistory';
 import { lsSet } from '../utils/storage';
 import { normalizeText } from '../utils/volunteerScope';
 import { KMC_LOGO_PATH } from '../constants/programa';
+import { VolunteerQrModal } from './VolunteerQrModal';
 
 interface EntryViewProps {
   volunteers: Volunteer[];
   loading: boolean;
+  lang?: LangCode;
+  initialShowSignup?: boolean;
   t: (key: TranslationKeys) => string;
   onEnterVolunteer: (id: string, nome: string) => void;
   onEnterPending: (id: string, nome: string) => void;
@@ -20,6 +23,8 @@ interface EntryViewProps {
 export const EntryView: React.FC<EntryViewProps> = ({
   volunteers,
   loading,
+  lang = 'pt',
+  initialShowSignup = false,
   t,
   onEnterVolunteer,
   onEnterPending,
@@ -34,7 +39,14 @@ export const EntryView: React.FC<EntryViewProps> = ({
   const [typedName, setTypedName] = useState('');
   const [entryError, setEntryError] = useState('');
 
-  const [showSignup, setShowSignup] = useState(false);
+  const [showSignup, setShowSignup] = useState(Boolean(initialShowSignup));
+  const [qrOpen, setQrOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialShowSignup) {
+      setShowSignup(true);
+    }
+  }, [initialShowSignup]);
   const [cadNome, setCadNome] = useState('');
   const [cadEmail, setCadEmail] = useState('');
   const [cadTel, setCadTel] = useState('');
@@ -303,26 +315,39 @@ export const EntryView: React.FC<EntryViewProps> = ({
             <div className="h-px flex-1 bg-[#E6DDD6]" />
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setShowSignup((prev) => !prev);
-              setCadStatus(null);
-            }}
-            className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/70 px-5 py-2.5 text-sm font-semibold text-[#1E2E2E] transition-all hover:border-[#BBD6DC] hover:bg-white"
-          >
-            {showSignup ? (
-              <>
-                <X className="h-4 w-4 shrink-0" />
-                <span>{t('cancelarCadastro')}</span>
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-4 w-4 shrink-0 text-[#3E7480]" />
-                <span>{t('souNovoBtn')}</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowSignup((prev) => !prev);
+                setCadStatus(null);
+              }}
+              className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/70 px-5 py-2.5 text-sm font-semibold text-[#1E2E2E] transition-all hover:border-[#BBD6DC] hover:bg-white"
+            >
+              {showSignup ? (
+                <>
+                  <X className="h-4 w-4 shrink-0" />
+                  <span>{t('cancelarCadastro')}</span>
+                </>
+              ) : (
+                <>
+                  <UserPlus className="h-4 w-4 shrink-0 text-[#3E7480]" />
+                  <span>{t('souNovoBtn')}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQrOpen(true)}
+              title={t('qrAccessTitle')}
+              aria-label={t('qrAccessTitle')}
+              className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-4 py-2.5 text-xs font-semibold text-[#1E2E2E] transition-all hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+            >
+              <QrCode className="h-4 w-4 text-[#3E7480]" />
+              <span>QR Code</span>
+            </button>
+          </div>
 
           {/* Expanded New Volunteer Sign-up Form */}
           {showSignup && (
@@ -330,9 +355,18 @@ export const EntryView: React.FC<EntryViewProps> = ({
               onSubmit={handleSignup}
               className="mt-5 space-y-4 border-t border-[#E6DDD6] pt-5"
             >
-              <div>
-                <h2 className="text-lg font-bold text-[#1E2E2E]">{t('cadastroTitle')}</h2>
-                <p className="mt-1 text-xs leading-relaxed text-[#5A6E71]">{t('cadastroDesc')}</p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-bold text-[#1E2E2E]">{t('cadastroTitle')}</h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5A6E71]">{t('cadastroDesc')}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSignup(false)}
+                  className="cursor-pointer text-xs font-semibold text-[#3E7480] hover:underline"
+                >
+                  {t('qrAlreadyRegistered')}
+                </button>
               </div>
 
               <div>
@@ -505,6 +539,12 @@ export const EntryView: React.FC<EntryViewProps> = ({
           )}
         </div>
       </section>
+
+      <VolunteerQrModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        lang={lang}
+      />
     </div>
   );
 };

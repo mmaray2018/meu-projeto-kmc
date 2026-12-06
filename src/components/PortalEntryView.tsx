@@ -7,6 +7,7 @@ import {
   Check,
   Users,
   MessageCircle,
+  QrCode,
 } from 'lucide-react';
 import type { LangCode } from '../types';
 import { KMC_LOGO_PATH } from '../constants/programa';
@@ -14,6 +15,7 @@ import { TRANSLATIONS } from '../i18n/translations';
 import { copyTextToClipboard } from '../utils/clipboard';
 import { buildVolunteerLinkShareUrl } from '../utils/whatsapp';
 import { FlagIcon } from './FlagIcon';
+import { VolunteerQrModal } from './VolunteerQrModal';
 
 interface PortalEntryViewProps {
   lang: LangCode;
@@ -139,6 +141,7 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [showManualLink, setShowManualLink] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const txt = PORTAL_TEXT[lang] || PORTAL_TEXT.pt;
   const volLinkUrl =
     typeof window !== 'undefined'
@@ -299,6 +302,14 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
                     </>
                   )}
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setQrOpen(true)}
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[#BBD6DC] bg-[#EBF4F6] px-2.5 text-xs font-semibold whitespace-nowrap text-[#3E7480] transition-colors hover:bg-[#dcecef]"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>QR Code</span>
+                </button>
                 <a
                   href={waVolShareUrl}
                   target="_blank"
@@ -350,6 +361,12 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
           </p>
         </footer>
       </main>
+
+      <VolunteerQrModal
+        open={qrOpen}
+        onClose={() => setQrOpen(false)}
+        lang={lang}
+      />
     </div>
   );
 };
