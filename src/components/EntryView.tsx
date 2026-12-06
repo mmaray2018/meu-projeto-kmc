@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X, QrCode, Loader2 } from 'lucide-react';
 import type { LangCode, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
@@ -16,6 +16,28 @@ function extractVolunteerEmail(v: Volunteer): string {
   const notas = String(v.notas || '');
   const match = notas.match(/email:([^\s|]+)/i);
   return match ? match[1].trim().toLowerCase() : '';
+}
+
+function extractPhoneDigits(value?: string | null): string {
+  return String(value || '').replace(/\D/g, '');
+}
+
+function matchesVolunteerContact(v: Volunteer, contactInput: string): boolean {
+  const clean = contactInput.trim().toLowerCase();
+  if (!clean) return false;
+  if (clean.includes('@')) {
+    const volEmail = extractVolunteerEmail(v);
+    return Boolean(volEmail) && volEmail === clean;
+  }
+  const inputDigits = extractPhoneDigits(clean);
+  if (inputDigits.length < 6) return false;
+  const volPhoneDigits = extractPhoneDigits(v.whatsapp || v.telefone);
+  if (!volPhoneDigits) return false;
+  if (volPhoneDigits === inputDigits) return true;
+  if (Math.min(volPhoneDigits.length, inputDigits.length) >= 8) {
+    return volPhoneDigits.endsWith(inputDigits) || inputDigits.endsWith(volPhoneDigits);
+  }
+  return false;
 }
 
 const GoogleLogoIcon: React.FC = () => (
@@ -66,13 +88,8 @@ export const EntryView: React.FC<EntryViewProps> = ({
   onEnterPending,
   onReload,
 }) => {
-  const approvedVolunteers = useMemo(
-    () => volunteers.filter((v) => !isPendenteVol(v)),
-    [volunteers]
-  );
-
-  const [selectedId, setSelectedId] = useState('');
   const [typedName, setTypedName] = useState('');
+  const [typedContact, setTypedContact] = useState('');
   const [entryError, setEntryError] = useState('');
 
   const [showSignup, setShowSignup] = useState(Boolean(initialShowSignup));
@@ -105,10 +122,11 @@ export const EntryView: React.FC<EntryViewProps> = ({
     e.preventDefault();
     setEntryError('');
 
-    const trimmed = typedName.trim();
+    const trimmedName = typedName.trim();
+    const trimmedContact = typedContact.trim();
 
-    if (!selectedId && !trimmed) {
-      setEntryError(t('chooseNameOrWrite'));
+    if (!trimmedName || !trimmedContact) {
+      setEntryError(t('privateLoginRequired'));
       return;
     }
 
@@ -117,30 +135,35 @@ export const EntryView: React.FC<EntryViewProps> = ({
       return;
     }
 
-    const vCheck = selectedId
-      ? volunteers.find((v) => String(v.id) === String(selectedId))
-      : volunteers.find(
-          (v) => normalizeText(v.nome || v.name) === normalizeText(trimmed)
-        );
+    const nameNorm = normalizeText(trimmedName);
+    const vCheck = volunteers.find(
+      (v) =>
+        normalizeText(v.nome || v.name) === nameNorm &&
+        matchesVolunteerContact(v, trimmedContact)
+    );
 
     if (!vCheck) {
-      setEntryError(t('volunteerNotRegistered'));
-      if (trimmed && !cadNome.trim()) {
-        setCadNome(trimmed);
+      setEntryError(t('privateLoginMismatch'));
+      if (trimmedName && !cadNome.trim()) {
+        setCadNome(trimmedName);
       }
-      setShowSignup(true);
+      if (trimmedContact.includes('@') && !cadEmail.trim()) {
+        setCadEmail(trimmedContact);
+      } else if (extractPhoneDigits(trimmedContact).length >= 6 && !cadTel.trim()) {
+        setCadTel(trimmedContact);
+      }
       setCadStatus(null);
       return;
     }
 
-    const resolvedName = vCheck.nome || vCheck.name || trimmed;
+    const resolvedName = vCheck.nome || vCheck.name || trimmedName;
 
     if (isPendenteVol(vCheck)) {
       onEnterPending(String(vCheck.id), resolvedName);
       return;
     }
 
-    onEnterVolunteer(String(vCheck.id), resolvedName);
+    onEnterVolunteer(String(vCheck.id), resolvedName, vCheck);
   };
 
   const handleFileSelect = (
@@ -372,50 +395,59 @@ export const EntryView: React.FC<EntryViewProps> = ({
         </div>
 
         <div className="p-5 sm:p-7">
+          <button
+            type="button"
+            onClick={handleGoogleContinue}
+            disabled={googleLoading}
+            className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#dadce0] bg-white px-5 py-2.5 text-sm font-semibold text-[#1f1f1f] shadow-xs transition-all hover:border-[#c6c9ce] hover:bg-[#f8f9fa] disabled:cursor-not-allowed disabled:opacity-65"
+          >
+            {googleLoading ? (
+              <Loader2 className="h-4.5 w-4.5 shrink-0 animate-spin text-[#006D79]" />
+            ) : (
+              <GoogleLogoIcon />
+            )}
+            <span>{googleLoading ? t('googleConnecting') : t('googleContinueBtn')}</span>
+          </button>
+
+          <div className="my-5 flex items-center gap-3 text-xs font-medium text-[#5A6E71]">
+            <div className="h-px flex-1 bg-[#E6DDD6]" />
+            <span>{t('ouWord')}</span>
+            <div className="h-px flex-1 bg-[#E6DDD6]" />
+          </div>
+
           <form onSubmit={handleEnter} className="space-y-4">
             <div>
-              <label htmlFor="volSelect" className="mb-1.5 block text-sm font-semibold text-[#1E2E2E]">
-                {t('selectName')}
-              </label>
-              <select
-                id="volSelect"
-                value={selectedId}
-                onChange={(e) => {
-                  setSelectedId(e.target.value);
-                  if (e.target.value) setTypedName('');
-                  setEntryError('');
-                }}
-                className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] transition-all focus:border-[#006D79] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006D79]/15"
-              >
-                <option value="">
-                  {loading
-                    ? t('loadingOption')
-                    : approvedVolunteers.length > 0
-                    ? t('chooseOption')
-                    : t('noVolYet')}
-                </option>
-                {approvedVolunteers.map((v) => (
-                  <option key={String(v.id)} value={String(v.id)}>
-                    {v.nome || v.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
               <label htmlFor="volNomeInput" className="mb-1.5 block text-sm font-semibold text-[#1E2E2E]">
-                {t('orWriteName')}
+                {t('fullNameLabel')}
               </label>
               <input
                 id="volNomeInput"
                 type="text"
+                autoComplete="name"
                 value={typedName}
                 onChange={(e) => {
                   setTypedName(e.target.value);
-                  if (e.target.value.trim()) setSelectedId('');
                   setEntryError('');
                 }}
                 placeholder={t('namePlaceholder')}
+                className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 transition-all focus:border-[#006D79] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006D79]/15"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="volContactInput" className="mb-1.5 block text-sm font-semibold text-[#1E2E2E]">
+                {t('contactLoginLabel')}
+              </label>
+              <input
+                id="volContactInput"
+                type="text"
+                autoComplete="email"
+                value={typedContact}
+                onChange={(e) => {
+                  setTypedContact(e.target.value);
+                  setEntryError('');
+                }}
+                placeholder={t('contactLoginPlaceholder')}
                 className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 transition-all focus:border-[#006D79] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#006D79]/15"
               />
             </div>
@@ -439,26 +471,12 @@ export const EntryView: React.FC<EntryViewProps> = ({
             </button>
           </form>
 
-          {/* Divider & Quick Options (Google / Sign up / QR) */}
+          {/* Divider & New Volunteer CTA */}
           <div className="my-5 flex items-center gap-3 text-xs font-medium text-[#5A6E71]">
             <div className="h-px flex-1 bg-[#E6DDD6]" />
             <span>{t('ouWord')}</span>
             <div className="h-px flex-1 bg-[#E6DDD6]" />
           </div>
-
-          <button
-            type="button"
-            onClick={handleGoogleContinue}
-            disabled={googleLoading}
-            className="mb-3 flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#dadce0] bg-white px-5 py-2.5 text-sm font-semibold text-[#1f1f1f] shadow-xs transition-all hover:border-[#c6c9ce] hover:bg-[#f8f9fa] disabled:cursor-not-allowed disabled:opacity-65"
-          >
-            {googleLoading ? (
-              <Loader2 className="h-4.5 w-4.5 shrink-0 animate-spin text-[#006D79]" />
-            ) : (
-              <GoogleLogoIcon />
-            )}
-            <span>{googleLoading ? t('googleConnecting') : t('googleContinueBtn')}</span>
-          </button>
 
           <div className="flex flex-wrap gap-2">
             <button
