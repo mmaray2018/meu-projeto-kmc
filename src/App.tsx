@@ -129,11 +129,21 @@ export default function App() {
       lsRemove('kmc_vol_id');
       return '';
     }
-    return lsGet('kmc_vol_id') || '';
+    const saved = lsGet('kmc_vol_id') || '';
+    if (saved.startsWith('nome:')) {
+      lsRemove('kmc_vol_id');
+      lsRemove('kmc_vol_nome');
+      return '';
+    }
+    return saved;
   });
   const [volNome, setVolNome] = useState<string>(() => {
     if (forceEntryOnBoot) {
       lsRemove('kmc_vol_nome');
+      return '';
+    }
+    const savedId = lsGet('kmc_vol_id') || '';
+    if (!savedId || savedId.startsWith('nome:')) {
       return '';
     }
     return lsGet('kmc_vol_nome') || '';
@@ -426,10 +436,7 @@ export default function App() {
       let resolvedVol: Volunteer | null = activeScopeRef.current.volunteer;
       if (currentVolId && vRes.status === 'fulfilled') {
         if (currentVolId.startsWith('nome:')) {
-          const n = normalizeText(currentVolId.slice(5));
-          resolvedVol =
-            v.find((x) => normalizeText(x.nome || x.name) === n) ||
-            ({ id: currentVolId, nome: currentVolId.slice(5), funcao: 'Voluntário' } as Volunteer);
+          resolvedVol = null;
         } else {
           resolvedVol = v.find((x) => String(x.id) === String(currentVolId)) || null;
         }
@@ -646,13 +653,14 @@ export default function App() {
     const matchId = String(match.id);
     const matchNome = match.nome || match.name || '';
     if (isPendenteVol(match)) {
+      lsRemove('kmc_vol_id');
+      lsRemove('kmc_vol_nome');
       lsSet('kmc_vol_pendente_id', matchId);
       lsSet('kmc_vol_pendente_nome', matchNome);
-      lsSet('kmc_vol_id', matchId);
       setPendingId(matchId);
       setPendingNome(matchNome);
-      setVolId(matchId);
-      setVolNome(matchNome);
+      setVolId('');
+      setVolNome('');
     } else {
       lsRemove('kmc_vol_pendente_id');
       lsRemove('kmc_vol_pendente_nome');
@@ -705,14 +713,7 @@ export default function App() {
   }, []);
 
   const activeVolunteer = useMemo<Volunteer | null>(() => {
-    if (!volId) return null;
-    if (volId.startsWith('nome:')) {
-      const n = normalizeText(volId.slice(5));
-      const real = volunteers.find(
-        (x) => normalizeText(x.nome || x.name) === n
-      );
-      return real || { id: volId, nome: volId.slice(5), funcao: 'Voluntário' };
-    }
+    if (!volId || volId.startsWith('nome:')) return null;
     return volunteers.find((x) => String(x.id) === String(volId)) || null;
   }, [volId, volunteers]);
 
@@ -728,7 +729,12 @@ export default function App() {
     return false;
   }, [pendingId, volId, volunteers]);
 
-  const isDashboardVisible = Boolean(volId) && !isPendingScreen;
+  const isDashboardVisible =
+    Boolean(volId) &&
+    !volId.startsWith('nome:') &&
+    !isPendingScreen &&
+    Boolean(activeVolunteer) &&
+    !isPendenteVol(activeVolunteer);
 
   activeScopeRef.current = {
     volId,
@@ -738,13 +744,21 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (volId.startsWith('nome:')) {
+      lsRemove('kmc_vol_id');
+      lsRemove('kmc_vol_nome');
+      setVolId('');
+      setVolNome('');
+      setUnreadCount(0);
+      setNewMessageBanner(null);
+      return;
+    }
     if (
       !loading &&
       !isOffline &&
       !usingCachedData &&
       volunteers.length > 0 &&
       volId &&
-      !volId.startsWith('nome:') &&
       !pendingId &&
       !activeVolunteer
     ) {
@@ -764,47 +778,54 @@ export default function App() {
   }, [messages]);
 
   const handleEnterVolunteer = (id: string, nome: string) => {
+    if (!id || id.startsWith('nome:')) return;
+    const targetVol = volunteers.find((x) => String(x.id) === String(id)) || null;
+    if (!targetVol) return;
+    if (isPendenteVol(targetVol)) {
+      handleEnterPending(String(targetVol.id), targetVol.nome || targetVol.name || nome);
+      return;
+    }
+
+    const verifiedId = String(targetVol.id);
+    const verifiedName = targetVol.nome || targetVol.name || nome;
+
     lsRemove('kmc_vol_pendente_id');
     lsRemove('kmc_vol_pendente_nome');
-    lsSet('kmc_vol_id', id);
-    if (nome) lsSet('kmc_vol_nome', nome);
+    lsSet('kmc_vol_id', verifiedId);
+    if (verifiedName) lsSet('kmc_vol_nome', verifiedName);
     setPendingId('');
     setPendingNome('');
-    setVolId(id);
-    setVolNome(nome);
+    setVolId(verifiedId);
+    setVolNome(verifiedName);
     setActiveTab('inicio');
     resetVolunteerNotifications();
     if (isOffline || usingCachedData) {
-      void hydrateFromOfflineCache(id, nome);
+      void hydrateFromOfflineCache(verifiedId, verifiedName);
     } else {
-      const targetVol =
-        volunteers.find((x) => String(x.id) === String(id)) ||
-        (id.startsWith('nome:') ? { id, nome, funcao: 'Voluntário' } : null);
-      if (targetVol) {
-        void saveVolunteerOfflineSnapshot({
-          volId: id,
-          volNome: nome,
-          volunteer: targetVol,
-          tasks,
-          horarios,
-          messages,
-          conteudos,
-        }).then((savedIso) => {
-          if (savedIso) setCachedAt(savedIso);
-        });
-      }
+      void saveVolunteerOfflineSnapshot({
+        volId: verifiedId,
+        volNome: verifiedName,
+        volunteer: targetVol,
+        tasks,
+        horarios,
+        messages,
+        conteudos,
+      }).then((savedIso) => {
+        if (savedIso) setCachedAt(savedIso);
+      });
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleEnterPending = (id: string, nome: string) => {
+    lsRemove('kmc_vol_id');
+    lsRemove('kmc_vol_nome');
     lsSet('kmc_vol_pendente_id', id);
     lsSet('kmc_vol_pendente_nome', nome);
-    lsSet('kmc_vol_id', id);
     setPendingId(id);
     setPendingNome(nome);
-    setVolId(id);
-    setVolNome(nome);
+    setVolId('');
+    setVolNome('');
     resetVolunteerNotifications();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1083,7 +1104,7 @@ export default function App() {
 
           {/* Zone 3: Volunteer Switch Action */}
           <div className="flex shrink-0 items-center gap-2">
-            {volId && (
+            {(volId || isPendingScreen) && (
               <button
                 type="button"
                 onClick={handleSwitchVolunteer}
@@ -1246,7 +1267,7 @@ export default function App() {
         )}
 
         {/* Route States: Entry vs Pending vs Dashboard */}
-        {!volId && !isPendingScreen && (
+        {(!volId || (!loading && !activeVolunteer)) && !isPendingScreen && (
           <EntryView
             volunteers={volunteers}
             loading={loading}
@@ -1257,6 +1278,13 @@ export default function App() {
             onEnterPending={handleEnterPending}
             onReload={loadAll}
           />
+        )}
+
+        {Boolean(volId) && loading && !activeVolunteer && !isPendingScreen && (
+          <div className="mx-auto flex w-full max-w-md items-center justify-center rounded-2xl border border-[#E6DDD6] bg-white/90 px-5 py-8 text-sm font-medium text-[#5A6E71]">
+            <RefreshCw className="mr-2.5 h-4 w-4 animate-spin text-[#006D79]" />
+            <span>{t('loadingData')}</span>
+          </div>
         )}
 
         {isPendingScreen && (

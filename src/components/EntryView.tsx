@@ -4,7 +4,7 @@ import type { LangCode, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
 import { postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
 import { recordVolunteerHistory } from '../services/volunteerHistory';
-import { lsSet } from '../utils/storage';
+import { lsRemove, lsSet } from '../utils/storage';
 import { normalizeText } from '../utils/volunteerScope';
 import { KMC_LOGO_PATH } from '../constants/programa';
 import { VolunteerQrModal } from './VolunteerQrModal';
@@ -66,45 +66,42 @@ export const EntryView: React.FC<EntryViewProps> = ({
     e.preventDefault();
     setEntryError('');
 
-    let id = selectedId;
-    let nome = '';
     const trimmed = typedName.trim();
 
-    if (id) {
-      const found = volunteers.find((v) => String(v.id) === String(id));
-      nome = found ? found.nome || found.name || '' : '';
-    }
-
-    if (!id && trimmed) {
-      const trimmedNorm = normalizeText(trimmed);
-      const found = volunteers.find(
-        (v) => normalizeText(v.nome || v.name) === trimmedNorm
-      );
-      if (found) {
-        id = String(found.id);
-        nome = found.nome || found.name || '';
-      } else {
-        id = `nome:${trimmed}`;
-        nome = trimmed;
-      }
-    }
-
-    if (!id) {
+    if (!selectedId && !trimmed) {
       setEntryError(t('chooseNameOrWrite'));
       return;
     }
 
-    const nomeNorm = normalizeText(nome);
-    const vCheck =
-      volunteers.find((v) => String(v.id) === String(id)) ||
-      volunteers.find((v) => normalizeText(v.nome || v.name) === nomeNorm);
-
-    if (vCheck && isPendenteVol(vCheck)) {
-      onEnterPending(String(vCheck.id), vCheck.nome || vCheck.name || nome);
+    if (loading && volunteers.length === 0) {
+      setEntryError(t('loadingData'));
       return;
     }
 
-    onEnterVolunteer(id, nome);
+    const vCheck = selectedId
+      ? volunteers.find((v) => String(v.id) === String(selectedId))
+      : volunteers.find(
+          (v) => normalizeText(v.nome || v.name) === normalizeText(trimmed)
+        );
+
+    if (!vCheck) {
+      setEntryError(t('volunteerNotRegistered'));
+      if (trimmed && !cadNome.trim()) {
+        setCadNome(trimmed);
+      }
+      setShowSignup(true);
+      setCadStatus(null);
+      return;
+    }
+
+    const resolvedName = vCheck.nome || vCheck.name || trimmed;
+
+    if (isPendenteVol(vCheck)) {
+      onEnterPending(String(vCheck.id), resolvedName);
+      return;
+    }
+
+    onEnterVolunteer(String(vCheck.id), resolvedName);
   };
 
   const handleFileSelect = (
@@ -197,9 +194,10 @@ export const EntryView: React.FC<EntryViewProps> = ({
         }
       ).catch(() => {});
 
+      lsRemove('kmc_vol_id');
+      lsRemove('kmc_vol_nome');
       lsSet('kmc_vol_pendente_id', id);
       lsSet('kmc_vol_pendente_nome', nome);
-      lsSet('kmc_vol_id', id);
 
       setCadStatus({ type: 'ok', text: t('cadastroEnviado') });
       await onReload();

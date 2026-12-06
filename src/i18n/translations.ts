@@ -29,7 +29,9 @@ export const TRANSLATIONS = {
     loadingData: 'Carregando seus dados...',
     chooseNameOrWrite: 'Escolha seu nome na lista ou digite-o abaixo.',
     chooseOption: '-- Escolher --',
-    noVolYet: '-- Nenhum voluntário cadastrado ainda — digite seu nome --',
+    noVolYet: '-- Nenhum voluntário aprovado ainda — faça seu cadastro abaixo --',
+    volunteerNotRegistered:
+      'Nome não encontrado. Faça primeiro o seu cadastro abaixo ("SOU NOVO — FAZER CADASTRO") e aguarde a aprovação da administração.',
     loadingOption: '-- Carregando... --',
     daysLeft: 'Dias restantes',
     tasksWord: 'tarefas',
@@ -143,7 +145,9 @@ export const TRANSLATIONS = {
     loadingData: 'Cargando tus datos...',
     chooseNameOrWrite: 'Elige tu nombre de la lista o escríbelo abajo.',
     chooseOption: '-- Elegir --',
-    noVolYet: '-- Aún no hay voluntarios — escribe tu nombre --',
+    noVolYet: '-- Aún no hay voluntarios aprobados — regístrate abajo --',
+    volunteerNotRegistered:
+      'Nombre no encontrado. Primero completa tu registro abajo ("SOY NUEVO — REGISTRARME") y espera la aprobación de administración.',
     loadingOption: '-- Cargando... --',
     daysLeft: 'Días restantes',
     tasksWord: 'tareas',
@@ -257,7 +261,9 @@ export const TRANSLATIONS = {
     loadingData: 'Loading your data...',
     chooseNameOrWrite: 'Choose your name from the list or type it below.',
     chooseOption: '-- Choose --',
-    noVolYet: '-- No volunteers yet — enter your name --',
+    noVolYet: '-- No approved volunteers yet — sign up below --',
+    volunteerNotRegistered:
+      'Name not found. Please complete sign-up below ("NEW VOLUNTEER — SIGN UP") first and wait for admin approval.',
     loadingOption: '-- Loading... --',
     daysLeft: 'Days remaining',
     tasksWord: 'tasks',
@@ -371,7 +377,9 @@ export const TRANSLATIONS = {
     loadingData: 'Carregant les dades...',
     chooseNameOrWrite: 'Tria el teu nom de la llista o escriu-lo a sota.',
     chooseOption: '-- Tria --',
-    noVolYet: '-- Encara no hi ha voluntaris — escriu el teu nom --',
+    noVolYet: '-- Encara no hi ha voluntaris aprovats — registra’t a sota --',
+    volunteerNotRegistered:
+      'Nom no trobat. Primer completa el registre a sota ("SÓC NOU — REGISTRA’M") i espera l’aprovació de l’administració.',
     loadingOption: '-- Carregant... --',
     daysLeft: 'Dies restants',
     tasksWord: 'tasques',
