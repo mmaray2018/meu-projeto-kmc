@@ -2076,38 +2076,66 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {/* Expanded Drawer: Pending Approvals */}
                     {expandedAlertSection === 'approvals' && pendingVolunteers.length > 0 && (
                       <div className="divide-y divide-[#E6DDD6]/75 border-t border-[#E6DDD6]/80">
-                        {pendingVolunteers.slice(0, 6).map((v) => (
-                          <div
-                            key={String(v.id)}
-                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <span className="font-semibold text-[#1E2E2E]">
-                                {v.nome || v.name || '—'}
-                              </span>
-                              <span className="ml-2 text-[#5A6E71]">
-                                {trRole(v.funcao)}
-                                {v.telefone ? ` · ${v.telefone}` : ''}
-                              </span>
+                        {pendingVolunteers.slice(0, 6).map((v) => {
+                          const pendingTel = v.telefone || v.whatsapp || '';
+                          const pendingNome = v.nome || v.name || '—';
+                          const pendingWaUrl = pendingTel
+                            ? buildWhatsAppUrl(
+                                pendingTel,
+                                hasContactedWhatsApp(pendingTel)
+                                  ? undefined
+                                  : `${tr('waHello')} ${pendingNome}!`,
+                                waMode
+                              )
+                            : '';
+                          return (
+                            <div
+                              key={String(v.id)}
+                              className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <span className="font-semibold text-[#1E2E2E]">
+                                  {pendingNome}
+                                </span>
+                                <span className="ml-2 text-[#5A6E71]">
+                                  {trRole(v.funcao)}
+                                  {pendingTel ? ` · ${pendingTel}` : ''}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {pendingWaUrl && (
+                                  <a
+                                    href={pendingWaUrl}
+                                    target={getWhatsAppLinkTarget(pendingWaUrl)}
+                                    rel="noopener noreferrer"
+                                    onClick={() => {
+                                      markWhatsAppContacted(pendingTel);
+                                      setWaTick((n) => n + 1);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                  >
+                                    <MessageCircle className="h-3 w-3 text-emerald-600" />
+                                    <span>WhatsApp</span>
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApproveVolunteer(v)}
+                                  className="cursor-pointer rounded-xl bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                                >
+                                  {tr('approveBtn')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => menuGo('voluntarios')}
+                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                >
+                                  {tr('manageInVols')}
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => void handleApproveVolunteer(v)}
-                                className="cursor-pointer rounded-xl bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                              >
-                                {tr('approveBtn')}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => menuGo('voluntarios')}
-                                className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
-                              >
-                                {tr('manageInVols')}
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
 
@@ -2591,6 +2619,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     {pendingVolunteers.map((v) => {
                       const nome = v.nome || v.name || '—';
                       const tel = v.telefone || v.whatsapp || '';
+                      const pendingWaUrl = tel
+                        ? buildWhatsAppUrl(
+                            tel,
+                            hasContactedWhatsApp(tel)
+                              ? undefined
+                              : `${tr('waHello')} ${nome}!`,
+                            waMode
+                          )
+                        : '';
                       const fotoPerfil =
                         extrairFoto(v.notas, 'foto_perfil') || extrairFoto(v.notas, 'foto');
                       const fotoDoc =
@@ -2609,6 +2646,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               </div>
                             </div>
                             <div className="flex flex-wrap gap-1.5">
+                              {pendingWaUrl && (
+                                <a
+                                  href={pendingWaUrl}
+                                  target={getWhatsAppLinkTarget(pendingWaUrl)}
+                                  rel="noopener noreferrer"
+                                  onClick={() => {
+                                    markWhatsAppContacted(tel);
+                                    setWaTick((n) => n + 1);
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span>WhatsApp</span>
+                                </a>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => void handleApproveVolunteer(v)}
