@@ -119,24 +119,28 @@ export const WeeklyProgramme: React.FC<WeeklyProgrammeProps> = ({
   return (
     <section
       id="section-programa"
-      className="kmc-glass rounded-2xl p-4 sm:p-5"
+      className="kmc-glass rounded-2xl border-[#528e9b]/35 border-t-[3px] border-t-[#528e9b] p-4 sm:p-5"
     >
       <div className="mb-4 flex items-center gap-2.5">
-        <Calendar className="h-4.5 w-4.5 shrink-0 text-[#3E7480]" />
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#528e9b]/35 bg-[#528e9b]/12 text-[#528e9b]">
+          <Calendar className="h-4 w-4 shrink-0" />
+        </div>
         <h2 className="text-base font-semibold text-[#1E2E2E]">{t('programaTitle')}</h2>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-[#E6DDD6]">
+      <div className="overflow-x-auto rounded-xl border border-[#528e9b]/30">
         <table className="w-full min-w-[740px] border-collapse text-center text-xs sm:text-[13px]">
           <thead>
             <tr>
               {data.headers.map((h, idx) => (
                 <th
                   key={`${h.dia}-${idx}`}
-                  className="border border-white/20 bg-gradient-to-b from-[#23464E] to-[#3E7480] px-2 py-2.5 font-semibold leading-tight text-white"
+                  className="border border-white/25 bg-[#528e9b] px-2 py-2.5 font-semibold leading-tight text-white"
                 >
-                  <div className="uppercase">{translateDayLabelFallback(h.dia, lang)}</div>
-                  <div className="mt-0.5 font-mono text-[11px] font-medium opacity-85 tabular-nums">
+                  <div className="uppercase drop-shadow-[0_1px_1px_rgba(15,38,43,0.18)]">
+                    {translateDayLabelFallback(h.dia, lang)}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] font-medium text-white/90 tabular-nums">
                     {h.data}
                   </div>
                 </th>

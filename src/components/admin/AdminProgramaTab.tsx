@@ -184,9 +184,9 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
+      <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[#528e9b]/35 border-t-[3px] border-t-[#528e9b] p-4 sm:p-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#528e9b]/35 bg-[#528e9b]/12 text-[#528e9b]">
             <Calendar className="h-4.5 w-4.5" />
           </div>
           <div>
@@ -198,7 +198,7 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#BBD6DC] hover:bg-[#FAF6F0]"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#528e9b]/50 hover:bg-[#FAF6F0]"
           >
             <RotateCcw className="h-3.5 w-3.5 text-[#5A6E71]" />
             <span>{pt.resetBtn}</span>
@@ -207,7 +207,7 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
             type="button"
             disabled={saving}
             onClick={() => void handleSave()}
-            className="kmc-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-60"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#528e9b] px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#437884] disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" />
             <span>{saving ? pt.savingBtn : pt.saveBtn}</span>
@@ -215,20 +215,20 @@ export const AdminProgramaTab: React.FC<AdminProgramaTabProps> = ({
         </div>
       </div>
 
-      <div className="kmc-glass rounded-2xl p-4 sm:p-5">
+      <div className="kmc-glass rounded-2xl border-[#528e9b]/30 p-4 sm:p-5">
         <h3 className="text-sm font-semibold text-[#1E2E2E]">
           {pt.tableTitle.replace(/^📅\s*/u, '')}
         </h3>
         <p className="mt-1 text-xs text-[#5A6E71]">{pt.tableHint}</p>
 
-        <div className="mt-3 overflow-x-auto rounded-xl border border-[#E6DDD6]">
+        <div className="mt-3 overflow-x-auto rounded-xl border border-[#528e9b]/30">
           <table className="w-full min-w-[760px] border-collapse text-center text-xs">
             <thead>
               <tr>
                 {progData.headers.map((h, ci) => (
                   <th
                     key={ci}
-                    className="border border-white/20 bg-gradient-to-b from-[#23464E] to-[#3E7480] px-1.5 py-2 align-top text-white"
+                    className="border border-white/25 bg-[#528e9b] px-1.5 py-2 align-top text-white"
                   >
                     <input
                       type="text"

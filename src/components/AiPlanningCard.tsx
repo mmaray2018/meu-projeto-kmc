@@ -108,7 +108,7 @@ export const AiPlanningSection: React.FC<AiPlanningSectionProps> = ({
           return (
             <article
               key={plan.id}
-              className="kmc-glass kmc-glass-hover rounded-2xl px-5 py-5"
+              className="kmc-glass kmc-glass-hover rounded-2xl border-[#fab80e]/45 border-t-[3px] border-t-[#fab80e] px-5 py-5"
             >
               {/* Exact header matching Admin AI PNG/PDF: cursive blue dayLabel + uppercase magenta name */}
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 px-1">

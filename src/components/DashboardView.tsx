@@ -590,11 +590,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         {(nonAiTasks.length > 0 || !hasAiPlannings) && (
           <section
             id={!hasAiPlannings || nonAiTasks.length > 0 ? 'volMyTasks' : undefined}
-            className="kmc-glass scroll-mt-20 rounded-2xl p-5 sm:p-6"
+            className="kmc-glass scroll-mt-20 rounded-2xl border-[#fab80e]/45 border-t-[3px] border-t-[#fab80e] p-5 sm:p-6"
           >
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#BBD6DC] bg-[#EBF4F6]">
-                <Sparkles className="h-4 w-4 text-[#3E7480]" />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#fab80e]/50 bg-[#fab80e]/15 text-[#B47800]">
+                <Sparkles className="h-4 w-4 text-[#D99B00]" />
               </div>
               <h2 className="text-base font-bold text-[#1E2E2E]">{t('atividadesTitle')}</h2>
             </div>
@@ -659,10 +659,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleToggleTask(tk.id, !feita)}
-                          className={`h-9 shrink-0 cursor-pointer rounded-xl px-3.5 text-xs font-semibold transition-all disabled:opacity-55 ${
+                          className={`h-9 shrink-0 cursor-pointer rounded-xl px-3.5 text-xs font-bold transition-all disabled:opacity-55 ${
                             feita
-                              ? 'border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#BBD6DC] hover:text-[#1E2E2E]'
-                              : 'kmc-btn-primary text-white'
+                              ? 'border border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#fab80e]/60 hover:text-[#1E2E2E]'
+                              : 'bg-[#fab80e] text-[#1E2E2E] shadow-xs hover:bg-[#e5a605]'
                           }`}
                         >
                           {isBusy ? t('marking') : feita ? t('reopen') : t('markDone')}
@@ -736,15 +736,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <section
           id="volMyMsgs"
           onClick={unreadCount > 0 ? onSeenMessages : undefined}
-          className="kmc-glass scroll-mt-20 rounded-2xl p-5"
+          className="kmc-glass scroll-mt-20 rounded-2xl border-[#31b9b0]/45 border-t-[3px] border-t-[#31b9b0] p-5"
         >
           <div className="mb-3 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5">
               <div
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
                   unreadCount > 0
-                    ? 'border-[#F3D17A] bg-[#FFF8E1] text-[#B47800]'
-                    : 'border-[#BBD6DC] bg-[#EBF4F6] text-[#3E7480]'
+                    ? 'border-[#31b9b0] bg-[#31b9b0] text-[#092927]'
+                    : 'border-[#31b9b0]/40 bg-[#31b9b0]/14 text-[#167E77]'
                 }`}
               >
                 {unreadCount > 0 ? (
@@ -756,7 +756,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <h2 className="text-base font-bold text-[#1E2E2E]">{t('mensagensTitle')}</h2>
             </div>
             {unreadCount > 0 && (
-              <span className="font-mono text-xs font-bold text-[#B47800] tabular-nums">
+              <span className="font-mono text-xs font-bold text-[#167E77] tabular-nums">
                 +{unreadCount}
               </span>
             )}

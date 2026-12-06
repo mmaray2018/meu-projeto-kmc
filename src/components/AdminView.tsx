@@ -1593,6 +1593,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
         <nav className="mt-3 flex-1 space-y-0.5 overflow-y-auto pr-0.5">
           {navItems.map((item) => {
             const active = abaAtual === item.tab;
+            const tabColorClass =
+              item.tab === 'atividades'
+                ? 'text-[#fab80e]'
+                : item.tab === 'tarefas-semanais'
+                ? 'text-[#528e9b]'
+                : item.tab === 'mensagens'
+                ? 'text-[#31b9b0]'
+                : active
+                ? 'text-[#FAB80E]'
+                : 'text-white/50';
             return (
               <button
                 key={item.tab}
@@ -1605,7 +1615,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className={active ? 'text-[#FAB80E]' : 'text-white/50'}>{item.icon}</span>
+                  <span className={tabColorClass}>{item.icon}</span>
                   <span className="truncate">{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
@@ -2298,7 +2308,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
 
                 {/* 4. Unified Tabbed Activity Workspace (ONE view open at a time) */}
-                <section className="kmc-glass overflow-hidden rounded-2xl">
+                <section className="kmc-glass overflow-hidden rounded-2xl border-[#fab80e]/40 border-t-[3px] border-t-[#fab80e]">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6DDD6]/80 px-4 py-3">
                     <div
                       role="tablist"
@@ -3145,7 +3155,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {/* TAB 3: TAREFAS / ATIVIDADES */}
           {abaAtual === 'atividades' && (
             <div className="space-y-5">
-              <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 sm:p-5">
+              <div className="kmc-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[#fab80e]/40 border-t-[3px] border-t-[#fab80e] p-4 sm:p-5">
                 <div>
                   <h2 className="text-base font-semibold text-[#1E2E2E]">
                     {tr('tasksMgmtTitle')}
@@ -3156,30 +3166,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setTaskSubtab('ia')}
-                    className="kmc-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#fab80e] px-3.5 text-xs font-bold text-[#1E2E2E] shadow-xs transition-colors hover:bg-[#e5a605]"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-[#FAB80E]" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#1E2E2E]" />
                     <span>{tr('createWithAi')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setTaskSubtab('biblio')}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#fab80e]/60"
                   >
                     <span>{tr('libraryBtn')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={openNewTask}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#BBD6DC]"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#fab80e]/50 bg-[#fab80e]/15 px-3 text-xs font-semibold text-[#7A5600] hover:bg-[#fab80e]/25"
                   >
-                    <Plus className="h-3.5 w-3.5 text-[#3E7480]" />
+                    <Plus className="h-3.5 w-3.5 text-[#B47800]" />
                     <span>{tr('newTaskBtn')}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="kmc-glass rounded-2xl">
+              <div className="kmc-glass rounded-2xl border-[#fab80e]/35">
                 <div className="flex flex-wrap items-center gap-1 border-b border-[#E6DDD6]/80 px-4 pt-2 sm:px-5">
                   {(
                     [
@@ -3197,7 +3207,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         onClick={() => setTaskSubtab(sub.id)}
                         className={`relative cursor-pointer border-b-2 px-3 py-2.5 text-xs transition-colors ${
                           active
-                            ? 'border-[#3E7480] font-semibold text-[#3E7480]'
+                            ? 'border-[#fab80e] font-bold text-[#8A6100]'
                             : 'border-transparent font-medium text-[#5A6E71] hover:text-[#1E2E2E]'
                         }`}
                       >
@@ -4153,20 +4163,25 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {/* TAB 6: MENSAGENS */}
           {abaAtual === 'mensagens' && (
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
-              <div className="kmc-glass rounded-2xl p-5">
-                <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('sendMsgTitle')}</h2>
+              <div className="kmc-glass rounded-2xl border-[#31b9b0]/40 border-t-[3px] border-t-[#31b9b0] p-5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#31b9b0]/40 bg-[#31b9b0]/14 text-[#147A73]">
+                    <Bell className="h-4 w-4" />
+                  </div>
+                  <h2 className="text-base font-semibold text-[#1E2E2E]">{tr('sendMsgTitle')}</h2>
+                </div>
 
-                <div className="mt-3 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2.5 text-xs">
+                <div className="mt-3 rounded-xl border border-[#31b9b0]/25 bg-[#F2FCFB]/80 px-3 py-2.5 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-[#1E2E2E]">
                       {tr('webPushLabel')} {pushStats.totalDevices} {tr('activeDevicesSuffix')}
                     </span>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#3E7480]">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-[#147A73]">
                       <input
                         type="checkbox"
                         checked={sendPushEnabled}
                         onChange={(e) => setSendPushEnabled(e.target.checked)}
-                        className="h-4 w-4 accent-[#3E7480]"
+                        className="h-4 w-4 accent-[#31b9b0]"
                       />
                       <span>{tr('notifyBgLabel')}</span>
                     </label>
@@ -4184,7 +4199,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onClick={() => setMsgMode('ind')}
                     className={`cursor-pointer border-b-2 px-3 py-2 text-xs transition-colors ${
                       msgMode === 'ind'
-                        ? 'border-[#3E7480] font-semibold text-[#3E7480]'
+                        ? 'border-[#31b9b0] font-semibold text-[#147A73]'
                         : 'border-transparent font-medium text-[#5A6E71] hover:text-[#1E2E2E]'
                     }`}
                   >
@@ -4195,7 +4210,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                     onClick={() => setMsgMode('grp')}
                     className={`cursor-pointer border-b-2 px-3 py-2 text-xs transition-colors ${
                       msgMode === 'grp'
-                        ? 'border-[#3E7480] font-semibold text-[#3E7480]'
+                        ? 'border-[#31b9b0] font-semibold text-[#147A73]'
                         : 'border-transparent font-medium text-[#5A6E71] hover:text-[#1E2E2E]'
                     }`}
                   >
@@ -4212,7 +4227,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       <select
                         value={msgVolId}
                         onChange={(e) => setMsgVolId(e.target.value)}
-                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="h-9 w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 text-sm text-[#1E2E2E] focus:border-[#31b9b0] focus:bg-white focus:outline-none"
                       >
                         {activeVolunteers.map((v) => (
                           <option key={String(v.id)} value={String(v.id)}>
@@ -4230,12 +4245,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={msgIndText}
                         onChange={(e) => setMsgIndText(e.target.value)}
                         placeholder={tr('writeHerePh')}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#31b9b0] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="kmc-btn-primary flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white"
+                      className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#31b9b0] px-4 text-sm font-bold text-[#092927] shadow-xs transition-colors hover:bg-[#27a39b]"
                     >
                       <Send className="h-4 w-4" />
                       <span>{tr('sendIndBtn')}</span>
@@ -4263,12 +4278,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         value={msgGroupText}
                         onChange={(e) => setMsgGroupText(e.target.value)}
                         placeholder={tr('writeAllPh')}
-                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#3E7480] focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2 text-sm text-[#1E2E2E] focus:border-[#31b9b0] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="kmc-btn-primary flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white"
+                      className="flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#31b9b0] px-4 text-sm font-bold text-[#092927] shadow-xs transition-colors hover:bg-[#27a39b]"
                     >
                       <Send className="h-4 w-4" />
                       <span>{tr('sendGrpBtn')}</span>
@@ -4288,7 +4303,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 )}
               </div>
 
-              <div className="kmc-glass overflow-hidden rounded-2xl">
+              <div className="kmc-glass overflow-hidden rounded-2xl border-[#31b9b0]/40 border-t-[3px] border-t-[#31b9b0]">
                 <div className="border-b border-[#E6DDD6]/80 px-5 py-3.5">
                   <h2 className="text-sm font-semibold text-[#1E2E2E]">
                     {tr('latestMsgsTitle')}
@@ -4803,7 +4818,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           />
                         )}
 
-                        <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
+                        <div className="rounded-2xl border border-[#fab80e]/45 border-t-[3px] border-t-[#fab80e] bg-white/85 p-4">
                           <h3 className="text-sm font-semibold text-[#1E2E2E]">
                             {tr('allVolTasksTitle')} ({minhas.length})
                           </h3>
@@ -4837,10 +4852,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => void handleToggleTask(tk)}
-                                      className={`h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-medium ${
+                                      className={`h-7 cursor-pointer rounded-lg px-2.5 text-[11px] font-bold ${
                                         done
                                           ? 'border border-[#E6DDD6] bg-white text-[#1E2E2E]'
-                                          : 'kmc-btn-primary text-white'
+                                          : 'bg-[#fab80e] text-[#1E2E2E] hover:bg-[#e5a605]'
                                       }`}
                                     >
                                       {done ? tr('doneWord') : tr('markDoneBtn')}
@@ -4877,7 +4892,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             )}
                           </div>
 
-                          <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
+                          <div className="rounded-2xl border border-[#31b9b0]/45 border-t-[3px] border-t-[#31b9b0] bg-white/85 p-4">
                             <h3 className="text-sm font-semibold text-[#1E2E2E]">
                               {tr('msgsVisibleTitle')} ({minhasMsgs.length})
                             </h3>
@@ -4905,7 +4920,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                           </div>
                         </div>
 
-                        <WeeklyProgramme conteudos={conteudos} t={tVol} />
+                        <WeeklyProgramme conteudos={conteudos} lang={lang} t={tVol} />
 
                         <div className="rounded-2xl border border-[#E6DDD6] bg-white/85 p-4">
                           <h3 className="text-sm font-semibold text-[#1E2E2E]">
@@ -5280,16 +5295,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
         ).map((b) => {
           const Icon = b.Icon;
           const active = abaAtual === b.tab;
+          const isTasks = b.tab === 'atividades';
           return (
             <button
               key={b.tab}
               type="button"
               onClick={() => menuGo(b.tab)}
               className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10.5px] font-medium transition-colors ${
-                active ? 'bg-[#EBF4F6] font-semibold text-[#3E7480]' : 'text-[#5A6E71]'
+                active
+                  ? isTasks
+                    ? 'bg-[#fab80e]/18 font-bold text-[#8A6100]'
+                    : 'bg-[#EBF4F6] font-semibold text-[#3E7480]'
+                  : 'text-[#5A6E71]'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className={`h-4 w-4 ${isTasks && active ? 'text-[#D99B00]' : ''}`} />
               <span>{b.label}</span>
             </button>
           );

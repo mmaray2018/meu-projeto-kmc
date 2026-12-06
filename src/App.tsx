@@ -1039,17 +1039,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyTasks', 'tarefas')}
-                className={`shrink-0 cursor-pointer whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
-                  activeTab === 'tarefas' ? 'font-bold text-[#3E7480]' : ''
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
+                  activeTab === 'tarefas'
+                    ? 'font-bold text-[#9A6E00]'
+                    : ''
                 }`}
               >
-                {t('navTarefas')}
+                <span className="h-2 w-2 rounded-full bg-[#fab80e]" aria-hidden="true" />
+                <span>{t('navTarefas')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyHorarios', 'horarios')}
                 className={`shrink-0 cursor-pointer whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
-                  activeTab === 'horarios' ? 'font-bold text-[#3E7480]' : ''
+                  activeTab === 'horarios' ? 'font-bold text-[#528e9b]' : ''
                 }`}
               >
                 {t('navHorarios')}
@@ -1058,17 +1061,17 @@ export default function App() {
                 type="button"
                 onClick={() => scrollToSection('volMyMsgs', 'mensagens')}
                 className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap transition-colors hover:text-[#1E2E2E] ${
-                  activeTab === 'mensagens' ? 'font-bold text-[#3E7480]' : ''
+                  activeTab === 'mensagens' ? 'font-bold text-[#167E77]' : ''
                 }`}
               >
                 {unreadCount > 0 ? (
-                  <BellRing className="h-4 w-4 text-[#B47800]" />
+                  <BellRing className="h-4 w-4 text-[#31b9b0]" />
                 ) : (
-                  <Bell className="h-4 w-4" />
+                  <Bell className="h-4 w-4 text-[#31b9b0]" />
                 )}
                 <span>{t('navMensagens')}</span>
                 {unreadCount > 0 && (
-                  <span className="font-mono text-xs font-bold text-[#B47800] tabular-nums">
+                  <span className="font-mono text-xs font-bold text-[#167E77] tabular-nums">
                     ({unreadCount})
                   </span>
                 )}
@@ -1206,10 +1209,10 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#F3D17A] bg-[#FFFBF2]/95 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
+            className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#31b9b0]/50 border-l-4 border-l-[#31b9b0] bg-[#EFFBFA]/95 p-4 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#F3D17A] bg-[#FFF3CC] text-[#B47800]">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#31b9b0]/45 bg-[#31b9b0]/18 text-[#147A73]">
                 <BellRing className="h-4.5 w-4.5" />
               </div>
               <div className="min-w-0">
@@ -1226,7 +1229,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => scrollToSection('volMyMsgs', 'mensagens')}
-                className="kmc-btn-primary h-9 cursor-pointer whitespace-nowrap rounded-xl px-3.5 text-xs font-semibold text-white"
+                className="h-9 cursor-pointer whitespace-nowrap rounded-xl bg-[#31b9b0] px-3.5 text-xs font-bold text-[#092927] shadow-xs transition-colors hover:bg-[#27a39b]"
               >
                 {t('viewMessages')}
               </button>
@@ -1320,11 +1323,15 @@ export default function App() {
               onClick={() => scrollToSection('volMyTasks', 'tarefas')}
               className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'tarefas'
-                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
+                  ? 'bg-[#fab80e]/18 font-bold text-[#8A6100]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
-              <CalendarCheck2 className="h-4.5 w-4.5" />
+              <CalendarCheck2
+                className={`h-4.5 w-4.5 ${
+                  activeTab === 'tarefas' ? 'text-[#D99B00]' : ''
+                }`}
+              />
               <span className="truncate">{t('navTarefas')}</span>
             </button>
 
@@ -1333,7 +1340,7 @@ export default function App() {
               onClick={() => scrollToSection('volMyHorarios', 'horarios')}
               className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'horarios'
-                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
+                  ? 'bg-[#528e9b]/15 font-bold text-[#3D727E]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
@@ -1346,18 +1353,22 @@ export default function App() {
               onClick={() => scrollToSection('volMyMsgs', 'mensagens')}
               className={`relative flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-medium transition-colors ${
                 activeTab === 'mensagens'
-                  ? 'bg-[#EBF4F6] font-bold text-[#3E7480]'
+                  ? 'bg-[#31b9b0]/16 font-bold text-[#147A73]'
                   : 'text-[#5A6E71] hover:text-[#1E2E2E]'
               }`}
             >
               <span className="relative inline-flex">
                 {unreadCount > 0 ? (
-                  <BellRing className="h-4.5 w-4.5 text-[#B47800]" />
+                  <BellRing className="h-4.5 w-4.5 text-[#31b9b0]" />
                 ) : (
-                  <Bell className="h-4.5 w-4.5" />
+                  <Bell
+                    className={`h-4.5 w-4.5 ${
+                      activeTab === 'mensagens' ? 'text-[#31b9b0]' : ''
+                    }`}
+                  />
                 )}
                 {unreadCount > 0 && (
-                  <span className="absolute -right-2.5 -top-1 font-mono text-[10px] font-bold leading-none text-[#B47800] tabular-nums">
+                  <span className="absolute -right-2.5 -top-1 font-mono text-[10px] font-bold leading-none text-[#147A73] tabular-nums">
                     {unreadCount}
                   </span>
                 )}
