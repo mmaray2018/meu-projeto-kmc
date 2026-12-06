@@ -125,6 +125,10 @@ export const TRANSLATIONS = {
     googleAuthError:
       'Não foi possível conectar com o Google agora. Você pode tentar novamente ou preencher o cadastro abaixo.',
     googlePopupClosed: 'A janela de login do Google foi fechada antes de concluir.',
+    googlePopupBlocked:
+      'O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente novamente (ou preencha abaixo).',
+    googleUnauthorizedDomain:
+      'Este endereço ainda não está autorizado para login Google. Autorize o domínio no Firebase Authentication ou preencha o cadastro abaixo.',
   },
   es: {
     hello: '¡Hola,',
@@ -250,6 +254,10 @@ export const TRANSLATIONS = {
     googleAuthError:
       'No se pudo conectar con Google ahora. Puedes intentarlo de nuevo o completar el registro abajo.',
     googlePopupClosed: 'La ventana de inicio de sesión de Google se cerró antes de completar.',
+    googlePopupBlocked:
+      'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo (o completa el registro abajo).',
+    googleUnauthorizedDomain:
+      'Este dominio aún no está autorizado para iniciar sesión con Google. Autorízalo en Firebase Authentication o regístrate abajo.',
   },
   en: {
     hello: 'Hello,',
@@ -375,6 +383,10 @@ export const TRANSLATIONS = {
     googleAuthError:
       'Could not connect with Google right now. Please try again or fill in the sign-up form below.',
     googlePopupClosed: 'The Google sign-in window was closed before completing.',
+    googlePopupBlocked:
+      'Your browser blocked the Google sign-in window. Please allow pop-ups and try again (or fill in the form below).',
+    googleUnauthorizedDomain:
+      'This domain is not yet authorized for Google Sign-In in Firebase Authentication. Please authorize it or sign up below.',
   },
   ca: {
     hello: 'Hola,',
@@ -500,6 +512,10 @@ export const TRANSLATIONS = {
     googleAuthError:
       'No s’ha pogut connectar amb Google ara mateix. Pots tornar-ho a provar o omplir el registre a sota.',
     googlePopupClosed: 'La finestra d’inici de sessió de Google s’ha tancat abans de completar-se.',
+    googlePopupBlocked:
+      'El navegador ha bloquejat la finestra de Google. Permet les finestres emergents i torna-ho a provar (o registra’t a sota).',
+    googleUnauthorizedDomain:
+      'Aquest domini encara no està autoritzat per iniciar sessió amb Google a Firebase Authentication.',
   },
 } as const satisfies Record<LangCode, Record<string, string>>;
 

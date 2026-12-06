@@ -1,7 +1,12 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
   getAuth,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  inMemoryPersistence,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -23,7 +28,23 @@ export interface GoogleVolunteerProfile {
 }
 
 const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-const auth: Auth = getAuth(app);
+
+function createClientAuth(firebaseApp: FirebaseApp): Auth {
+  try {
+    return initializeAuth(firebaseApp, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        inMemoryPersistence,
+      ],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(firebaseApp);
+  }
+}
+
+const auth: Auth = createClientAuth(app);
 
 const provider = new GoogleAuthProvider();
 SCOPES.forEach((scope) => provider.addScope(scope));
@@ -48,11 +69,12 @@ export function getInMemoryGoogleToken(): string | null {
 export async function signInWithGoogle(): Promise<GoogleVolunteerProfile> {
   isSigningIn = true;
   try {
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     const credential = GoogleAuthProvider.credentialFromResult(result);
     cachedAccessToken = credential?.accessToken || null;
 
-    const email = (result.user.email || '').trim();
+    const providerProfile = result.user.providerData?.find((item) => Boolean(item?.email));
+    const email = (result.user.email || providerProfile?.email || '').trim();
     if (!email) {
       throw new Error('GOOGLE_NO_EMAIL');
     }
@@ -60,8 +82,8 @@ export async function signInWithGoogle(): Promise<GoogleVolunteerProfile> {
     return {
       uid: result.user.uid,
       email,
-      displayName: (result.user.displayName || '').trim(),
-      photoUrl: (result.user.photoURL || '').trim(),
+      displayName: (result.user.displayName || providerProfile?.displayName || '').trim(),
+      photoUrl: (result.user.photoURL || providerProfile?.photoURL || '').trim(),
     };
   } finally {
     isSigningIn = false;

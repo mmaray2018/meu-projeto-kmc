@@ -209,10 +209,27 @@ export const EntryView: React.FC<EntryViewProps> = ({
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code || '')
           : '';
+      const rawMsg =
+        err instanceof Error ? err.message : '';
+      console.error('[GoogleAuth] error:', code || rawMsg, err);
+
+      let friendlyMsg = t('googleAuthError');
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setEntryError(t('googlePopupClosed'));
-      } else {
-        setEntryError(t('googleAuthError'));
+        friendlyMsg = t('googlePopupClosed');
+      } else if (code === 'auth/popup-blocked') {
+        friendlyMsg = t('googlePopupBlocked');
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        friendlyMsg = host
+          ? `${t('googleUnauthorizedDomain')} (${host})`
+          : t('googleUnauthorizedDomain');
+      } else if (code || rawMsg) {
+        friendlyMsg = `${t('googleAuthError')} [${code || rawMsg}]`;
+      }
+
+      setEntryError(friendlyMsg);
+      if (showSignup) {
+        setCadStatus({ type: 'err', text: friendlyMsg });
       }
     } finally {
       setGoogleLoading(false);
