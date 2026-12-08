@@ -103,6 +103,8 @@ export const EntryView: React.FC<EntryViewProps> = ({
   const [cadNome, setCadNome] = useState('');
   const [cadEmail, setCadEmail] = useState('');
   const [cadTel, setCadTel] = useState('');
+  const [cadEntrada, setCadEntrada] = useState(() => new Date().toISOString().slice(0, 10));
+  const [cadSaida, setCadSaida] = useState('');
   const [perfilFile, setPerfilFile] = useState<File | null>(null);
   const [perfilPreview, setPerfilPreview] = useState<string>('');
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -280,6 +282,8 @@ export const EntryView: React.FC<EntryViewProps> = ({
     const nome = cadNome.trim();
     const email = (googleProfile?.email || cadEmail).trim();
     const tel = cadTel.trim();
+    const dataEntrada = cadEntrada.trim() || new Date().toISOString().slice(0, 10);
+    const dataSaida = cadSaida.trim() || null;
 
     if (!nome) {
       setCadStatus({ type: 'err', text: t('nomeObrigatorio') });
@@ -287,6 +291,10 @@ export const EntryView: React.FC<EntryViewProps> = ({
     }
     if (!tel) {
       setCadStatus({ type: 'err', text: t('telObrigatorio') });
+      return;
+    }
+    if (dataSaida && dataSaida < dataEntrada) {
+      setCadStatus({ type: 'err', text: t('cadDatasInvalidas') });
       return;
     }
 
@@ -309,7 +317,6 @@ export const EntryView: React.FC<EntryViewProps> = ({
       if (fotoPerfilUrl) notas += ` | foto_perfil:${fotoPerfilUrl}`;
       if (fotoDocUrl) notas += ` | foto_documento:${fotoDocUrl}`;
 
-      const hoje = new Date().toISOString().slice(0, 10);
       const payload: Record<string, unknown> = {
         nome,
         funcao: 'Voluntário',
@@ -320,7 +327,8 @@ export const EntryView: React.FC<EntryViewProps> = ({
         ativo: false,
         aprovado: false,
         status_aprovacao: 'pendente',
-        data_entrada: hoje,
+        data_entrada: dataEntrada,
+        data_saida: dataSaida,
       };
 
       const criado = await postSeguroVol<Volunteer>('voluntarios', payload);
@@ -340,7 +348,8 @@ export const EntryView: React.FC<EntryViewProps> = ({
           ativo: false,
           aprovado: false,
           status_aprovacao: 'pendente',
-          data_entrada: hoje,
+          data_entrada: dataEntrada,
+          data_saida: dataSaida,
         },
         {
           status: 'pendente',
@@ -628,6 +637,43 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     placeholder={t('cadTelPh')}
                     className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] placeholder:text-[#5A6E71]/70 focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="cadEntrada" className="mb-1.5 block text-sm font-semibold text-[#1E2E2E]">
+                    {t('cadEntradaLabel')}
+                  </label>
+                  <input
+                    id="cadEntrada"
+                    type="date"
+                    required
+                    value={cadEntrada}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setCadEntrada(next);
+                      if (cadSaida && next && cadSaida < next) {
+                        setCadSaida(next);
+                      }
+                    }}
+                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="cadSaida" className="mb-1.5 block text-sm font-semibold text-[#1E2E2E]">
+                    {t('cadSaidaLabel')}
+                  </label>
+                  <input
+                    id="cadSaida"
+                    type="date"
+                    min={cadEntrada || undefined}
+                    value={cadSaida}
+                    onChange={(e) => setCadSaida(e.target.value)}
+                    className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-[#5A6E71]">{t('cadSaidaHint')}</p>
                 </div>
               </div>
 

@@ -50,7 +50,8 @@ export function cleanVolunteerReadableNotes(notas?: string | null): string {
         !p.startsWith('ativo:') &&
         !p.startsWith('status_aprovacao:') &&
         !p.startsWith('data_entrada:') &&
-        !p.startsWith('data_saida:')
+        !p.startsWith('data_saida:') &&
+        !p.startsWith('google_auth:')
     )
     .join(' · ');
 }

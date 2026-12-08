@@ -480,6 +480,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [historyStatusFilter, setHistoryStatusFilter] = useState<'all' | VolunteerHistoryStatus>(
     'all'
   );
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string | null>(null);
   const [confirmFinishVolKey, setConfirmFinishVolKey] = useState<string | null>(null);
   const [reactivatingHistoryId, setReactivatingHistoryId] = useState<string | null>(null);
   const [historyActionStatus, setHistoryActionStatus] = useState<{
@@ -5066,215 +5067,365 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   );
                 }
 
-                return (
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {list.map((rec) => {
-                      const cleanNotes = cleanVolunteerReadableNotes(rec.notas);
-                      const statusMeta =
-                        rec.status === 'ativo'
-                          ? {
-                              label: tr('histFilterActive'),
-                              cls: 'text-emerald-700',
-                              dot: 'bg-emerald-500',
-                            }
-                          : rec.status === 'pendente'
-                          ? {
-                              label: tr('histFilterPending'),
-                              cls: 'text-[#B47800]',
-                              dot: 'bg-[#FAB80E]',
-                            }
-                          : rec.status === 'concluido'
-                          ? {
-                              label: tr('histFilterFinished'),
-                              cls: 'text-[#006D79]',
-                              dot: 'bg-[#006D79]',
-                            }
-                          : {
-                              label: tr('histFilterRemoved'),
-                              cls: 'text-red-700',
-                              dot: 'bg-red-500',
-                            };
-                      const tel = rec.telefone || rec.whatsapp || '';
-                      const waUrl = tel
-                        ? buildWhatsAppUrl(
-                            tel,
-                            hasContactedWhatsApp(tel)
-                              ? undefined
-                              : `${tr('waHello')} ${rec.nome}!`,
-                            waMode
-                          )
-                        : '';
-                      const isArchived = rec.status === 'concluido' || rec.status === 'removido';
+                const getStatusMeta = (status: VolunteerHistoryStatus) =>
+                  status === 'ativo'
+                    ? {
+                        label: tr('histFilterActive'),
+                        cls: 'text-emerald-700',
+                        pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                        dot: 'bg-emerald-500',
+                      }
+                    : status === 'pendente'
+                    ? {
+                        label: tr('histFilterPending'),
+                        cls: 'text-[#B47800]',
+                        pill: 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]',
+                        dot: 'bg-[#FAB80E]',
+                      }
+                    : status === 'concluido'
+                    ? {
+                        label: tr('histFilterFinished'),
+                        cls: 'text-[#006D79]',
+                        pill: 'border-[#9ECBD0] bg-[#E6F3F5] text-[#00555E]',
+                        dot: 'bg-[#006D79]',
+                      }
+                    : {
+                        label: tr('histFilterRemoved'),
+                        cls: 'text-red-700',
+                        pill: 'border-red-200 bg-red-50 text-red-800',
+                        dot: 'bg-red-500',
+                      };
 
-                      return (
-                        <div
-                          key={rec.historyId}
-                          className="kmc-glass kmc-glass-hover flex flex-col justify-between gap-3 rounded-2xl p-4"
-                        >
-                          <div className="space-y-3">
-                            <div className="flex items-start justify-between gap-2.5">
+                const selectedRec = selectedHistoryId
+                  ? list.find((rec) => rec.historyId === selectedHistoryId) || null
+                  : null;
+
+                const renderHistoryDossier = (rec: VolunteerHistoryRecord) => {
+                  const cleanNotes = cleanVolunteerReadableNotes(rec.notas);
+                  const hasGoogleAuth = Boolean(
+                    rec.notas && String(rec.notas).includes('google_auth:1')
+                  );
+                  const statusMeta = getStatusMeta(rec.status);
+                  const tel = rec.telefone || rec.whatsapp || '';
+                  const waUrl = tel
+                    ? buildWhatsAppUrl(
+                        tel,
+                        hasContactedWhatsApp(tel)
+                          ? undefined
+                          : `${tr('waHello')} ${rec.nome}!`,
+                        waMode
+                      )
+                    : '';
+                  const isArchived = rec.status === 'concluido' || rec.status === 'removido';
+                  const tasksDone = rec.tasksCompletedCount ?? 0;
+                  const tasksTotal = rec.tasksTotalCount ?? 0;
+                  const tasksPct = tasksTotal > 0 ? Math.round((tasksDone / tasksTotal) * 100) : 0;
+
+                  return (
+                    <div className="kmc-glass overflow-hidden rounded-2xl border border-[#9ECBD0]/80 shadow-md">
+                      {/* Precision Command Header */}
+                      <div className="relative border-b border-[#E6DDD6] bg-gradient-to-r from-[#002F35] via-[#00555E] to-[#006D79] px-5 py-4 text-white">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            {rec.fotoPerfil ? (
+                              <img
+                                src={rec.fotoPerfil}
+                                alt={rec.nome}
+                                referrerPolicy="no-referrer"
+                                className="h-14 w-14 shrink-0 rounded-2xl border-2 border-white/25 bg-white object-cover shadow-sm"
+                              />
+                            ) : (
+                              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-base font-bold text-white">
+                                {initials(rec.nome)}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="truncate text-base font-bold tracking-tight text-white">
+                                  {rec.nome}
+                                </h3>
+                                {hasGoogleAuth && (
+                                  <span className="inline-flex items-center gap-1 rounded-md border border-white/25 bg-white/15 px-2 py-0.5 text-[10.5px] font-semibold text-[#F3D17A]">
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    <span>{tr('histGoogleVerified')}</span>
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 text-xs text-white/80">
+                                {trRole(rec.funcao)} ·{' '}
+                                {rec.origem === 'auto_cadastro'
+                                  ? tr('histOriginSelf')
+                                  : tr('histOriginAdmin')}
+                              </div>
+                              <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/12 px-2 py-0.5 text-[11px] font-semibold text-white">
+                                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
+                                <span>{statusMeta.label}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedHistoryId(null)}
+                            title={tr('histCloseDossier')}
+                            aria-label={tr('histCloseDossier')}
+                            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white/90 transition-colors hover:bg-white/20"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4 p-5">
+                        {/* Telemetry & Stay Metadata Grid */}
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                          <div className="rounded-xl border border-[#E6DDD6]/90 bg-[#FAF6F0]/80 p-3 text-xs">
+                            <div className="text-[11px] font-semibold text-[#5A6E71]">
+                              {tr('histRegisteredLabel').replace(/:$/, '')} &amp;{' '}
+                              {tr('histStayLabel').replace(/:$/, '')}
+                            </div>
+                            <div className="mt-1 font-semibold text-[#1E2E2E] tabular-nums">
+                              {new Date(rec.registeredAt).toLocaleDateString(localeCode)}
+                            </div>
+                            <div className="mt-1 text-[11px] text-[#5A6E71] tabular-nums">
+                              <span className="font-medium text-[#1E2E2E]">
+                                {tr('histStayLabel')}
+                              </span>{' '}
+                              {rec.dataEntrada || '—'} → {rec.dataSaida || '—'}
+                            </div>
+                            {rec.archivedAt && (
+                              <div className="mt-1 text-[11px] text-red-700/90 tabular-nums">
+                                <span className="font-semibold">{tr('histArchivedLabel')}</span>{' '}
+                                {new Date(rec.archivedAt).toLocaleDateString(localeCode)}
+                                {rec.archivedReason ? ` (${rec.archivedReason})` : ''}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="rounded-xl border border-[#E6DDD6]/90 bg-[#FAF6F0]/80 p-3 text-xs">
+                            <div className="text-[11px] font-semibold text-[#5A6E71]">
+                              WhatsApp &amp; E-mail
+                            </div>
+                            <div className="mt-1 break-all font-semibold text-[#1E2E2E]">
+                              {tel || '—'}
+                            </div>
+                            <div className="mt-1 break-all text-[11px] text-[#5A6E71]">
+                              {rec.email || '—'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {cleanNotes && (
+                          <div className="rounded-xl border border-[#E6DDD6]/90 bg-white/85 px-3.5 py-2.5 text-xs leading-relaxed text-[#5A6E71]">
+                            {cleanNotes}
+                          </div>
+                        )}
+
+                        {tasksTotal > 0 && (
+                          <div className="rounded-xl border border-[#E6DDD6]/90 bg-white/90 p-3.5 text-xs">
+                            <div className="flex items-center justify-between gap-2 font-semibold text-[#1E2E2E]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-[#006D79]" />
+                                {tr('histTasksSummary')}
+                              </span>
+                              <span className="font-mono text-xs font-bold text-[#006D79] tabular-nums">
+                                {tasksDone}/{tasksTotal} ({tasksPct}%)
+                              </span>
+                            </div>
+                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E6DDD6]">
+                              <div
+                                className="h-full rounded-full bg-[#006D79] transition-all"
+                                style={{ width: `${tasksPct}%` }}
+                              />
+                            </div>
+                            {rec.tasksSnapshot && rec.tasksSnapshot.length > 0 && (
+                              <ul className="mt-2.5 max-h-36 space-y-1 overflow-y-auto pr-1 text-[11px] text-[#5A6E71]">
+                                {rec.tasksSnapshot.map((line, i) => (
+                                  <li
+                                    key={i}
+                                    className="truncate rounded-lg border border-[#E6DDD6]/60 bg-[#FAF6F0]/60 px-2.5 py-1"
+                                  >
+                                    {line}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        )}
+
+                        {(rec.fotoPerfil || rec.fotoDocumento) && (
+                          <div className="space-y-1.5">
+                            <div className="text-[11px] font-semibold text-[#5A6E71]">
+                              {tr('histDocsLabel')}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              {rec.fotoPerfil && (
+                                <a
+                                  href={rec.fotoPerfil}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
+                                >
+                                  <img
+                                    src={rec.fotoPerfil}
+                                    alt={tr('histProfilePhoto')}
+                                    referrerPolicy="no-referrer"
+                                    className="h-7 w-7 rounded-lg object-cover"
+                                  />
+                                  <span>{tr('histProfilePhoto')}</span>
+                                </a>
+                              )}
+                              {rec.fotoDocumento && (
+                                <a
+                                  href={rec.fotoDocumento}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-2 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
+                                >
+                                  <img
+                                    src={rec.fotoDocumento}
+                                    alt={tr('histDocPhoto')}
+                                    className="h-7 w-10 rounded-lg object-cover"
+                                  />
+                                  <span>{tr('histDocPhoto')}</span>
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {(waUrl || isArchived) && (
+                          <div className="flex flex-wrap gap-2 border-t border-[#E6DDD6]/80 pt-3">
+                            {waUrl && (
+                              <a
+                                href={waUrl}
+                                target={getWhatsAppLinkTarget(waUrl)}
+                                rel="noopener noreferrer"
+                                onClick={() => {
+                                  markWhatsAppContacted(tel);
+                                  setWaTick((n) => n + 1);
+                                }}
+                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3.5 text-xs font-semibold text-[#1E2E2E] transition-colors hover:border-emerald-300 hover:bg-emerald-50/40"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>WhatsApp</span>
+                              </a>
+                            )}
+                            {isArchived && (
+                              <button
+                                type="button"
+                                disabled={reactivatingHistoryId === rec.historyId}
+                                onClick={() => void handleReactivateFromHistory(rec)}
+                                className="kmc-btn-primary inline-flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-60"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                <span>{tr('reactivateBtn')}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                };
+
+                return (
+                  <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+                    {/* Left Column: Compact Name Directory (only opens the selected volunteer card) */}
+                    <div className="space-y-2 lg:col-span-5">
+                      {list.map((rec) => {
+                        const isSelected = selectedRec?.historyId === rec.historyId;
+                        const statusMeta = getStatusMeta(rec.status);
+                        const tasksTotal = rec.tasksTotalCount ?? 0;
+                        const tasksDone = rec.tasksCompletedCount ?? 0;
+
+                        return (
+                          <div key={rec.historyId} className="space-y-2">
+                            <button
+                              type="button"
+                              aria-expanded={isSelected}
+                              onClick={() =>
+                                setSelectedHistoryId((prev) =>
+                                  prev === rec.historyId ? null : rec.historyId
+                                )
+                              }
+                              className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-all ${
+                                isSelected
+                                  ? 'border-[#006D79] bg-[#E6F3F5]/85 shadow-sm ring-2 ring-[#006D79]/15'
+                                  : 'kmc-glass border-[#E6DDD6]/90 hover:border-[#9ECBD0] hover:bg-white'
+                              }`}
+                            >
                               <div className="flex min-w-0 items-center gap-3">
                                 {rec.fotoPerfil ? (
                                   <img
                                     src={rec.fotoPerfil}
                                     alt={rec.nome}
-                                    className="h-11 w-11 shrink-0 rounded-xl border border-[#E6DDD6] object-cover"
+                                    referrerPolicy="no-referrer"
+                                    className="h-10 w-10 shrink-0 rounded-xl border border-[#E6DDD6] object-cover"
                                   />
                                 ) : (
-                                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-xs font-semibold text-[#006D79]">
+                                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-xs font-bold text-[#006D79]">
                                     {initials(rec.nome)}
                                   </div>
                                 )}
                                 <div className="min-w-0">
-                                  <h3 className="truncate text-sm font-semibold text-[#1E2E2E]">
+                                  <div className="truncate text-sm font-semibold text-[#1E2E2E]">
                                     {rec.nome}
-                                  </h3>
-                                  <div className="text-xs text-[#5A6E71]">
-                                    {trRole(rec.funcao)} ·{' '}
-                                    {rec.origem === 'auto_cadastro'
-                                      ? tr('histOriginSelf')
-                                      : tr('histOriginAdmin')}
+                                  </div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#5A6E71]">
+                                    <span className={`inline-flex items-center gap-1 font-medium ${statusMeta.cls}`}>
+                                      <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
+                                      <span>{statusMeta.label}</span>
+                                    </span>
+                                    <span>·</span>
+                                    <span className="truncate">{trRole(rec.funcao)}</span>
                                   </div>
                                 </div>
                               </div>
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-medium ${statusMeta.cls}`}
-                              >
-                                <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dot}`} />
-                                <span>{statusMeta.label}</span>
-                              </span>
-                            </div>
 
-                            <div className="space-y-1 rounded-xl border border-[#E6DDD6]/80 bg-[#FAF6F0]/75 p-2.5 text-xs text-[#5A6E71]">
-                              {(tel || rec.email) && (
-                                <div className="font-medium text-[#1E2E2E]">
-                                  {[tel, rec.email].filter(Boolean).join(' · ')}
-                                </div>
-                              )}
-                              <div className="tabular-nums">
-                                <span className="font-medium text-[#1E2E2E]">
-                                  {tr('histRegisteredLabel')}
-                                </span>{' '}
-                                {new Date(rec.registeredAt).toLocaleDateString(localeCode)}
-                                {(rec.dataEntrada || rec.dataSaida) && (
-                                  <>
-                                    {' · '}
-                                    <span className="font-medium text-[#1E2E2E]">
-                                      {tr('histStayLabel')}
-                                    </span>{' '}
-                                    {rec.dataEntrada || '—'} → {rec.dataSaida || '—'}
-                                  </>
-                                )}
-                              </div>
-                              {rec.archivedAt && (
-                                <div className="text-[#5A6E71] tabular-nums">
-                                  <span className="font-medium text-[#1E2E2E]">
-                                    {tr('histArchivedLabel')}
-                                  </span>{' '}
-                                  {new Date(rec.archivedAt).toLocaleDateString(localeCode)}
-                                  {rec.archivedReason ? ` (${rec.archivedReason})` : ''}
-                                </div>
-                              )}
-                              {cleanNotes && <div className="text-[#5A6E71]">{cleanNotes}</div>}
-                            </div>
-
-                            {(rec.tasksTotalCount ?? 0) > 0 && (
-                              <div className="rounded-xl border border-[#E6DDD6]/80 bg-white/80 p-2.5 text-xs">
-                                <div className="flex items-center justify-between font-medium text-[#1E2E2E]">
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <CheckCircle2 className="h-3.5 w-3.5 text-[#006D79]" />
-                                    {tr('histTasksSummary')}
+                              <div className="flex shrink-0 items-center gap-2">
+                                {tasksTotal > 0 && (
+                                  <span className="rounded-lg border border-[#E6DDD6] bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#5A6E71] tabular-nums">
+                                    {tasksDone}/{tasksTotal}
                                   </span>
-                                  <span className="font-mono tabular-nums text-[#5A6E71]">
-                                    {rec.tasksCompletedCount ?? 0}/{rec.tasksTotalCount ?? 0}
-                                  </span>
-                                </div>
-                                {rec.tasksSnapshot && rec.tasksSnapshot.length > 0 && (
-                                  <ul className="mt-1.5 max-h-24 space-y-0.5 overflow-y-auto text-[11px] text-[#5A6E71]">
-                                    {rec.tasksSnapshot.map((line, i) => (
-                                      <li key={i} className="truncate">
-                                        {line}
-                                      </li>
-                                    ))}
-                                  </ul>
                                 )}
+                                <ChevronRight
+                                  className={`h-4 w-4 transition-transform ${
+                                    isSelected
+                                      ? 'rotate-90 text-[#006D79] lg:rotate-0'
+                                      : 'text-[#5A6E71]'
+                                  }`}
+                                />
                               </div>
-                            )}
+                            </button>
 
-                            {(rec.fotoPerfil || rec.fotoDocumento) && (
-                              <div className="space-y-1">
-                                <div className="text-[11px] font-medium text-[#5A6E71]">
-                                  {tr('histDocsLabel')}
-                                </div>
-                                <div className="flex flex-wrap gap-2">
-                                  {rec.fotoPerfil && (
-                                    <a
-                                      href={rec.fotoPerfil}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
-                                    >
-                                      <img
-                                        src={rec.fotoPerfil}
-                                        alt={tr('histProfilePhoto')}
-                                        className="h-6 w-6 rounded object-cover"
-                                      />
-                                      <span>{tr('histProfilePhoto')}</span>
-                                    </a>
-                                  )}
-                                  {rec.fotoDocumento && (
-                                    <a
-                                      href={rec.fotoDocumento}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-2 py-1 text-[11px] font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
-                                    >
-                                      <img
-                                        src={rec.fotoDocumento}
-                                        alt={tr('histDocPhoto')}
-                                        className="h-6 w-9 rounded object-cover"
-                                      />
-                                      <span>{tr('histDocPhoto')}</span>
-                                    </a>
-                                  )}
-                                </div>
-                              </div>
+                            {/* Mobile Inline Individual Card (only rendered for the 1 selected volunteer) */}
+                            {isSelected && (
+                              <div className="lg:hidden">{renderHistoryDossier(rec)}</div>
                             )}
                           </div>
+                        );
+                      })}
+                    </div>
 
-                          {(waUrl || isArchived) && (
-                            <div className="flex flex-wrap gap-2 border-t border-[#E6DDD6]/75 pt-2.5">
-                              {waUrl && (
-                                <a
-                                  href={waUrl}
-                                  target={getWhatsAppLinkTarget(waUrl)}
-                                  rel="noopener noreferrer"
-                                  onClick={() => {
-                                    markWhatsAppContacted(tel);
-                                    setWaTick((n) => n + 1);
-                                  }}
-                                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                                  <span>WhatsApp</span>
-                                </a>
-                              )}
-                              {isArchived && (
-                                <button
-                                  type="button"
-                                  disabled={reactivatingHistoryId === rec.historyId}
-                                  onClick={() => void handleReactivateFromHistory(rec)}
-                                  className="kmc-btn-primary inline-flex h-8 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-white disabled:opacity-60"
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                  <span>{tr('reactivateBtn')}</span>
-                                </button>
-                              )}
-                            </div>
-                          )}
+                    {/* Desktop Sticky Individual Dossier Panel (only opens when a name is selected) */}
+                    <div className="hidden lg:sticky lg:top-20 lg:col-span-7 lg:block">
+                      {selectedRec ? (
+                        renderHistoryDossier(selectedRec)
+                      ) : (
+                        <div className="kmc-glass flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#9ECBD0] p-8 text-center">
+                          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#9ECBD0] bg-[#E6F3F5] text-[#006D79]">
+                            <Users className="h-5 w-5" />
+                          </div>
+                          <p className="mt-3 max-w-xs text-sm font-semibold text-[#1E2E2E]">
+                            {tr('histSelectPrompt')}
+                          </p>
+                          <p className="mt-1 text-xs text-[#5A6E71]">
+                            {tr('histOpenHint')} · {list.length}
+                          </p>
                         </div>
-                      );
-                    })}
+                      )}
+                    </div>
                   </div>
                 );
               })()}

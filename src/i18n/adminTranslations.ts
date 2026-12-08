@@ -399,6 +399,10 @@ export const ADMIN_TRAD: Record<LangCode, Record<string, string>> = {
     stayConcludedOk: '✅ Estadia concluída e salva no histórico permanente!',
     errReactivate: 'Erro ao reativar voluntário.',
     histShortcutBtn: '🗄️ Ver Histórico Permanente',
+    histSelectPrompt: 'Selecione um nome na lista para abrir o prontuário individual.',
+    histCloseDossier: 'Fechar ficha',
+    histGoogleVerified: 'Google Verificado',
+    histOpenHint: 'Toque no nome para abrir',
   },
   es: {
     adminTab: 'Panel General',
@@ -701,6 +705,10 @@ export const ADMIN_TRAD: Record<LangCode, Record<string, string>> = {
     stayConcludedOk: '✅ ¡Estancia concluida y guardada en el historial permanente!',
     errReactivate: 'Error al reactivar voluntario.',
     histShortcutBtn: '🗄️ Ver Historial Permanente',
+    histSelectPrompt: 'Selecciona un nombre de la lista para abrir la ficha individual.',
+    histCloseDossier: 'Cerrar ficha',
+    histGoogleVerified: 'Google Verificado',
+    histOpenHint: 'Toca el nombre para abrir',
   },
   en: {
     adminTab: 'Overview',
@@ -1003,6 +1011,10 @@ export const ADMIN_TRAD: Record<LangCode, Record<string, string>> = {
     stayConcludedOk: '✅ Stay completed and archived in permanent history!',
     errReactivate: 'Failed to reactivate volunteer.',
     histShortcutBtn: '🗄️ View Permanent History',
+    histSelectPrompt: 'Select a volunteer name from the list to open their individual dossier.',
+    histCloseDossier: 'Close card',
+    histGoogleVerified: 'Google Verified',
+    histOpenHint: 'Tap name to open',
   },
   ca: {
     adminTab: 'Panell General',
@@ -1305,5 +1317,9 @@ export const ADMIN_TRAD: Record<LangCode, Record<string, string>> = {
     stayConcludedOk: '✅ Estada conclosa i desada a l’historial permanent!',
     errReactivate: 'Error en reactivar voluntari.',
     histShortcutBtn: '🗄️ Veure Historial Permanent',
+    histSelectPrompt: 'Selecciona un nom de la llista per obrir la fitxa individual.',
+    histCloseDossier: 'Tanca la fitxa',
+    histGoogleVerified: 'Google Verificat',
+    histOpenHint: 'Toca el nom per obrir',
   },
 };
