@@ -20,6 +20,7 @@ import {
   type StoredPushSubscription,
   writeSubscriptions,
 } from './api/_lib/push.ts';
+import { resolveAndFetchAudio } from './api/_lib/audioProxy.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,6 +33,33 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, providers: getConfiguredAiProviders() });
+  });
+
+  app.get('/api/audio-proxy', async (req, res) => {
+    const rawParam = req.query?.url;
+    const targetUrl = Array.isArray(rawParam)
+      ? String(rawParam[0] || '')
+      : String(rawParam || '');
+    const probeOnly = String(req.query?.probe || '') === '1';
+
+    const result = await resolveAndFetchAudio(targetUrl);
+    if (!result.ok) {
+      res.status(result.statusCode).json({
+        error: result.message,
+        code: result.code,
+      });
+      return;
+    }
+
+    if (probeOnly) {
+      res.json({ ok: true, contentType: result.contentType });
+      return;
+    }
+
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Content-Length', String(result.buffer.byteLength));
+    res.status(200).send(result.buffer);
   });
 
   app.post('/api/ai/transcribe', async (req, res) => {

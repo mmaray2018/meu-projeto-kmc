@@ -15,6 +15,7 @@ import { uploadAudioFile, upsertConfigKey } from '../services/supabase';
 import {
   clearCustomSound,
   getCustomSoundConfig,
+  normalizeExternalAudioUrl,
   parseGlobalCustomSound,
   playNotificationSound,
   previewCustomAudio,
@@ -22,6 +23,7 @@ import {
   saveCustomSoundUrl,
   stopNotificationSound,
   subscribeSoundPlayback,
+  type AudioPreviewFailureReason,
   type SoundScope,
 } from '../utils/soundAlert';
 
@@ -60,6 +62,7 @@ const SOUND_I18N: Record<
     chooseFileBtn: string;
     orDivider: string;
     urlLabel: string;
+    urlHint: string;
     urlPlaceholder: string;
     adminShareToggle: string;
     adminShareHint: string;
@@ -72,7 +75,12 @@ const SOUND_I18N: Record<
     savedLocalOnlyNote: string;
     resetOk: string;
     errInvalidFile: string;
+    errUnsupportedFile: string;
+    errWebStreamingPage: string;
+    errNotDirectAudio: string;
+    errTooLarge: string;
     errTestPlay: string;
+    errSaveFailed: string;
     errNothingSelected: string;
     closeLabel: string;
   }
@@ -80,7 +88,7 @@ const SOUND_I18N: Record<
   pt: {
     title: 'Toque / Música das Mensagens',
     subtitleVol:
-      'Escolha qualquer música ou toque do seu aparelho (MP3, WAV, M4A, OGG, AAC, FLAC) ou cole um link de áudio para tocar quando chegarem mensagens.',
+      'Suba qualquer música ou toque do seu aparelho (MP3, WAV, M4A, OGG, AAC, FLAC) ou cole um link de áudio para tocar quando chegarem mensagens.',
     subtitleAdmin:
       'Suba uma música ou cole uma URL de áudio para tocar quando chegarem mensagens no painel Admin — e, se desejar, defina como padrão para os voluntários.',
     currentLabel: 'Toque atual',
@@ -92,7 +100,9 @@ const SOUND_I18N: Record<
     uploadHint: 'Aceita MP3, WAV, OGG, M4A, AAC, FLAC, WebM, OPUS e toques do celular.',
     chooseFileBtn: 'Escolher áudio no aparelho',
     orDivider: 'ou',
-    urlLabel: '2. Colar URL direta de áudio / música',
+    urlLabel: '2. Colar URL de áudio / música',
+    urlHint:
+      'Aceita links diretos (.mp3, .wav, .ogg, .m4a), Dropbox ou Google Drive público. Para YouTube/Spotify, baixe o áudio no aparelho e envie na opção 1.',
     urlPlaceholder: 'https://exemplo.com/toque-ou-musica.mp3',
     adminShareToggle: 'Usar também como toque padrão para todos os voluntários',
     adminShareHint:
@@ -104,11 +114,19 @@ const SOUND_I18N: Record<
     savingBtn: 'Salvando...',
     savedOk: 'Toque salvo com sucesso!',
     savedLocalOnlyNote:
-      'Toque salvo neste aparelho! (O servidor não aceitou o upload público desse formato para outros aparelhos; para compartilhar com todos, use um link URL.)',
+      'Toque salvo neste aparelho! (O servidor não aceitou o upload público desse formato para outros aparelhos; para compartilhar com todos, use um link URL direto ou Google Drive/Dropbox.)',
     resetOk: 'Sino padrão restaurado!',
     errInvalidFile: 'Selecione um arquivo de áudio válido.',
+    errUnsupportedFile:
+      'Este formato específico de arquivo não pôde ser decodificado por este navegador. Tente enviar em MP3, WAV, M4A, OGG ou AAC.',
+    errWebStreamingPage:
+      'Links do YouTube, Spotify ou redes sociais abrem páginas da web, não arquivos de áudio diretos. Baixe a música no aparelho e envie pelo botão "Escolher áudio no aparelho".',
+    errNotDirectAudio:
+      'Esse link abre uma página da web em vez de um arquivo de áudio direto (.mp3, .wav, .m4a, .ogg). Use um link direto ou envie o arquivo do aparelho.',
+    errTooLarge: 'O arquivo dessa URL ultrapassa 15 MB. Use um arquivo menor ou suba direto do aparelho.',
     errTestPlay:
-      'Não foi possível reproduzir este link ou formato aqui. Verifique se a URL aponta direto para um arquivo de áudio.',
+      'Não foi possível acessar ou reproduzir esta URL. Verifique se o link está público e aponta para um áudio válido.',
+    errSaveFailed: 'Não foi possível salvar no servidor agora. Tente novamente.',
     errNothingSelected: 'Escolha um arquivo de áudio ou cole uma URL antes de salvar.',
     closeLabel: 'Fechar',
   },
@@ -127,7 +145,9 @@ const SOUND_I18N: Record<
     uploadHint: 'Compatible con MP3, WAV, OGG, M4A, AAC, FLAC, WebM y OPUS.',
     chooseFileBtn: 'Elegir audio del dispositivo',
     orDivider: 'o',
-    urlLabel: '2. Pegar URL directa de audio / música',
+    urlLabel: '2. Pegar URL de audio / música',
+    urlHint:
+      'Admite enlaces directos (.mp3, .wav, .ogg, .m4a), Dropbox o Google Drive público. Para YouTube/Spotify, descarga el audio y súbelo en la opción 1.',
     urlPlaceholder: 'https://ejemplo.com/tono-o-musica.mp3',
     adminShareToggle: 'Usar también como tono predeterminado para todos los voluntarios',
     adminShareHint:
@@ -139,10 +159,18 @@ const SOUND_I18N: Record<
     savingBtn: 'Guardando...',
     savedOk: '¡Tono guardado con éxito!',
     savedLocalOnlyNote:
-      '¡Tono guardado en este dispositivo! (Para compartir con otros dispositivos usa una URL directa.)',
+      '¡Tono guardado en este dispositivo! (Para compartir con otros dispositivos usa una URL directa o Google Drive/Dropbox.)',
     resetOk: '¡Campana predeterminada restaurada!',
     errInvalidFile: 'Selecciona un archivo de audio válido.',
-    errTestPlay: 'No se pudo reproducir este enlace o formato en este navegador.',
+    errUnsupportedFile:
+      'Este navegador no pudo decodificar este formato de archivo. Prueba con MP3, WAV, M4A, OGG o AAC.',
+    errWebStreamingPage:
+      'Los enlaces de YouTube, Spotify o redes sociales son páginas web, no archivos de audio directos. Descarga el audio y súbelo desde tu dispositivo.',
+    errNotDirectAudio:
+      'Este enlace abre una página web en lugar de un archivo de audio directo (.mp3, .wav, .m4a, .ogg).',
+    errTooLarge: 'El archivo de esta URL supera los 15 MB. Sube el archivo directo desde tu dispositivo.',
+    errTestPlay: 'No se pudo acceder o reproducir esta URL en este navegador.',
+    errSaveFailed: 'No se pudo guardar en el servidor ahora. Inténtalo de nuevo.',
     errNothingSelected: 'Elige un archivo de audio o pega una URL antes de guardar.',
     closeLabel: 'Cerrar',
   },
@@ -161,7 +189,9 @@ const SOUND_I18N: Record<
     uploadHint: 'Supports MP3, WAV, OGG, M4A, AAC, FLAC, WebM, and OPUS.',
     chooseFileBtn: 'Choose audio file',
     orDivider: 'or',
-    urlLabel: '2. Paste direct audio / music URL',
+    urlLabel: '2. Paste audio / music URL',
+    urlHint:
+      'Supports direct links (.mp3, .wav, .ogg, .m4a), Dropbox, or public Google Drive. For YouTube/Spotify, download the audio file and upload in option 1.',
     urlPlaceholder: 'https://example.com/ringtone.mp3',
     adminShareToggle: 'Also set as default tone for all volunteers',
     adminShareHint:
@@ -176,7 +206,15 @@ const SOUND_I18N: Record<
       'Saved on this device! (To share across devices, paste a direct audio URL.)',
     resetOk: 'Default bell restored!',
     errInvalidFile: 'Please select a valid audio file.',
-    errTestPlay: 'Could not play this audio link or format in your browser.',
+    errUnsupportedFile:
+      'Your browser could not decode this specific file format. Please try MP3, WAV, M4A, OGG, or AAC.',
+    errWebStreamingPage:
+      'YouTube, Spotify, or social links are web pages rather than direct audio files. Download the audio and upload it using "Choose audio file".',
+    errNotDirectAudio:
+      'This URL opens a web page instead of a direct audio file (.mp3, .wav, .m4a, .ogg).',
+    errTooLarge: 'The audio file at this URL exceeds 15 MB. Please upload it directly from your device.',
+    errTestPlay: 'Could not reach or play this audio URL. Check that it is public.',
+    errSaveFailed: 'Could not save to the server right now. Please try again.',
     errNothingSelected: 'Choose an audio file or paste a URL before saving.',
     closeLabel: 'Close',
   },
@@ -195,7 +233,9 @@ const SOUND_I18N: Record<
     uploadHint: 'Compatible amb MP3, WAV, OGG, M4A, AAC, FLAC, WebM i OPUS.',
     chooseFileBtn: 'Triar àudio al dispositiu',
     orDivider: 'o',
-    urlLabel: '2. Enganxar URL directa d’àudio / música',
+    urlLabel: '2. Enganxar URL d’àudio / música',
+    urlHint:
+      'Accepta enllaços directes (.mp3, .wav, .ogg, .m4a), Dropbox o Google Drive públic. Per a YouTube/Spotify, descarrega l’àudio i puja’l a l’opció 1.',
     urlPlaceholder: 'https://exemple.com/to-o-musica.mp3',
     adminShareToggle: 'Utilitzar també com a to per defecte per a tots els voluntaris',
     adminShareHint:
@@ -210,7 +250,15 @@ const SOUND_I18N: Record<
       'To desat en aquest dispositiu! (Per compartir-ho amb tots, utilitza una URL directa.)',
     resetOk: 'Campana per defecte restaurada!',
     errInvalidFile: 'Selecciona un arxiu d’àudio vàlid.',
-    errTestPlay: 'No s’ha pogut reproduir aquest enllaç o format en aquest navegador.',
+    errUnsupportedFile:
+      'Aquest navegador no ha pogut descodificar aquest format. Prova amb MP3, WAV, M4A, OGG o AAC.',
+    errWebStreamingPage:
+      'Els enllaços de YouTube, Spotify o xarxes socials són pàgines web, no arxius d’àudio directes. Descarrega l’àudio i puja’l des del dispositiu.',
+    errNotDirectAudio:
+      'Aquest enllaç obre una pàgina web en lloc d’un arxiu d’àudio directe (.mp3, .wav, .m4a, .ogg).',
+    errTooLarge: 'L’arxiu d’aquesta URL supera els 15 MB. Puja’l directament des del dispositiu.',
+    errTestPlay: 'No s’ha pogut accedir o reproduir aquesta URL.',
+    errSaveFailed: 'No s’ha pogut desar al servidor ara. Torna-ho a provar.',
     errNothingSelected: 'Tria un arxiu d’àudio o enganxa una URL abans de desar.',
     closeLabel: 'Tancar',
   },
@@ -231,9 +279,25 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
   const [urlInput, setUrlInput] = useState('');
   const [shareWithVolunteers, setShareWithVolunteers] = useState(scope === 'admin');
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [currentSummary, setCurrentSummary] = useState('');
+
+  const mapFailureReason = (reason?: AudioPreviewFailureReason): string => {
+    switch (reason) {
+      case 'web_streaming_page':
+        return txt.errWebStreamingPage;
+      case 'not_direct_audio':
+        return txt.errNotDirectAudio;
+      case 'too_large':
+        return txt.errTooLarge;
+      case 'unsupported_file_format':
+        return txt.errUnsupportedFile;
+      default:
+        return txt.errTestPlay;
+    }
+  };
 
   const refreshSummary = () => {
     const localCfg = getCustomSoundConfig(scope);
@@ -285,7 +349,12 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
     if (!file) return;
     const isAudio =
       file.type.startsWith('audio/') ||
-      /\.(mp3|wav|ogg|m4a|aac|flac|webm|opus|amr|3gp|wma|aiff)$/i.test(file.name);
+      file.type === 'video/mp4' ||
+      file.type === 'video/webm' ||
+      file.type === 'application/ogg' ||
+      /\.(mp3|wav|ogg|oga|m4a|mp4|aac|flac|webm|opus|amr|3gp|wma|aiff|caf)$/i.test(
+        file.name
+      );
     if (!isAudio) {
       setStatusMsg({ ok: false, text: txt.errInvalidFile });
       return;
@@ -296,22 +365,31 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
 
   const handleTest = async () => {
     setStatusMsg(null);
-    if (selectedFile) {
-      const ok = await previewCustomAudio({ type: 'file', file: selectedFile });
-      if (!ok) setStatusMsg({ ok: false, text: txt.errTestPlay });
-      return;
+    setTesting(true);
+    try {
+      if (selectedFile) {
+        const res = await previewCustomAudio({ type: 'file', file: selectedFile });
+        if (!res.ok) setStatusMsg({ ok: false, text: mapFailureReason(res.reason) });
+        return;
+      }
+      if (urlInput.trim()) {
+        const res = await previewCustomAudio({ type: 'url', url: urlInput.trim() });
+        if (!res.ok) {
+          setStatusMsg({ ok: false, text: mapFailureReason(res.reason) });
+        } else if (res.resolvedUrl && res.resolvedUrl !== urlInput.trim()) {
+          setUrlInput(res.resolvedUrl);
+        }
+        return;
+      }
+      await playNotificationSound(scope, globalSoundRaw);
+    } finally {
+      setTesting(false);
     }
-    if (urlInput.trim()) {
-      const ok = await previewCustomAudio({ type: 'url', url: urlInput.trim() });
-      if (!ok) setStatusMsg({ ok: false, text: txt.errTestPlay });
-      return;
-    }
-    await playNotificationSound(scope, globalSoundRaw);
   };
 
   const handleSave = async () => {
     setStatusMsg(null);
-    const trimmedUrl = urlInput.trim();
+    const trimmedUrl = normalizeExternalAudioUrl(urlInput);
     if (!selectedFile && !trimmedUrl) {
       setStatusMsg({ ok: false, text: txt.errNothingSelected });
       return;
@@ -322,6 +400,13 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
       let localOnlyFallback = false;
 
       if (selectedFile) {
+        const testFile = await previewCustomAudio({ type: 'file', file: selectedFile });
+        if (!testFile.ok && testFile.reason === 'unsupported_file_format') {
+          setStatusMsg({ ok: false, text: txt.errUnsupportedFile });
+          setSaving(false);
+          return;
+        }
+
         const savedLocal = await saveCustomSoundFile(scope, selectedFile);
         if (!savedLocal) {
           setStatusMsg({ ok: false, text: txt.errInvalidFile });
@@ -340,17 +425,30 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
           }
         }
       } else if (trimmedUrl) {
-        await saveCustomSoundUrl(scope, trimmedUrl);
+        const testUrl = await previewCustomAudio({ type: 'url', url: trimmedUrl });
+        if (!testUrl.ok && testUrl.reason !== 'autoplay_blocked') {
+          setStatusMsg({ ok: false, text: mapFailureReason(testUrl.reason) });
+          setSaving(false);
+          return;
+        }
+
+        const finalUrl = testUrl.resolvedUrl || trimmedUrl;
+        setUrlInput(finalUrl);
+        await saveCustomSoundUrl(scope, finalUrl);
         if (scope === 'admin' && shareWithVolunteers) {
           await upsertConfigKey(
             'custom_message_sound',
-            JSON.stringify({ url: trimmedUrl, name: trimmedUrl })
+            JSON.stringify({ url: finalUrl, name: finalUrl })
           );
         }
       }
 
       if (onSaved) {
-        await onSaved();
+        try {
+          await onSaved();
+        } catch {
+          // Ignore background reload errors after saving
+        }
       }
       refreshSummary();
       setSelectedFile(null);
@@ -358,9 +456,8 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
         ok: true,
         text: localOnlyFallback ? txt.savedLocalOnlyNote : txt.savedOk,
       });
-      await playNotificationSound(scope, trimmedUrl || globalSoundRaw);
     } catch {
-      setStatusMsg({ ok: false, text: txt.errTestPlay });
+      setStatusMsg({ ok: false, text: txt.errSaveFailed });
     } finally {
       setSaving(false);
     }
@@ -378,11 +475,17 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
         await upsertConfigKey('custom_message_sound', '');
       }
       if (onSaved) {
-        await onSaved();
+        try {
+          await onSaved();
+        } catch {
+          // Ignore reload failure
+        }
       }
       refreshSummary();
       setStatusMsg({ ok: true, text: txt.resetOk });
       await previewCustomAudio({ type: 'default' });
+    } catch {
+      setStatusMsg({ ok: false, text: txt.errSaveFailed });
     } finally {
       setSaving(false);
     }
@@ -434,7 +537,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm,.opus,.amr,.3gp,.wma"
+              accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.webm,.opus,.amr,.3gp,.wma,.mp4,.aiff,.caf"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -464,10 +567,11 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
 
           {/* Option 2: Audio URL */}
           <div className="rounded-xl border border-[#E6DDD6] bg-white p-3.5">
-            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#1E2E2E]">
+            <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-[#1E2E2E]">
               <Link2 className="h-3.5 w-3.5 text-[#006D79]" />
               <span>{txt.urlLabel}</span>
             </label>
+            <p className="mb-2 text-[11px] leading-relaxed text-[#5A6E71]">{txt.urlHint}</p>
             <input
               type="url"
               value={urlInput}
@@ -498,7 +602,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
 
         {statusMsg && (
           <div
-            className={`mt-3 rounded-xl border px-3 py-2 text-xs font-medium ${
+            className={`mt-3 rounded-xl border px-3 py-2 text-xs leading-relaxed font-medium ${
               statusMsg.ok
                 ? 'border-[#B8DEC8] bg-[#E6F4EE] text-[#1E6B4B]'
                 : 'border-[#F2B8B5] bg-[#FDECEC] text-[#9E2A2B]'
@@ -513,7 +617,8 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
             <button
               type="button"
               onClick={() => void handleTest()}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-semibold text-[#1E2E2E] hover:bg-[#FAF6F0]"
+              disabled={testing || saving}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-semibold text-[#1E2E2E] hover:bg-[#FAF6F0] disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5 text-[#006D79]" />
               <span>{txt.testBtn}</span>
@@ -533,7 +638,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
             <button
               type="button"
               onClick={() => void handleReset()}
-              disabled={saving}
+              disabled={saving || testing}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6DDD6] bg-white px-3 py-2 text-xs font-medium text-[#5A6E71] hover:bg-[#FAF6F0] hover:text-[#1E2E2E] disabled:opacity-50"
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -544,7 +649,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
           <button
             type="button"
             onClick={() => void handleSave()}
-            disabled={saving}
+            disabled={saving || testing}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#006D79] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#005862] disabled:opacity-60"
           >
             <Check className="h-3.5 w-3.5" />

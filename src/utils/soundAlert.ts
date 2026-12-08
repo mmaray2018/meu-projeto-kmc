@@ -10,6 +10,20 @@ export interface CustomSoundConfig {
   updatedAt?: string;
 }
 
+export type AudioPreviewFailureReason =
+  | 'web_streaming_page'
+  | 'not_direct_audio'
+  | 'too_large'
+  | 'unsupported_file_format'
+  | 'network_or_url'
+  | 'autoplay_blocked';
+
+export interface AudioPreviewResult {
+  ok: boolean;
+  resolvedUrl?: string;
+  reason?: AudioPreviewFailureReason;
+}
+
 const SOUND_DB_NAME = 'kmc_barcelona_sound_db';
 const SOUND_STORE = 'custom_sounds';
 const SOUND_DB_VERSION = 1;
@@ -72,9 +86,12 @@ export function unlockAudioContext(): void {
 export function stopNotificationSound(): void {
   if (activeAudio) {
     try {
+      activeAudio.onended = null;
+      activeAudio.onerror = null;
       activeAudio.pause();
       activeAudio.currentTime = 0;
-      activeAudio.src = '';
+      activeAudio.removeAttribute('src');
+      activeAudio.load();
     } catch {
       // Ignore cleanup errors
     }
@@ -89,6 +106,65 @@ export function stopNotificationSound(): void {
     activeObjectUrl = null;
   }
   notifyPlaybackChange(false);
+}
+
+export function normalizeExternalAudioUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('blob:') || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+  try {
+    const u = new URL(trimmed);
+    const host = u.hostname.toLowerCase();
+
+    // Dropbox share link -> direct raw stream
+    if (host === 'dropbox.com' || host.endsWith('.dropbox.com')) {
+      u.searchParams.delete('dl');
+      u.searchParams.set('raw', '1');
+      return u.toString();
+    }
+
+    // Google Drive share link -> direct download URL
+    if (host === 'drive.google.com') {
+      const fileMatch = u.pathname.match(/\/file\/d\/([^/]+)/);
+      const id = fileMatch?.[1] || u.searchParams.get('id');
+      if (id) {
+        return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+      }
+    }
+
+    // GitHub blob link -> raw file URL
+    if (host === 'github.com' && u.pathname.includes('/blob/')) {
+      const rawPath = u.pathname.replace('/blob/', '/');
+      return `https://raw.githubusercontent.com${rawPath}`;
+    }
+
+    return u.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
+export function isWebStreamingPageUrl(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl.trim()).hostname.toLowerCase();
+    return (
+      host === 'youtu.be' ||
+      host.endsWith('youtube.com') ||
+      host.endsWith('spotify.com') ||
+      host === 'spotify.link' ||
+      host === 'music.apple.com' ||
+      host.endsWith('deezer.com') ||
+      host.endsWith('soundcloud.com') ||
+      host.endsWith('tiktok.com') ||
+      host.endsWith('instagram.com') ||
+      host.endsWith('facebook.com') ||
+      host === 'fb.watch'
+    );
+  } catch {
+    return false;
+  }
 }
 
 function openSoundDb(): Promise<IDBDatabase | null> {
@@ -217,7 +293,7 @@ export async function saveCustomSoundUrl(
   fileName?: string
 ): Promise<void> {
   await deleteSoundBlob(scope);
-  const cleanUrl = url.trim();
+  const cleanUrl = normalizeExternalAudioUrl(url);
   if (!cleanUrl) {
     lsRemove(metaKey(scope));
     return;
@@ -256,23 +332,41 @@ export function parseGlobalCustomSound(rawValue?: string | null): {
   return { url: raw, name: raw };
 }
 
-async function playAudioSrc(src: string, isObjectUrl = false): Promise<boolean> {
-  if (!src) return false;
+async function playAudioSrc(
+  src: string,
+  isObjectUrl = false
+): Promise<{ ok: boolean; errorName?: string }> {
+  if (!src) return { ok: false };
   stopNotificationSound();
   return new Promise((resolve) => {
+    let settled = false;
+    let timeoutId: number | null = null;
+
+    const finish = (ok: boolean, errorName?: string) => {
+      if (timeoutId !== null && typeof window !== 'undefined') {
+        window.clearTimeout(timeoutId);
+      }
+      if (!settled) {
+        settled = true;
+        resolve({ ok, errorName });
+      }
+    };
+
     try {
-      const audio = new Audio(src);
+      const audio = new Audio();
       audio.preload = 'auto';
+      audio.src = src;
       activeAudio = audio;
       if (isObjectUrl) activeObjectUrl = src;
 
-      let settled = false;
-      const finish = (ok: boolean) => {
-        if (!settled) {
-          settled = true;
-          resolve(ok);
-        }
-      };
+      if (typeof window !== 'undefined') {
+        timeoutId = window.setTimeout(() => {
+          if (!settled) {
+            if (activeAudio === audio) stopNotificationSound();
+            finish(false, 'TimeoutError');
+          }
+        }, 12000);
+      }
 
       audio.onended = () => {
         if (activeAudio === audio) {
@@ -284,26 +378,87 @@ async function playAudioSrc(src: string, isObjectUrl = false): Promise<boolean> 
         if (activeAudio === audio) {
           stopNotificationSound();
         }
-        finish(false);
+        finish(false, 'MediaError');
       };
 
       notifyPlaybackChange(true);
       const p = audio.play();
       if (p && typeof p.then === 'function') {
-        p.then(() => finish(true)).catch(() => {
+        p.then(() => finish(true)).catch((err: unknown) => {
+          const name = err instanceof Error ? err.name : 'PlayError';
           if (activeAudio === audio) {
             stopNotificationSound();
           }
-          finish(false);
+          finish(false, name);
         });
       } else {
         finish(true);
       }
-    } catch {
+    } catch (err: unknown) {
       stopNotificationSound();
-      resolve(false);
+      finish(false, err instanceof Error ? err.name : 'Exception');
     }
   });
+}
+
+async function probeAudioUrlViaServer(
+  normalizedUrl: string
+): Promise<{ ok: boolean; code?: string }> {
+  try {
+    const res = await fetch(
+      `/api/audio-proxy?probe=1&url=${encodeURIComponent(normalizedUrl)}`,
+      { cache: 'no-store' }
+    );
+    if (res.ok) return { ok: true };
+    const body = (await res.json().catch(() => ({}))) as { code?: string };
+    return { ok: false, code: body.code };
+  } catch {
+    return { ok: false };
+  }
+}
+
+async function playExternalUrlWithFallback(rawUrl: string): Promise<AudioPreviewResult> {
+  const normalized = normalizeExternalAudioUrl(rawUrl);
+  if (!normalized) {
+    return { ok: false, reason: 'network_or_url' };
+  }
+
+  if (isWebStreamingPageUrl(normalized)) {
+    return { ok: false, reason: 'web_streaming_page' };
+  }
+
+  // 1) Try direct playback first (works natively on CORS-friendly / direct audio URLs)
+  const directRes = await playAudioSrc(normalized, false);
+  if (directRes.ok) {
+    return { ok: true, resolvedUrl: normalized };
+  }
+  if (directRes.errorName === 'NotAllowedError') {
+    return { ok: false, reason: 'autoplay_blocked' };
+  }
+
+  // 2) Try server-side proxy fallback for HTTP/CORS/hotlink/redirect/Drive/og:audio URLs
+  if (/^https?:\/\//i.test(normalized)) {
+    const probe = await probeAudioUrlViaServer(normalized);
+    if (probe.ok) {
+      const proxyUrl = `/api/audio-proxy?url=${encodeURIComponent(normalized)}`;
+      const proxyPlay = await playAudioSrc(proxyUrl, false);
+      if (proxyPlay.ok) {
+        return { ok: true, resolvedUrl: normalized };
+      }
+      if (proxyPlay.errorName === 'NotAllowedError') {
+        return { ok: false, reason: 'autoplay_blocked' };
+      }
+      return { ok: false, reason: 'unsupported_file_format' };
+    }
+    if (probe.code === 'not_direct_audio') {
+      return { ok: false, reason: 'not_direct_audio' };
+    }
+    if (probe.code === 'too_large') {
+      return { ok: false, reason: 'too_large' };
+    }
+  }
+
+  return { ok: false, reason: 'network_or_url' };
 }
 
 export async function playBellChime(): Promise<void> {
@@ -341,18 +496,28 @@ export async function previewCustomAudio(
     | { type: 'file'; file: File }
     | { type: 'url'; url: string }
     | { type: 'default' }
-): Promise<boolean> {
+): Promise<AudioPreviewResult> {
   unlockAudioContext();
   if (source.type === 'default') {
     stopNotificationSound();
     await playBellChime();
-    return true;
+    return { ok: true };
   }
   if (source.type === 'file') {
     const objectUrl = URL.createObjectURL(source.file);
-    return playAudioSrc(objectUrl, true);
+    const res = await playAudioSrc(objectUrl, true);
+    if (res.ok) {
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      reason:
+        res.errorName === 'NotAllowedError'
+          ? 'autoplay_blocked'
+          : 'unsupported_file_format',
+    };
   }
-  return playAudioSrc(source.url.trim(), false);
+  return playExternalUrlWithFallback(source.url);
 }
 
 export async function playNotificationSound(
@@ -366,19 +531,19 @@ export async function playNotificationSound(
     if (blob) {
       const objectUrl = URL.createObjectURL(blob);
       const played = await playAudioSrc(objectUrl, true);
-      if (played) return;
+      if (played.ok) return;
     }
   }
 
   if (cfg.source === 'url' && cfg.url) {
-    const played = await playAudioSrc(cfg.url, false);
-    if (played) return;
+    const res = await playExternalUrlWithFallback(cfg.url);
+    if (res.ok) return;
   }
 
   const globalCfg = parseGlobalCustomSound(globalFallbackRaw);
   if (globalCfg.url) {
-    const played = await playAudioSrc(globalCfg.url, false);
-    if (played) return;
+    const res = await playExternalUrlWithFallback(globalCfg.url);
+    if (res.ok) return;
   }
 
   await playBellChime();
