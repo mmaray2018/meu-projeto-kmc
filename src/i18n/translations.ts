@@ -64,6 +64,8 @@ export const TRANSLATIONS = {
     cadEntradaLabel: 'Data de entrada *',
     cadSaidaLabel: 'Data prevista de saída',
     cadSaidaHint: 'Opcional — informe caso já tenha data de saída',
+    cadSaidaGoogleAutoHint:
+      'Preenchida automaticamente para 1 semana (7 dias) via Google — pode ajustar se precisar',
     cadDatasInvalidas: 'A data de saída não pode ser anterior à data de entrada.',
     fotoPerfilLabel: 'Foto de perfil (opcional)',
     fotoDocLabel: 'Foto do documento de identificação (opcional)',
@@ -206,6 +208,8 @@ export const TRANSLATIONS = {
     cadEntradaLabel: 'Fecha de entrada *',
     cadSaidaLabel: 'Fecha prevista de salida',
     cadSaidaHint: 'Opcional — indícala si ya tienes fecha de salida',
+    cadSaidaGoogleAutoHint:
+      'Completada automáticamente para 1 semana (7 días) vía Google — puedes ajustarla si hace falta',
     cadDatasInvalidas: 'La fecha de salida no puede ser anterior a la fecha de entrada.',
     fotoPerfilLabel: 'Foto de perfil (opcional)',
     fotoDocLabel: 'Foto del documento de identidad (opcional)',
@@ -348,6 +352,8 @@ export const TRANSLATIONS = {
     cadEntradaLabel: 'Arrival date *',
     cadSaidaLabel: 'Planned departure date',
     cadSaidaHint: 'Optional — leave blank if open-ended',
+    cadSaidaGoogleAutoHint:
+      'Auto-filled for 1 week (7 days) via Google — you can adjust it if needed',
     cadDatasInvalidas: 'Departure date cannot be earlier than arrival date.',
     fotoPerfilLabel: 'Profile photo (optional)',
     fotoDocLabel: 'ID document photo (optional)',
@@ -490,6 +496,8 @@ export const TRANSLATIONS = {
     cadEntradaLabel: 'Data d’entrada *',
     cadSaidaLabel: 'Data prevista de sortida',
     cadSaidaHint: 'Opcional — indica-la si ja tens data de sortida',
+    cadSaidaGoogleAutoHint:
+      'Emplenada automàticament per a 1 setmana (7 dies) via Google — la pots ajustar si cal',
     cadDatasInvalidas: 'La data de sortida no pot ser anterior a la data d’entrada.',
     fotoPerfilLabel: 'Foto de perfil (opcional)',
     fotoDocLabel: 'Foto del document d’identitat (opcional)',

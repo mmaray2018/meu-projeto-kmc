@@ -22,6 +22,17 @@ function extractPhoneDigits(value?: string | null): string {
   return String(value || '').replace(/\D/g, '');
 }
 
+function addDaysIso(isoDate: string, days: number): string {
+  const base = isoDate ? new Date(`${isoDate}T00:00:00`) : new Date();
+  if (Number.isNaN(base.getTime())) {
+    const fallback = new Date();
+    fallback.setDate(fallback.getDate() + days);
+    return fallback.toISOString().slice(0, 10);
+  }
+  base.setDate(base.getDate() + days);
+  return base.toISOString().slice(0, 10);
+}
+
 function extractVolunteerPhoneCandidates(v: Volunteer): string[] {
   const rawList: string[] = [];
   if (v.whatsapp) rawList.push(v.whatsapp);
@@ -124,6 +135,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
   const [cadTel, setCadTel] = useState('');
   const [cadEntrada, setCadEntrada] = useState(() => new Date().toISOString().slice(0, 10));
   const [cadSaida, setCadSaida] = useState('');
+  const [cadSaidaAutoGoogle, setCadSaidaAutoGoogle] = useState(false);
   const [perfilFile, setPerfilFile] = useState<File | null>(null);
   const [perfilPreview, setPerfilPreview] = useState<string>('');
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -278,10 +290,15 @@ export const EntryView: React.FC<EntryViewProps> = ({
         return;
       }
 
-      // New volunteer via Gmail: prefill form and keep pending until Admin approves
+      // New volunteer via Gmail: prefill form with 1-week stay (today -> +7 days) and keep pending until Admin approves
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const entryDate = cadEntrada.trim() || todayIso;
       setGoogleProfile(profile);
       if (profile.displayName) setCadNome(profile.displayName);
       setCadEmail(profile.email);
+      setCadEntrada(entryDate);
+      setCadSaida(addDaysIso(entryDate, 7));
+      setCadSaidaAutoGoogle(true);
       if (profile.photoUrl && !perfilFile) {
         setPerfilPreview(profile.photoUrl);
       }
@@ -328,6 +345,10 @@ export const EntryView: React.FC<EntryViewProps> = ({
     setGoogleProfile(null);
     if (prevEmail && cadEmail === prevEmail) {
       setCadEmail('');
+    }
+    if (cadSaidaAutoGoogle) {
+      setCadSaida('');
+      setCadSaidaAutoGoogle(false);
     }
     if (!perfilFile && prevPhoto && perfilPreview === prevPhoto) {
       setPerfilPreview('');
@@ -719,7 +740,9 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     onChange={(e) => {
                       const next = e.target.value;
                       setCadEntrada(next);
-                      if (cadSaida && next && cadSaida < next) {
+                      if (cadSaidaAutoGoogle && next) {
+                        setCadSaida(addDaysIso(next, 7));
+                      } else if (cadSaida && next && cadSaida < next) {
                         setCadSaida(next);
                       }
                     }}
@@ -736,10 +759,15 @@ export const EntryView: React.FC<EntryViewProps> = ({
                     type="date"
                     min={cadEntrada || undefined}
                     value={cadSaida}
-                    onChange={(e) => setCadSaida(e.target.value)}
+                    onChange={(e) => {
+                      setCadSaida(e.target.value);
+                      setCadSaidaAutoGoogle(false);
+                    }}
                     className="min-h-[46px] w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3.5 py-2.5 text-base text-[#1E2E2E] focus:border-[#006D79] focus:bg-white focus:outline-none"
                   />
-                  <p className="mt-1 text-[11px] text-[#5A6E71]">{t('cadSaidaHint')}</p>
+                  <p className="mt-1 text-[11px] text-[#5A6E71]">
+                    {cadSaidaAutoGoogle ? t('cadSaidaGoogleAutoHint') : t('cadSaidaHint')}
+                  </p>
                 </div>
               </div>
 

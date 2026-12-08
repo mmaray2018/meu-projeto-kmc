@@ -514,6 +514,89 @@ export const AdminView: React.FC<AdminViewProps> = ({
     [volunteers]
   );
 
+  const autoRenewConfig = useMemo<{ enabled: boolean; days: number }>(() => {
+    try {
+      const raw = conteudos.auto_renew_weekly_vols;
+      if (!raw) return { enabled: false, days: 7 };
+      const parsed = JSON.parse(raw) as { enabled?: unknown; days?: unknown };
+      const parsedDays = Number(parsed.days);
+      return {
+        enabled: Boolean(parsed.enabled),
+        days:
+          Number.isFinite(parsedDays) && parsedDays >= 1 && parsedDays <= 365
+            ? Math.round(parsedDays)
+            : 7,
+      };
+    } catch {
+      return { enabled: false, days: 7 };
+    }
+  }, [conteudos.auto_renew_weekly_vols]);
+
+  const [autoRenewDaysDraft, setAutoRenewDaysDraft] = useState<string>(() =>
+    String(autoRenewConfig.days)
+  );
+  const [savingAutoRenew, setSavingAutoRenew] = useState(false);
+  const [customRenewVolId, setCustomRenewVolId] = useState<string | null>(null);
+  const [customRenewDaysInput, setCustomRenewDaysInput] = useState<string>('7');
+  const autoRenewProcessedRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    setAutoRenewDaysDraft(String(autoRenewConfig.days));
+  }, [autoRenewConfig.days]);
+
+  useEffect(() => {
+    if (!autoRenewConfig.enabled || activeVolunteers.length === 0) return;
+    const todayStr = hojeISO();
+    const stepDays = autoRenewConfig.days || 7;
+    const candidates = activeVolunteers.filter((v) => {
+      if (!v.data_saida) return false;
+      if (v.data_saida > todayStr) return false;
+      const sig = `${String(v.id)}:${v.data_saida}:${stepDays}`;
+      return !autoRenewProcessedRef.current.has(sig);
+    });
+    if (candidates.length === 0) return;
+
+    let active = true;
+    candidates.forEach((v) => {
+      autoRenewProcessedRef.current.add(`${String(v.id)}:${v.data_saida}:${stepDays}`);
+    });
+
+    void (async () => {
+      const renewedNames: string[] = [];
+      for (const v of candidates) {
+        const base = new Date(`${v.data_saida}T00:00:00`);
+        base.setDate(base.getDate() + stepDays);
+        let nova = base.toISOString().slice(0, 10);
+        if (nova <= todayStr) {
+          const fromToday = new Date(`${todayStr}T00:00:00`);
+          fromToday.setDate(fromToday.getDate() + stepDays);
+          nova = fromToday.toISOString().slice(0, 10);
+        }
+        try {
+          await patchSeguro('voluntarios', v.id, { data_saida: nova });
+          void recordVolunteerHistory(
+            { ...v, data_saida: nova },
+            { status: 'ativo', tasks }
+          ).catch(() => {});
+          renewedNames.push(`${v.nome || v.name || '—'} → ${nova}`);
+        } catch {
+          autoRenewProcessedRef.current.delete(`${String(v.id)}:${v.data_saida}:${stepDays}`);
+        }
+      }
+      if (active && renewedNames.length > 0) {
+        setVolStatus({
+          ok: true,
+          msg: `${tr('autoRenewedNotice').replace('{days}', String(stepDays))} ${renewedNames.join(', ')}`,
+        });
+        await onReload();
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [activeVolunteers, autoRenewConfig.days, autoRenewConfig.enabled, onReload, tasks, tr]);
+
   const lastHistorySyncSigRef = useRef<string>('');
   useEffect(() => {
     if (volunteers.length === 0) return;
@@ -903,9 +986,33 @@ export const AdminView: React.FC<AdminViewProps> = ({
     }
   };
 
-  const handleRenewVolunteer = async (v: Volunteer) => {
+  const handleSaveAutoRenewConfig = async (nextEnabled: boolean, overrideDays?: number) => {
+    const rawDays = overrideDays ?? Number(autoRenewDaysDraft);
+    const safeDays =
+      Number.isFinite(rawDays) && rawDays >= 1 && rawDays <= 365 ? Math.round(rawDays) : 7;
+    setSavingAutoRenew(true);
+    try {
+      await upsertConfigKey(
+        'auto_renew_weekly_vols',
+        JSON.stringify({ enabled: nextEnabled, days: safeDays })
+      );
+      setAutoRenewDaysDraft(String(safeDays));
+      setVolStatus({ ok: true, msg: tr('autoRenewSavedOk') });
+      await onReload();
+    } catch (err) {
+      setVolStatus({
+        ok: false,
+        msg: `❌ ${err instanceof Error ? err.message : tr('errRenew')}`,
+      });
+    } finally {
+      setSavingAutoRenew(false);
+    }
+  };
+
+  const handleRenewVolunteer = async (v: Volunteer, days = 7) => {
+    const safeDays = Number.isFinite(days) && days >= 1 ? Math.round(days) : 7;
     const base = v.data_saida ? new Date(`${v.data_saida}T00:00:00`) : new Date();
-    base.setDate(base.getDate() + 30);
+    base.setDate(base.getDate() + safeDays);
     const nova = base.toISOString().slice(0, 10);
     try {
       await patchSeguro('voluntarios', v.id, { data_saida: nova });
@@ -913,7 +1020,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
         { ...v, data_saida: nova },
         { status: isPendenteVol(v) ? 'pendente' : 'ativo', tasks }
       ).catch(() => {});
-      setVolStatus({ ok: true, msg: `${tr('okRenewedUntil')} ${nova}` });
+      setCustomRenewVolId(null);
+      setVolStatus({ ok: true, msg: `${tr('okRenewedUntil')} ${nova} (+${safeDays}d)` });
       await onReload();
     } catch (err) {
       setVolStatus({
@@ -2277,10 +2385,17 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                     : `${tr('leavesInDaysPrefix')} ${d} ${tr('leavesInDaysMid')} (${v.data_saida})`}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => void handleRenewVolunteer(v)}
+                                  onClick={() => void handleRenewVolunteer(v, 7)}
+                                  className="cursor-pointer rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] px-2.5 py-1 font-semibold text-[#006D79] hover:bg-[#dcecef]"
+                                >
+                                  {tr('plus7Days')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRenewVolunteer(v, 30)}
                                   className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   {tr('plus30Days')}
@@ -2651,7 +2766,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                             <div>
                               <div className="text-sm font-semibold text-[#1E2E2E]">{nome}</div>
                               <div className="mt-0.5 text-xs text-[#5A6E71]">
-                                {[tel, v.email, `${tr('entryPrefix')} ${v.data_entrada || '—'}`, trRole(v.funcao)]
+                                {[
+                                  tel,
+                                  v.email,
+                                  `${tr('entryPrefix')} ${v.data_entrada || '—'}${
+                                    v.data_saida ? ` → ${v.data_saida}` : ''
+                                  }`,
+                                  trRole(v.funcao),
+                                ]
                                   .filter(Boolean)
                                   .join(' · ')}
                               </div>
@@ -2779,6 +2901,62 @@ export const AdminView: React.FC<AdminViewProps> = ({
                       </div>
                     )}
 
+                    {/* Optional Automated Stay Renewal Control Bar */}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/80 px-3 py-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#1E2E2E]">
+                          {tr('autoRenewTitle')}
+                        </div>
+                        <p className="text-[11px] text-[#5A6E71]">{tr('autoRenewDesc')}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <label className="flex items-center gap-1 text-[11px] font-medium text-[#5A6E71]">
+                          <span>{tr('autoRenewStepLabel')}</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
+                            value={autoRenewDaysDraft}
+                            onChange={(e) => setAutoRenewDaysDraft(e.target.value)}
+                            onBlur={() => {
+                              const parsed = Number(autoRenewDaysDraft);
+                              if (
+                                Number.isFinite(parsed) &&
+                                parsed >= 1 &&
+                                parsed <= 365 &&
+                                Math.round(parsed) !== autoRenewConfig.days
+                              ) {
+                                void handleSaveAutoRenewConfig(autoRenewConfig.enabled, parsed);
+                              }
+                            }}
+                            className="h-7 w-14 rounded-lg border border-[#E6DDD6] bg-white px-2 text-center font-mono text-xs font-semibold text-[#1E2E2E] focus:border-[#006D79] focus:outline-none"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={savingAutoRenew}
+                          onClick={() =>
+                            void handleSaveAutoRenewConfig(!autoRenewConfig.enabled)
+                          }
+                          aria-pressed={autoRenewConfig.enabled}
+                          className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                            autoRenewConfig.enabled
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                              : 'border-[#E6DDD6] bg-white text-[#5A6E71] hover:border-[#9ECBD0] hover:text-[#1E2E2E]'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              autoRenewConfig.enabled ? 'bg-emerald-500' : 'bg-slate-300'
+                            }`}
+                          />
+                          <span>
+                            {autoRenewConfig.enabled ? tr('autoRenewOn') : tr('autoRenewOff')}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+
                     <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                       <div className="relative min-w-0 flex-1">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#5A6E71]" />
@@ -2864,7 +3042,16 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   </span>
                                 </div>
                                 <div className="mt-0.5 text-xs text-[#5A6E71]">
-                                  {[trRole(v.funcao), tel, v.email].filter(Boolean).join(' · ')}
+                                  {[
+                                    trRole(v.funcao),
+                                    tel,
+                                    v.email,
+                                    v.data_entrada || v.data_saida
+                                      ? `${v.data_entrada || '—'} → ${v.data_saida || '—'}`
+                                      : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
                                 </div>
                                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#EFECE6]">
                                   <div
@@ -2935,12 +3122,63 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void handleRenewVolunteer(v)}
+                                onClick={() => void handleRenewVolunteer(v, 7)}
+                                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#9ECBD0] bg-[#E6F3F5] px-2.5 text-xs font-semibold text-[#006D79] hover:bg-[#dcecef]"
+                              >
+                                <RotateCw className="h-3 w-3" />
+                                <span>{tr('plus7Days')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleRenewVolunteer(v, 30)}
                                 className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                               >
-                                <RotateCw className="h-3 w-3 text-[#5A6E71]" />
                                 <span>{tr('plus30Days')}</span>
                               </button>
+                              {customRenewVolId === String(v.id) ? (
+                                <div className="inline-flex items-center gap-1 rounded-lg border border-[#9ECBD0] bg-white px-1.5 py-0.5">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={365}
+                                    value={customRenewDaysInput}
+                                    onChange={(e) => setCustomRenewDaysInput(e.target.value)}
+                                    placeholder={tr('customDaysPh')}
+                                    className="h-6 w-12 rounded bg-[#FAF6F0] px-1 text-center font-mono text-xs font-semibold text-[#1E2E2E] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const parsed = Number(customRenewDaysInput);
+                                      void handleRenewVolunteer(
+                                        v,
+                                        Number.isFinite(parsed) && parsed >= 1 ? parsed : 7
+                                      );
+                                    }}
+                                    className="h-6 cursor-pointer rounded bg-[#006D79] px-2 text-[11px] font-semibold text-white hover:bg-[#005862]"
+                                  >
+                                    {tr('renewCustomBtn')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCustomRenewVolId(null)}
+                                    className="h-6 cursor-pointer px-1 text-xs text-[#5A6E71] hover:text-[#1E2E2E]"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCustomRenewVolId(String(v.id));
+                                    setCustomRenewDaysInput(String(autoRenewConfig.days || 7));
+                                  }}
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#E6DDD6] bg-white px-2 text-xs font-medium text-[#5A6E71] hover:border-[#9ECBD0] hover:text-[#1E2E2E]"
+                                >
+                                  <span>+X {tr('customDaysPh').toLowerCase()}</span>
+                                </button>
+                              )}
                               {confirmFinishVolKey === finishKey ? (
                                 <>
                                   <button
