@@ -1,4 +1,4 @@
-const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15 MB limit for proxied ringtones
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB limit safe for serverless proxy responses
 const MAX_HTML_BYTES = 350 * 1024;
 const FETCH_TIMEOUT_MS = 12000;
 

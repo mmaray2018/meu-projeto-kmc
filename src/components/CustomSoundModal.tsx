@@ -97,7 +97,7 @@ const SOUND_I18N: Record<
     localFileTag: 'Arquivo do aparelho',
     customUrlTag: 'Link de áudio (URL)',
     uploadTitle: '1. Subir arquivo de música ou toque (todos os formatos)',
-    uploadHint: 'Aceita MP3, WAV, OGG, M4A, AAC, FLAC, WebM, OPUS e toques do celular.',
+    uploadHint: 'Aceita MP3, MP4, WAV, OGG, M4A, AAC, FLAC, WebM, OPUS e toques do celular.',
     chooseFileBtn: 'Escolher áudio no aparelho',
     orDivider: 'ou',
     urlLabel: '2. Colar URL de áudio / música',
@@ -142,7 +142,7 @@ const SOUND_I18N: Record<
     localFileTag: 'Archivo del dispositivo',
     customUrlTag: 'Enlace de audio (URL)',
     uploadTitle: '1. Subir archivo de música o tono (todos los formatos)',
-    uploadHint: 'Compatible con MP3, WAV, OGG, M4A, AAC, FLAC, WebM y OPUS.',
+    uploadHint: 'Compatible con MP3, MP4, WAV, OGG, M4A, AAC, FLAC, WebM y OPUS.',
     chooseFileBtn: 'Elegir audio del dispositivo',
     orDivider: 'o',
     urlLabel: '2. Pegar URL de audio / música',
@@ -186,7 +186,7 @@ const SOUND_I18N: Record<
     localFileTag: 'Device audio file',
     customUrlTag: 'Audio link (URL)',
     uploadTitle: '1. Upload music or ringtone file (all formats)',
-    uploadHint: 'Supports MP3, WAV, OGG, M4A, AAC, FLAC, WebM, and OPUS.',
+    uploadHint: 'Supports MP3, MP4, WAV, OGG, M4A, AAC, FLAC, WebM, and OPUS.',
     chooseFileBtn: 'Choose audio file',
     orDivider: 'or',
     urlLabel: '2. Paste audio / music URL',
@@ -230,7 +230,7 @@ const SOUND_I18N: Record<
     localFileTag: 'Arxiu del dispositiu',
     customUrlTag: 'Enllaç d’àudio (URL)',
     uploadTitle: '1. Pujar arxiu de música o to (tots els formats)',
-    uploadHint: 'Compatible amb MP3, WAV, OGG, M4A, AAC, FLAC, WebM i OPUS.',
+    uploadHint: 'Compatible amb MP3, MP4, WAV, OGG, M4A, AAC, FLAC, WebM i OPUS.',
     chooseFileBtn: 'Triar àudio al dispositiu',
     orDivider: 'o',
     urlLabel: '2. Enganxar URL d’àudio / música',
@@ -537,7 +537,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.webm,.opus,.amr,.3gp,.wma,.mp4,.aiff,.caf"
+              accept="audio/*,video/mp4,video/webm,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.webm,.opus,.amr,.3gp,.wma,.mp4,.aiff,.caf"
               onChange={handleFileChange}
               className="hidden"
             />

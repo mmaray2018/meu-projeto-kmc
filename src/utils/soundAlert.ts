@@ -33,7 +33,7 @@ function metaKey(scope: SoundScope): string {
 }
 
 let sharedAudioCtx: AudioContext | null = null;
-let activeAudio: HTMLAudioElement | null = null;
+let activeAudio: HTMLMediaElement | null = null;
 let activeObjectUrl: string | null = null;
 const playbackListeners = new Set<(playing: boolean) => void>();
 
@@ -332,8 +332,9 @@ export function parseGlobalCustomSound(rawValue?: string | null): {
   return { url: raw, name: raw };
 }
 
-async function playAudioSrc(
+async function playElementSrc(
   src: string,
+  kind: 'audio' | 'video',
   isObjectUrl = false
 ): Promise<{ ok: boolean; errorName?: string }> {
   if (!src) return { ok: false };
@@ -353,40 +354,49 @@ async function playAudioSrc(
     };
 
     try {
-      const audio = new Audio();
-      audio.preload = 'auto';
-      audio.src = src;
-      activeAudio = audio;
+      const media: HTMLMediaElement =
+        kind === 'video' && typeof document !== 'undefined'
+          ? (() => {
+              const v = document.createElement('video');
+              v.playsInline = true;
+              v.muted = false;
+              return v;
+            })()
+          : new Audio();
+
+      media.preload = 'auto';
+      media.src = src;
+      activeAudio = media;
       if (isObjectUrl) activeObjectUrl = src;
 
       if (typeof window !== 'undefined') {
         timeoutId = window.setTimeout(() => {
           if (!settled) {
-            if (activeAudio === audio) stopNotificationSound();
+            if (activeAudio === media) stopNotificationSound();
             finish(false, 'TimeoutError');
           }
         }, 12000);
       }
 
-      audio.onended = () => {
-        if (activeAudio === audio) {
+      media.onended = () => {
+        if (activeAudio === media) {
           stopNotificationSound();
         }
       };
 
-      audio.onerror = () => {
-        if (activeAudio === audio) {
+      media.onerror = () => {
+        if (activeAudio === media) {
           stopNotificationSound();
         }
         finish(false, 'MediaError');
       };
 
       notifyPlaybackChange(true);
-      const p = audio.play();
+      const p = media.play();
       if (p && typeof p.then === 'function') {
         p.then(() => finish(true)).catch((err: unknown) => {
           const name = err instanceof Error ? err.name : 'PlayError';
-          if (activeAudio === audio) {
+          if (activeAudio === media) {
             stopNotificationSound();
           }
           finish(false, name);
@@ -399,6 +409,24 @@ async function playAudioSrc(
       finish(false, err instanceof Error ? err.name : 'Exception');
     }
   });
+}
+
+async function playAudioSrc(
+  src: string,
+  isObjectUrl = false,
+  preferVideoFallback = false
+): Promise<{ ok: boolean; errorName?: string }> {
+  const first = await playElementSrc(src, 'audio', isObjectUrl);
+  if (first.ok || first.errorName === 'NotAllowedError') {
+    return first;
+  }
+  if (
+    preferVideoFallback ||
+    /\.(mp4|m4v|mov|webm|3gp)(?:\?|$)/i.test(src)
+  ) {
+    return playElementSrc(src, 'video', isObjectUrl);
+  }
+  return first;
 }
 
 async function probeAudioUrlViaServer(
@@ -505,7 +533,10 @@ export async function previewCustomAudio(
   }
   if (source.type === 'file') {
     const objectUrl = URL.createObjectURL(source.file);
-    const res = await playAudioSrc(objectUrl, true);
+    const isVideoContainer =
+      source.file.type.startsWith('video/') ||
+      /\.(mp4|m4v|mov|webm|3gp)$/i.test(source.file.name);
+    const res = await playAudioSrc(objectUrl, true, isVideoContainer);
     if (res.ok) {
       return { ok: true };
     }
@@ -530,7 +561,10 @@ export async function playNotificationSound(
     const blob = await loadSoundBlob(scope);
     if (blob) {
       const objectUrl = URL.createObjectURL(blob);
-      const played = await playAudioSrc(objectUrl, true);
+      const isVideoContainer =
+        (cfg.mimeType || blob.type || '').startsWith('video/') ||
+        /\.(mp4|m4v|mov|webm|3gp)$/i.test(cfg.fileName || '');
+      const played = await playAudioSrc(objectUrl, true, isVideoContainer);
       if (played.ok) return;
     }
   }
