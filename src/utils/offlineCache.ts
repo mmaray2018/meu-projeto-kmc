@@ -269,21 +269,8 @@ export async function loadVolunteerOfflineSnapshot(
   return snap;
 }
 
-export async function saveVolunteerEntryList(volunteers: VolunteerEntryOption[]): Promise<void> {
-  const minimal: VolunteerEntryOption[] = volunteers.map((v) => ({
-    id: v.id,
-    nome: v.nome,
-    name: v.name,
-    funcao: v.funcao,
-    aprovado: v.aprovado,
-    status_aprovacao: v.status_aprovacao,
-  }));
-  await writeStoreValue(ENTRY_LIST_KEY, minimal);
-}
-
-export async function loadVolunteerEntryList(): Promise<Volunteer[]> {
-  const list = await readStoreValue<VolunteerEntryOption[]>(ENTRY_LIST_KEY);
-  return Array.isArray(list) ? (list as Volunteer[]) : [];
+export async function clearVolunteerEntryList(): Promise<void> {
+  await removeStoreValue(ENTRY_LIST_KEY);
 }
 
 export async function loadPendingTaskQueue(

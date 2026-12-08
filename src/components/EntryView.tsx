@@ -22,6 +22,18 @@ function extractPhoneDigits(value?: string | null): string {
   return String(value || '').replace(/\D/g, '');
 }
 
+function extractVolunteerPhoneCandidates(v: Volunteer): string[] {
+  const rawList: string[] = [];
+  if (v.whatsapp) rawList.push(v.whatsapp);
+  if (v.telefone) rawList.push(v.telefone);
+  const notas = String(v.notas || '');
+  const waMatch = notas.match(/whatsapp:([^|]+)/i);
+  if (waMatch?.[1]) rawList.push(waMatch[1]);
+  const telMatch = notas.match(/telefone:([^|]+)/i);
+  if (telMatch?.[1]) rawList.push(telMatch[1]);
+  return rawList.map((item) => extractPhoneDigits(item)).filter(Boolean);
+}
+
 function matchesVolunteerContact(v: Volunteer, contactInput: string): boolean {
   const clean = contactInput.trim().toLowerCase();
   if (!clean) return false;
@@ -31,13 +43,20 @@ function matchesVolunteerContact(v: Volunteer, contactInput: string): boolean {
   }
   const inputDigits = extractPhoneDigits(clean);
   if (inputDigits.length < 6) return false;
-  const volPhoneDigits = extractPhoneDigits(v.whatsapp || v.telefone);
-  if (!volPhoneDigits) return false;
-  if (volPhoneDigits === inputDigits) return true;
-  if (Math.min(volPhoneDigits.length, inputDigits.length) >= 8) {
-    return volPhoneDigits.endsWith(inputDigits) || inputDigits.endsWith(volPhoneDigits);
-  }
-  return false;
+  const phoneCandidates = extractVolunteerPhoneCandidates(v);
+  return phoneCandidates.some((volPhoneDigits) => {
+    if (volPhoneDigits === inputDigits) return true;
+    if (Math.min(volPhoneDigits.length, inputDigits.length) >= 8) {
+      return volPhoneDigits.endsWith(inputDigits) || inputDigits.endsWith(volPhoneDigits);
+    }
+    return false;
+  });
+}
+
+function pickPreferredVolunteer(matches: Volunteer[]): Volunteer | null {
+  if (matches.length === 0) return null;
+  const approved = matches.find((v) => !isPendenteVol(v));
+  return approved || matches[0];
 }
 
 const GoogleLogoIcon: React.FC = () => (
@@ -120,7 +139,9 @@ export const EntryView: React.FC<EntryViewProps> = ({
   const docFileInputRef = useRef<HTMLInputElement>(null);
   const docCamInputRef = useRef<HTMLInputElement>(null);
 
-  const handleEnter = (e: React.FormEvent) => {
+  const [loginBusy, setLoginBusy] = useState(false);
+
+  const handleEnter = async (e: React.FormEvent) => {
     e.preventDefault();
     setEntryError('');
 
@@ -138,11 +159,29 @@ export const EntryView: React.FC<EntryViewProps> = ({
     }
 
     const nameNorm = normalizeText(trimmedName);
-    const vCheck = volunteers.find(
-      (v) =>
-        normalizeText(v.nome || v.name) === nameNorm &&
-        matchesVolunteerContact(v, trimmedContact)
-    );
+    const findMatchInPool = (pool: Volunteer[]) => {
+      const matches = pool.filter(
+        (v) =>
+          normalizeText(v.nome || v.name) === nameNorm &&
+          matchesVolunteerContact(v, trimmedContact)
+      );
+      return pickPreferredVolunteer(matches);
+    };
+
+    let vCheck = findMatchInPool(volunteers);
+    if (!vCheck) {
+      setLoginBusy(true);
+      try {
+        const latest = await getTable<Volunteer>('voluntarios');
+        if (Array.isArray(latest)) {
+          vCheck = findMatchInPool(latest);
+        }
+      } catch {
+        // Ignore network fetch fallback errors
+      } finally {
+        setLoginBusy(false);
+      }
+    }
 
     if (!vCheck) {
       setEntryError(t('privateLoginMismatch'));
@@ -201,18 +240,40 @@ export const EntryView: React.FC<EntryViewProps> = ({
       }
 
       const emailNorm = profile.email.trim().toLowerCase();
-      const byEmail = pool.find((v) => extractVolunteerEmail(v) === emailNorm);
+      const emailMatches = pool.filter((v) => extractVolunteerEmail(v) === emailNorm);
 
-      if (byEmail) {
+      let matchedVol: Volunteer | null = null;
+      if (emailMatches.length === 1) {
+        matchedVol = emailMatches[0];
+      } else if (emailMatches.length > 1) {
+        const candidateNameNorm =
+          normalizeText(typedName) || normalizeText(profile.displayName);
+        if (candidateNameNorm) {
+          const sameNameMatches = emailMatches.filter(
+            (v) => normalizeText(v.nome || v.name) === candidateNameNorm
+          );
+          if (sameNameMatches.length === 1) {
+            matchedVol = sameNameMatches[0];
+          }
+        }
+        if (!matchedVol) {
+          // Never guess between multiple accounts sharing the same email; require individual confirmation
+          setTypedContact(profile.email);
+          setEntryError(t('googleDuplicateEmail'));
+          return;
+        }
+      }
+
+      if (matchedVol) {
         const resolvedName =
-          byEmail.nome || byEmail.name || profile.displayName || profile.email;
-        if (isPendenteVol(byEmail)) {
-          onEnterPending(String(byEmail.id), resolvedName);
+          matchedVol.nome || matchedVol.name || profile.displayName || profile.email;
+        if (isPendenteVol(matchedVol)) {
+          onEnterPending(String(matchedVol.id), resolvedName);
         } else {
-          if (!volunteers.some((v) => String(v.id) === String(byEmail.id))) {
+          if (!volunteers.some((v) => String(v.id) === String(matchedVol.id))) {
             await onReload();
           }
-          onEnterVolunteer(String(byEmail.id), resolvedName, byEmail);
+          onEnterVolunteer(String(matchedVol.id), resolvedName, matchedVol);
         }
         return;
       }
@@ -473,9 +534,14 @@ export const EntryView: React.FC<EntryViewProps> = ({
 
             <button
               type="submit"
-              className="kmc-btn-primary flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+              disabled={loginBusy}
+              className="kmc-btn-primary flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-65"
             >
-              <LogIn className="h-4 w-4 shrink-0" />
+              {loginBusy ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              ) : (
+                <LogIn className="h-4 w-4 shrink-0" />
+              )}
               <span>{t('enterBtn')}</span>
             </button>
           </form>

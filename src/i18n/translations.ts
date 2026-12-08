@@ -140,6 +140,8 @@ export const TRANSLATIONS = {
       'O navegador bloqueou a janela do Google. Permita pop-ups para este site e tente novamente (ou preencha abaixo).',
     googleUnauthorizedDomain:
       'Este endereço ainda não está autorizado para login Google. Autorize o domínio no Firebase Authentication ou preencha o cadastro abaixo.',
+    googleDuplicateEmail:
+      'Este e-mail aparece em mais de um cadastro. Para proteger sua conta individual, informe também seu nome completo e seu WhatsApp cadastrado acima.',
   },
   es: {
     hello: '¡Hola,',
@@ -280,6 +282,8 @@ export const TRANSLATIONS = {
       'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo (o completa el registro abajo).',
     googleUnauthorizedDomain:
       'Este dominio aún no está autorizado para iniciar sesión con Google. Autorízalo en Firebase Authentication o regístrate abajo.',
+    googleDuplicateEmail:
+      'Este correo aparece en más de un registro. Para proteger tu cuenta individual, indica también tu nombre completo y tu WhatsApp registrado arriba.',
   },
   en: {
     hello: 'Hello,',
@@ -420,6 +424,8 @@ export const TRANSLATIONS = {
       'Your browser blocked the Google sign-in window. Please allow pop-ups and try again (or fill in the form below).',
     googleUnauthorizedDomain:
       'This domain is not yet authorized for Google Sign-In in Firebase Authentication. Please authorize it or sign up below.',
+    googleDuplicateEmail:
+      'This email is linked to more than one record. To protect individual accounts, please also enter your full name and registered WhatsApp above.',
   },
   ca: {
     hello: 'Hola,',
@@ -560,6 +566,8 @@ export const TRANSLATIONS = {
       'El navegador ha bloquejat la finestra de Google. Permet les finestres emergents i torna-ho a provar (o registra’t a sota).',
     googleUnauthorizedDomain:
       'Aquest domini encara no està autoritzat per iniciar sessió amb Google a Firebase Authentication.',
+    googleDuplicateEmail:
+      'Aquest correu apareix en més d’un registre. Per protegir el teu compte individual, indica també el teu nom complet i el WhatsApp registrat a dalt.',
   },
 } as const satisfies Record<LangCode, Record<string, string>>;
 

@@ -22,11 +22,10 @@ import { detectGlobalPreferredLanguage } from './utils/localeDetect';
 import { getCachedRealtimeTranslation, requestRealtimeTranslations } from './utils/realtimeTranslate';
 import {
   applyPendingTogglesToTasks,
+  clearVolunteerEntryList,
   loadPendingTaskQueue,
-  loadVolunteerEntryList,
   loadVolunteerOfflineSnapshot,
   queueOfflineTaskToggle,
-  saveVolunteerEntryList,
   saveVolunteerOfflineSnapshot,
   setPendingTaskQueue,
 } from './utils/offlineCache';
@@ -309,12 +308,7 @@ export default function App() {
             return true;
           }
         }
-        const entryList = await loadVolunteerEntryList();
-        if (entryList.length > 0) {
-          setVolunteers((prev) => (prev.length > 0 ? prev : entryList));
-          setUsingCachedData(true);
-          return true;
-        }
+        await clearVolunteerEntryList();
       } catch {
         // Ignore offline cache read failures
       }
@@ -454,8 +448,7 @@ export default function App() {
 
       if (vRes.status === 'fulfilled') {
         setVolunteers(v);
-        const approvedForEntry = v.filter((volItem) => !isPendenteVol(volItem));
-        void saveVolunteerEntryList(approvedForEntry);
+        void clearVolunteerEntryList();
       }
       if (taRes.status === 'fulfilled') setTasks(ta);
       if (catRes.status === 'fulfilled') setCategories(cat);
@@ -640,8 +633,8 @@ export default function App() {
   }, [forceEntryOnBoot, qrOnboardingOnBoot]);
 
   useEffect(() => {
-    if (!qrVolunteerIdParam || volunteers.length === 0) return;
-    const match = volunteers.find((item) => String(item.id) === String(qrVolunteerIdParam));
+    if (!qrVolunteerIdParam) return;
+    const requestedVid = qrVolunteerIdParam;
     setQrVolunteerIdParam('');
     if (typeof window !== 'undefined') {
       try {
@@ -650,30 +643,19 @@ export default function App() {
         // Ignore history errors
       }
     }
-    if (!match) return;
-    const matchId = String(match.id);
-    const matchNome = match.nome || match.name || '';
-    if (isPendenteVol(match)) {
+    // Never auto-authenticate into another volunteer's account from a bare ?vid= URL parameter.
+    if (volId && String(volId) !== String(requestedVid)) {
       lsRemove('kmc_vol_id');
       lsRemove('kmc_vol_nome');
-      lsSet('kmc_vol_pendente_id', matchId);
-      lsSet('kmc_vol_pendente_nome', matchNome);
-      setPendingId(matchId);
-      setPendingNome(matchNome);
-      setVolId('');
-      setVolNome('');
-    } else {
       lsRemove('kmc_vol_pendente_id');
       lsRemove('kmc_vol_pendente_nome');
-      lsSet('kmc_vol_id', matchId);
-      if (matchNome) lsSet('kmc_vol_nome', matchNome);
+      setVolId('');
+      setVolNome('');
       setPendingId('');
       setPendingNome('');
-      setVolId(matchId);
-      setVolNome(matchNome);
       setActiveTab('inicio');
     }
-  }, [qrVolunteerIdParam, volunteers]);
+  }, [qrVolunteerIdParam, volId]);
 
   useEffect(() => {
     const onPopState = () => {

@@ -59,6 +59,21 @@ export function messageBelongsToVolunteer(
   volunteer: Volunteer | null,
   volId: string
 ): boolean {
+  const resolvedId = getResolvedVolId(volunteer, volId);
+  const volName = getVolunteerNormName(volunteer, volId);
+
+  if (message.type === 'vol_admin') {
+    if (message.volunteer_id != null && String(message.volunteer_id).trim() !== '') {
+      return Boolean(resolvedId) && String(message.volunteer_id) === resolvedId;
+    }
+    const rec = normalizeText(message.recipient_name);
+    return Boolean(volName) && rec === volName;
+  }
+
+  if (message.volunteer_id != null && String(message.volunteer_id).trim() !== '') {
+    return Boolean(resolvedId) && String(message.volunteer_id) === resolvedId;
+  }
+
   if (message.is_group || message.type === 'group') {
     return true;
   }
@@ -66,12 +81,7 @@ export function messageBelongsToVolunteer(
   if (rec === 'todos' || rec.startsWith('todos -') || rec.includes('todos')) {
     return true;
   }
-  const resolvedId = getResolvedVolId(volunteer, volId);
-  if (message.volunteer_id != null && String(message.volunteer_id).trim() !== '') {
-    return Boolean(resolvedId) && String(message.volunteer_id) === resolvedId;
-  }
   if (!rec) return false;
-  const volName = getVolunteerNormName(volunteer, volId);
   return Boolean(volName) && rec === volName;
 }
 
