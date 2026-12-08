@@ -9,6 +9,8 @@ import {
   ArrowLeftRight,
   Volume2,
   VolumeX,
+  Music,
+  Square,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -33,7 +35,12 @@ import {
   registerAppServiceWorker,
   unsubscribeFromWebPush,
 } from './utils/pushNotifications';
-import { playBellChime, unlockAudioContext } from './utils/soundAlert';
+import {
+  playNotificationSound,
+  stopNotificationSound,
+  subscribeSoundPlayback,
+  unlockAudioContext,
+} from './utils/soundAlert';
 import { messageBelongsToVolunteer, normalizeText, taskBelongsToVolunteer } from './utils/volunteerScope';
 import { EntryView } from './components/EntryView';
 import { PendingView } from './components/PendingView';
@@ -41,6 +48,7 @@ import { DashboardView } from './components/DashboardView';
 import { FlagIcon } from './components/FlagIcon';
 import { AdminView } from './components/AdminView';
 import { PortalEntryView } from './components/PortalEntryView';
+import { CustomSoundModal, SOUND_BUTTON_LABELS } from './components/CustomSoundModal';
 
 type AppMode = 'portal' | 'admin' | 'volunteer';
 
@@ -185,6 +193,8 @@ export default function App() {
     const saved = lsGet('kmc_sound_enabled');
     return saved !== 'false';
   });
+  const [soundModalOpen, setSoundModalOpen] = useState<boolean>(false);
+  const [soundPlaying, setSoundPlaying] = useState<boolean>(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [newMessageBanner, setNewMessageBanner] = useState<Message | null>(null);
   const [rtBannerTick, setRtBannerTick] = useState<number>(0);
@@ -263,9 +273,17 @@ export default function App() {
     setSoundEnabled(next);
     lsSet('kmc_sound_enabled', String(next));
     if (next) {
-      void playBellChime();
+      void playNotificationSound('volunteer', conteudos.custom_message_sound);
+    } else {
+      stopNotificationSound();
     }
   };
+
+  useEffect(() => {
+    return subscribeSoundPlayback((playing) => {
+      setSoundPlaying(playing);
+    });
+  }, []);
 
   useEffect(() => {
     const unlock = () => unlockAudioContext();
@@ -497,7 +515,7 @@ export default function App() {
                 setUnreadCount((prev) => prev + newlyArrivedForMe.length);
                 setNewMessageBanner(newlyArrivedForMe[0]);
                 if (soundEnabledRef.current) {
-                  void playBellChime();
+                  void playNotificationSound('volunteer', nextConteudos.custom_message_sound);
                 }
               }
             }
@@ -1173,6 +1191,30 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setSoundModalOpen(true)}
+              title={SOUND_BUTTON_LABELS[lang].ringtoneTitle}
+              aria-label={SOUND_BUTTON_LABELS[lang].ringtoneTitle}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E6DDD6] bg-white/90 px-2.5 text-xs font-medium text-[#1E2E2E] backdrop-blur-md transition-colors hover:border-[#9ECBD0] hover:bg-white"
+            >
+              <Music className="h-3.5 w-3.5 shrink-0 text-[#006D79]" />
+              <span className="hidden sm:inline">{SOUND_BUTTON_LABELS[lang].ringtone}</span>
+            </button>
+
+            {soundPlaying && (
+              <button
+                type="button"
+                onClick={stopNotificationSound}
+                title={SOUND_BUTTON_LABELS[lang].stop}
+                aria-label={SOUND_BUTTON_LABELS[lang].stop}
+                className="inline-flex h-9 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl border border-[#F2B8B5] bg-[#FDECEC] px-2.5 text-xs font-semibold text-[#9E2A2B] transition-colors hover:bg-[#fbdcdc]"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                <span className="hidden sm:inline">{SOUND_BUTTON_LABELS[lang].stop}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
               onClick={() => loadAll()}
               disabled={refreshing}
               className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E6DDD6] bg-white/90 px-3.5 text-xs font-semibold text-[#1E2E2E] backdrop-blur-md transition-colors hover:border-[#9ECBD0] hover:bg-white disabled:opacity-60"
@@ -1402,6 +1444,13 @@ export default function App() {
           </div>
         </nav>
       )}
+      <CustomSoundModal
+        open={soundModalOpen}
+        onClose={() => setSoundModalOpen(false)}
+        scope="volunteer"
+        lang={lang}
+        globalSoundRaw={conteudos.custom_message_sound}
+      />
     </div>
   );
 }

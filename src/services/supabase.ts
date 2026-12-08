@@ -339,6 +339,29 @@ export async function uploadAiPlanImage(blob: Blob, filename: string): Promise<s
   return `${SUPABASE_URL}/storage/v1/object/public/fotos/${storagePath}`;
 }
 
+export async function uploadAudioFile(file: File): Promise<string | null> {
+  try {
+    const cleanName = String(file.name || `sound-${Date.now()}.mp3`).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storagePath = `audio/${Date.now()}-${cleanName}`;
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos/${storagePath}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        'Content-Type': file.type || 'audio/mpeg',
+        'x-upsert': 'true',
+      },
+      body: file,
+    });
+    if (!res.ok) {
+      return null;
+    }
+    return `${SUPABASE_URL}/storage/v1/object/public/fotos/${storagePath}`;
+  } catch {
+    return null;
+  }
+}
+
 export function isPendenteVol(v?: Volunteer | null): boolean {
   if (!v) return false;
   if (v.status_aprovacao === 'pendente') return true;

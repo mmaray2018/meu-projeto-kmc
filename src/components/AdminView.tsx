@@ -33,6 +33,8 @@ import {
   Trash2,
   RotateCw,
   QrCode,
+  Music,
+  Square,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -66,7 +68,12 @@ import {
   recordVolunteerHistory,
   syncVolunteersToHistory,
 } from '../services/volunteerHistory';
-import { playBellChime, unlockAudioContext } from '../utils/soundAlert';
+import {
+  playNotificationSound,
+  stopNotificationSound,
+  subscribeSoundPlayback,
+  unlockAudioContext,
+} from '../utils/soundAlert';
 import { lsGet, lsSet } from '../utils/storage';
 import {
   horarioBelongsToVolunteer,
@@ -85,6 +92,7 @@ import {
 } from '../utils/taskVisuals';
 import { FlagIcon } from './FlagIcon';
 import { VolunteerQrModal } from './VolunteerQrModal';
+import { CustomSoundModal, SOUND_BUTTON_LABELS } from './CustomSoundModal';
 import { AdminAiTab } from './admin/AdminAiTab';
 import { AdminProgramaTab } from './admin/AdminProgramaTab';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
@@ -299,6 +307,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
   const [soundOn, setSoundOn] = useState<boolean>(
     () => lsGet('kmc_admin_sound') !== 'false'
   );
+  const [adminSoundModalOpen, setAdminSoundModalOpen] = useState(false);
+  const [adminSoundPlaying, setAdminSoundPlaying] = useState(false);
   const [liveBanner, setLiveBanner] = useState<{ title: string; desc: string } | null>(
     null
   );
@@ -332,7 +342,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
           title: tr('liveTaskDone'),
           desc: `${first.titulo}${first.responsavel ? ` — ${tr('liveTaskBy')} ${first.responsavel}` : ''}`,
         });
-        if (soundOnRef.current) void playBellChime();
+        if (soundOnRef.current) {
+          void playNotificationSound('admin', conteudos.custom_message_sound);
+        }
       }
     }
 
@@ -349,7 +361,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
           title: tr('liveNewPending'),
           desc: newlyPend[0].nome || newlyPend[0].name || tr('volunteerRoleDefault'),
         });
-        if (soundOnRef.current) void playBellChime();
+        if (soundOnRef.current) {
+          void playNotificationSound('admin', conteudos.custom_message_sound);
+        }
       }
     }
 
@@ -366,17 +380,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
           title: `${tr('liveNoteFrom')} ${n.recipient_name || tr('volunteerRoleDefault')}`,
           desc: n.message || n.content || '',
         });
-        if (soundOnRef.current) void playBellChime();
+        if (soundOnRef.current) {
+          void playNotificationSound('admin', conteudos.custom_message_sound);
+        }
       }
     }
-  }, [tasks, volunteers, messages, lang]);
+  }, [tasks, volunteers, messages, lang, conteudos.custom_message_sound]);
+
+  useEffect(() => {
+    return subscribeSoundPlayback((playing) => {
+      setAdminSoundPlaying(playing);
+    });
+  }, []);
 
   const handleToggleSound = () => {
     unlockAudioContext();
     const next = !soundOn;
     setSoundOn(next);
     lsSet('kmc_admin_sound', String(next));
-    if (next) void playBellChime();
+    if (next) {
+      void playNotificationSound('admin', conteudos.custom_message_sound);
+    } else {
+      stopNotificationSound();
+    }
   };
 
   // Volunteers state
@@ -1891,6 +1917,30 @@ export const AdminView: React.FC<AdminViewProps> = ({
             >
               {soundOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setAdminSoundModalOpen(true)}
+              title={SOUND_BUTTON_LABELS[lang].ringtoneTitle}
+              aria-label={SOUND_BUTTON_LABELS[lang].ringtoneTitle}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2 text-xs font-medium text-[#1E2E2E] transition-colors hover:border-[#9ECBD0] hover:bg-[#FAF6F0]"
+            >
+              <Music className="h-3.5 w-3.5 text-[#006D79]" />
+              <span className="hidden xl:inline">{SOUND_BUTTON_LABELS[lang].ringtone}</span>
+            </button>
+
+            {adminSoundPlaying && (
+              <button
+                type="button"
+                onClick={stopNotificationSound}
+                title={SOUND_BUTTON_LABELS[lang].stop}
+                aria-label={SOUND_BUTTON_LABELS[lang].stop}
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#F2B8B5] bg-[#FDECEC] px-2 text-xs font-semibold text-[#9E2A2B] transition-colors hover:bg-[#fbdcdc]"
+              >
+                <Square className="h-3 w-3 fill-current" />
+                <span className="hidden xl:inline">{SOUND_BUTTON_LABELS[lang].stop}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -5719,6 +5769,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
         lang={lang}
         volunteers={volunteers}
         initialVolunteerId={qrInitialVolId}
+      />
+
+      <CustomSoundModal
+        open={adminSoundModalOpen}
+        onClose={() => setAdminSoundModalOpen(false)}
+        scope="admin"
+        lang={lang}
+        globalSoundRaw={conteudos.custom_message_sound}
+        onSaved={onReload}
       />
     </div>
   );
