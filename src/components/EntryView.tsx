@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X, QrCode, Loader2 } from 'lucide-react';
 import type { LangCode, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
-import { getTable, postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
+import { fileToCompactDataUrl, getTable, postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
 import { signInWithGoogle, signOutGoogle, type GoogleVolunteerProfile } from '../services/googleAuth';
 import { recordVolunteerHistory } from '../services/volunteerHistory';
 import { lsRemove, lsSet } from '../utils/storage';
@@ -219,19 +219,51 @@ export const EntryView: React.FC<EntryViewProps> = ({
     onEnterVolunteer(String(vCheck.id), resolvedName, vCheck);
   };
 
-  const handleFileSelect = (
+  const handleFileSelect = async (
     e: React.ChangeEvent<HTMLInputElement>,
     kind: 'perfil' | 'doc'
   ) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
-    const url = URL.createObjectURL(file);
+    if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(file.name)) {
+      setCadStatus({
+        type: 'err',
+        text:
+          lang === 'es'
+            ? 'Por favor selecciona una imagen válida (JPG, PNG, WEBP).'
+            : lang === 'en'
+            ? 'Please choose a valid image file (JPG, PNG, WEBP).'
+            : lang === 'ca'
+            ? 'Selecciona una imatge vàlida (JPG, PNG, WEBP).'
+            : 'Selecione uma imagem válida (JPG, PNG, WEBP).',
+      });
+      return;
+    }
+    setCadStatus(null);
+    let previewUrl = '';
+    try {
+      previewUrl = await fileToCompactDataUrl(file, kind === 'perfil' ? 420 : 680, 0.78);
+    } catch {
+      previewUrl = URL.createObjectURL(file);
+    }
     if (kind === 'perfil') {
       setPerfilFile(file);
-      setPerfilPreview(url);
+      setPerfilPreview(previewUrl);
     } else {
       setDocFile(file);
-      setDocPreview(url);
+      setDocPreview(previewUrl);
+    }
+  };
+
+  const handleClearPhoto = (kind: 'perfil' | 'doc') => {
+    if (kind === 'perfil') {
+      setPerfilFile(null);
+      setPerfilPreview(googleProfile?.photoUrl || '');
+    } else {
+      setDocFile(null);
+      setDocPreview('');
     }
   };
 
@@ -386,15 +418,16 @@ export const EntryView: React.FC<EntryViewProps> = ({
       let fotoDocUrl = '';
 
       if (perfilFile) {
-        fotoPerfilUrl = await uploadFotoVol(perfilFile);
+        fotoPerfilUrl = await uploadFotoVol(perfilFile).catch(() => perfilPreview || '');
       } else if (googleProfile?.photoUrl) {
         fotoPerfilUrl = googleProfile.photoUrl;
       }
       if (docFile) {
-        fotoDocUrl = await uploadFotoVol(docFile);
+        fotoDocUrl = await uploadFotoVol(docFile).catch(() => docPreview || '');
       }
 
-      let notas = 'PENDENTE_APROVACAO';
+      const registeredIso = new Date().toISOString();
+      let notas = `PENDENTE_APROVACAO | cadastro_em:${registeredIso}`;
       if (googleProfile?.email) notas += ' | google_auth:1';
       if (fotoPerfilUrl) notas += ` | foto_perfil:${fotoPerfilUrl}`;
       if (fotoDocUrl) notas += ` | foto_documento:${fotoDocUrl}`;
@@ -418,7 +451,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
       const id =
         createdRow && createdRow.id ? String(createdRow.id) : `nome:${nome}`;
 
-      void recordVolunteerHistory(
+      await recordVolunteerHistory(
         createdRow || {
           id,
           nome,
@@ -799,7 +832,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) => handleFileSelect(e, 'perfil')}
+                  onChange={(e) => void handleFileSelect(e, 'perfil')}
                 />
                 <input
                   ref={perfilCamInputRef}
@@ -807,14 +840,33 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   accept="image/*"
                   capture="user"
                   className="hidden"
-                  onChange={(e) => handleFileSelect(e, 'perfil')}
+                  onChange={(e) => void handleFileSelect(e, 'perfil')}
                 />
                 {perfilPreview && (
-                  <img
-                    src={perfilPreview}
-                    alt={t('fotoPerfilLabel')}
-                    className="mt-3 h-20 w-20 rounded-full border-2 border-[#006D79] object-cover"
-                  />
+                  <div className="mt-3 inline-flex items-center gap-3 rounded-xl border border-[#9ECBD0]/70 bg-[#E6F3F5]/45 p-2 pr-3">
+                    <img
+                      src={perfilPreview}
+                      alt={t('fotoPerfilLabel')}
+                      referrerPolicy="no-referrer"
+                      onError={() => setPerfilPreview('')}
+                      className="h-16 w-16 shrink-0 rounded-full border-2 border-[#006D79] bg-white object-cover"
+                    />
+                    <div className="text-xs">
+                      <p className="font-semibold text-[#1E2E2E]">
+                        {perfilFile ? perfilFile.name : googleProfile?.displayName || t('fotoPerfilLabel')}
+                      </p>
+                      {(perfilFile || !googleProfile?.photoUrl) && (
+                        <button
+                          type="button"
+                          onClick={() => handleClearPhoto('perfil')}
+                          className="mt-1 inline-flex cursor-pointer items-center gap-1 font-medium text-red-700 hover:underline"
+                        >
+                          <X className="h-3 w-3" />
+                          <span>{lang === 'es' ? 'Quitar' : lang === 'en' ? 'Remove' : lang === 'ca' ? 'Treure' : 'Remover'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
 
@@ -846,7 +898,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   type="file"
                   accept="image/*"
                   className="hidden"
-                  onChange={(e) => handleFileSelect(e, 'doc')}
+                  onChange={(e) => void handleFileSelect(e, 'doc')}
                 />
                 <input
                   ref={docCamInputRef}
@@ -854,14 +906,26 @@ export const EntryView: React.FC<EntryViewProps> = ({
                   accept="image/*"
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => handleFileSelect(e, 'doc')}
+                  onChange={(e) => void handleFileSelect(e, 'doc')}
                 />
                 {docPreview && (
-                  <img
-                    src={docPreview}
-                    alt={t('fotoDocLabel')}
-                    className="mt-3 h-24 w-40 rounded-xl border-2 border-[#006D79] object-cover"
-                  />
+                  <div className="mt-3 inline-flex items-center gap-3 rounded-xl border border-[#9ECBD0]/70 bg-[#E6F3F5]/45 p-2 pr-3">
+                    <img
+                      src={docPreview}
+                      alt={t('fotoDocLabel')}
+                      referrerPolicy="no-referrer"
+                      onError={() => setDocPreview('')}
+                      className="h-20 w-32 shrink-0 rounded-lg border border-[#006D79]/40 bg-white object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleClearPhoto('doc')}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-red-700 hover:underline"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>{lang === 'es' ? 'Quitar' : lang === 'en' ? 'Remove' : lang === 'ca' ? 'Treure' : 'Remover'}</span>
+                    </button>
+                  </div>
                 )}
               </div>
 

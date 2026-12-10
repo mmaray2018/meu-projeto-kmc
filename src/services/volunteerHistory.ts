@@ -9,25 +9,27 @@ import { normalizeText, taskBelongsToVolunteer } from '../utils/volunteerScope';
 
 export const VOL_HISTORY_KEY = 'voluntarios_historico_admin';
 
+function extractNoteToken(notas?: string | null, keys: string[] = []): string | null {
+  if (!notas || keys.length === 0) return null;
+  for (const part of String(notas).split('|')) {
+    const trimmed = part.trim();
+    for (const key of keys) {
+      const prefix = `${key}:`;
+      if (trimmed.toLowerCase().startsWith(prefix.toLowerCase())) {
+        const val = trimmed.slice(prefix.length).trim();
+        if (val) return val;
+      }
+    }
+  }
+  return null;
+}
+
 export function extractVolunteerPhotos(notas?: string | null): {
   fotoPerfil: string | null;
   fotoDocumento: string | null;
 } {
-  let fotoPerfil: string | null = null;
-  let fotoDocumento: string | null = null;
-  if (!notas) return { fotoPerfil, fotoDocumento };
-  for (const part of String(notas).split('|')) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith('foto_perfil:')) {
-      fotoPerfil = trimmed.slice('foto_perfil:'.length).trim() || null;
-    } else if (trimmed.startsWith('foto:') && !fotoPerfil) {
-      fotoPerfil = trimmed.slice('foto:'.length).trim() || null;
-    } else if (trimmed.startsWith('foto_documento:')) {
-      fotoDocumento = trimmed.slice('foto_documento:'.length).trim() || null;
-    } else if (trimmed.startsWith('documento:') && !fotoDocumento) {
-      fotoDocumento = trimmed.slice('documento:'.length).trim() || null;
-    }
-  }
+  const fotoPerfil = extractNoteToken(notas, ['foto_perfil', 'foto']);
+  const fotoDocumento = extractNoteToken(notas, ['foto_documento', 'documento']);
   return { fotoPerfil, fotoDocumento };
 }
 
@@ -36,23 +38,108 @@ export function cleanVolunteerReadableNotes(notas?: string | null): string {
   return String(notas)
     .split('|')
     .map((p) => p.trim())
-    .filter(
-      (p) =>
-        p &&
+    .filter((p) => {
+      if (!p) return false;
+      const lower = p.toLowerCase();
+      return (
         p !== 'PENDENTE_APROVACAO' &&
         p !== 'APROVADO' &&
-        !p.startsWith('foto_perfil:') &&
-        !p.startsWith('foto:') &&
-        !p.startsWith('foto_documento:') &&
-        !p.startsWith('documento:') &&
-        !p.startsWith('aprovado:') &&
-        !p.startsWith('ativo:') &&
-        !p.startsWith('status_aprovacao:') &&
-        !p.startsWith('data_entrada:') &&
-        !p.startsWith('data_saida:') &&
-        !p.startsWith('google_auth:')
-    )
+        !lower.startsWith('foto_perfil:') &&
+        !lower.startsWith('foto:') &&
+        !lower.startsWith('foto_documento:') &&
+        !lower.startsWith('documento:') &&
+        !lower.startsWith('aprovado:') &&
+        !lower.startsWith('ativo:') &&
+        !lower.startsWith('status_aprovacao:') &&
+        !lower.startsWith('data_entrada:') &&
+        !lower.startsWith('data_saida:') &&
+        !lower.startsWith('email:') &&
+        !lower.startsWith('telefone:') &&
+        !lower.startsWith('whatsapp:') &&
+        !lower.startsWith('funcao:') &&
+        !lower.startsWith('google_auth:') &&
+        !lower.startsWith('cadastro_em:')
+      );
+    })
     .join(' · ');
+}
+
+export interface VolunteerFullMetadata {
+  nome: string;
+  funcao: string;
+  telefone: string;
+  email: string;
+  dataEntrada: string;
+  dataSaida: string;
+  fotoPerfil: string | null;
+  fotoDocumento: string | null;
+  googleVerified: boolean;
+  origem: 'auto_cadastro' | 'admin';
+  registeredAt: string | null;
+  cleanNotes: string;
+}
+
+export function extractVolunteerMetadata(
+  v: Partial<Volunteer>,
+  historyRec?: VolunteerHistoryRecord | null
+): VolunteerFullMetadata {
+  const photos = extractVolunteerPhotos(v.notas);
+  const nome = String(v.nome || v.name || historyRec?.nome || '—').trim() || '—';
+  const funcao =
+    String(v.funcao || extractNoteToken(v.notas, ['funcao']) || historyRec?.funcao || 'Voluntário').trim() ||
+    'Voluntário';
+  const telefone =
+    String(
+      v.telefone ||
+        v.whatsapp ||
+        extractNoteToken(v.notas, ['telefone', 'whatsapp']) ||
+        historyRec?.telefone ||
+        historyRec?.whatsapp ||
+        ''
+    ).trim();
+  const email =
+    String(v.email || extractNoteToken(v.notas, ['email']) || historyRec?.email || '').trim();
+  const dataEntrada =
+    String(
+      v.data_entrada || extractNoteToken(v.notas, ['data_entrada']) || historyRec?.dataEntrada || ''
+    ).trim();
+  const dataSaida =
+    String(
+      v.data_saida || extractNoteToken(v.notas, ['data_saida']) || historyRec?.dataSaida || ''
+    ).trim();
+  const fotoPerfil = photos.fotoPerfil || historyRec?.fotoPerfil || null;
+  const fotoDocumento = photos.fotoDocumento || historyRec?.fotoDocumento || null;
+  const googleVerified =
+    String(v.notas || '').includes('google_auth:1') ||
+    String(historyRec?.notas || '').includes('google_auth:1');
+  const origem: 'auto_cadastro' | 'admin' =
+    historyRec?.origem ||
+    (String(v.notas || '').includes('PENDENTE_APROVACAO') ||
+    String(v.notas || '').includes('APROVADO') ||
+    v.status_aprovacao === 'pendente'
+      ? 'auto_cadastro'
+      : 'admin');
+  const registeredAt =
+    extractNoteToken(v.notas, ['cadastro_em']) ||
+    v.created_at ||
+    historyRec?.registeredAt ||
+    null;
+  const cleanNotes = cleanVolunteerReadableNotes(v.notas || historyRec?.notas);
+
+  return {
+    nome,
+    funcao,
+    telefone,
+    email,
+    dataEntrada,
+    dataSaida,
+    fotoPerfil,
+    fotoDocumento,
+    googleVerified,
+    origem,
+    registeredAt,
+    cleanNotes,
+  };
 }
 
 export function parseVolunteerHistory(raw?: string | null): VolunteerHistoryRecord[] {
@@ -130,7 +217,7 @@ async function readRemoteHistory(): Promise<VolunteerHistoryRecord[]> {
 
 function compactHistoryPhoto(val?: string | null): string | null {
   if (!val) return null;
-  if (val.startsWith('data:') && val.length > 4000) return null;
+  if (val.startsWith('data:') && val.length > 48000) return null;
   return val;
 }
 

@@ -65,6 +65,7 @@ import {
 import {
   archiveVolunteerInHistory,
   cleanVolunteerReadableNotes,
+  extractVolunteerMetadata,
   parseVolunteerHistory,
   reactivateVolunteerFromHistory,
   recordVolunteerHistory,
@@ -98,6 +99,10 @@ import { CustomSoundModal, SOUND_BUTTON_LABELS } from './CustomSoundModal';
 import { AdminAiTab } from './admin/AdminAiTab';
 import { AdminProgramaTab } from './admin/AdminProgramaTab';
 import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import {
+  VolunteerApprovalModal,
+  type VolunteerApprovalOverrides,
+} from './admin/VolunteerApprovalModal';
 import { parseVolunteerReviews } from '../services/reviews';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import { WeeklyProgramme } from './WeeklyProgramme';
@@ -213,13 +218,38 @@ function initials(nome?: string | null): string {
     .toUpperCase();
 }
 
-function extrairFoto(notas?: string | null, chave?: string): string {
-  if (!notas || !chave) return '';
-  for (const p of String(notas).split('|')) {
-    const s = p.trim();
-    if (s.startsWith(`${chave}:`)) return s.slice(chave.length + 1).trim();
+function VolunteerAvatar({
+  src,
+  nome,
+  sizeClass = 'h-10 w-10 rounded-xl text-xs',
+}: {
+  src?: string | null;
+  nome?: string | null;
+  sizeClass?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={nome || 'Voluntário'}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={`shrink-0 border border-[#E6DDD6] bg-white object-cover ${sizeClass}`}
+      />
+    );
   }
-  return '';
+  return (
+    <div
+      className={`flex shrink-0 items-center justify-center border border-[#9ECBD0] bg-[#E6F3F5] font-bold text-[#006D79] ${sizeClass}`}
+    >
+      {initials(nome)}
+    </div>
+  );
 }
 
 function isTaskDone(t: Task): boolean {
@@ -314,10 +344,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
   );
   const [adminSoundModalOpen, setAdminSoundModalOpen] = useState(false);
   const [adminSoundPlaying, setAdminSoundPlaying] = useState(false);
-  const [liveBanner, setLiveBanner] = useState<{ title: string; desc: string } | null>(
-    null
-  );
+  const [liveBanner, setLiveBanner] = useState<{
+    title: string;
+    desc: string;
+    reviewVol?: Volunteer;
+  } | null>(null);
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
+  const [approvalReviewVolId, setApprovalReviewVolId] = useState<string | null>(null);
 
   // Live change detection refs
   const knownDoneIdsRef = useRef<Set<string> | null>(null);
@@ -362,9 +395,20 @@ export const AdminView: React.FC<AdminViewProps> = ({
       );
       knownPendVolIdsRef.current = pendIds;
       if (newlyPend.length > 0) {
+        const firstPend = newlyPend[0];
+        const firstMeta = extractVolunteerMetadata(firstPend);
+        const summaryParts = [
+          firstMeta.nome,
+          firstMeta.telefone,
+          firstMeta.email,
+          firstMeta.dataEntrada
+            ? `${firstMeta.dataEntrada}${firstMeta.dataSaida ? ` → ${firstMeta.dataSaida}` : ''}`
+            : '',
+        ].filter(Boolean);
         setLiveBanner({
           title: tr('liveNewPending'),
-          desc: newlyPend[0].nome || newlyPend[0].name || tr('volunteerRoleDefault'),
+          desc: summaryParts.join(' · ') || tr('volunteerRoleDefault'),
+          reviewVol: firstPend,
         });
         if (soundOnRef.current) {
           void playNotificationSound('admin', conteudos.custom_message_sound);
@@ -868,13 +912,29 @@ export const AdminView: React.FC<AdminViewProps> = ({
   };
 
   // Volunteers handlers
-  const handleApproveVolunteer = async (v: Volunteer) => {
+  const handleApproveVolunteer = async (
+    v: Volunteer,
+    overrides?: VolunteerApprovalOverrides
+  ) => {
     try {
       const notas = (v.notas || '').replace('PENDENTE_APROVACAO', 'APROVADO');
+      const nextFuncao = overrides?.funcao?.trim() || v.funcao || 'Voluntário';
+      const nextEntrada =
+        overrides && overrides.data_entrada !== undefined
+          ? overrides.data_entrada
+          : v.data_entrada ?? null;
+      const nextSaida =
+        overrides && overrides.data_saida !== undefined
+          ? overrides.data_saida
+          : v.data_saida ?? null;
+
       await patchSeguro('voluntarios', v.id, {
         ativo: true,
         aprovado: true,
         status_aprovacao: 'aprovado',
+        funcao: nextFuncao,
+        data_entrada: nextEntrada,
+        data_saida: nextSaida,
         notas,
       });
 
@@ -884,6 +944,9 @@ export const AdminView: React.FC<AdminViewProps> = ({
           ativo: true,
           aprovado: true,
           status_aprovacao: 'aprovado',
+          funcao: nextFuncao,
+          data_entrada: nextEntrada,
+          data_saida: nextSaida,
           notas,
         },
         { status: 'ativo', tasks }
@@ -916,6 +979,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
         });
       } catch {
         // Welcome message is secondary; approval succeeded
+      }
+
+      const remainingPend = pendingVolunteers.filter((item) => String(item.id) !== String(v.id));
+      if (approvalReviewVolId && String(approvalReviewVolId) === String(v.id)) {
+        setApprovalReviewVolId(remainingPend[0] ? String(remainingPend[0].id) : null);
       }
 
       setVolStatus({
@@ -2030,16 +2098,35 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <span className="block truncate text-xs text-[#5A6E71]">{liveBanner.desc}</span>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    menuGo('atividades');
-                    setLiveBanner(null);
-                  }}
-                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E2E2E] hover:border-[#9ECBD0]"
-                >
-                  {tr('viewTasksBtn')}
-                </button>
+                {liveBanner.reviewVol ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApprovalReviewVolId(String(liveBanner.reviewVol!.id));
+                      setLiveBanner(null);
+                    }}
+                    className="cursor-pointer rounded-xl bg-[#006D79] px-3 py-1 text-xs font-semibold text-white hover:bg-[#005862]"
+                  >
+                    {lang === 'es'
+                      ? 'Revisar ficha'
+                      : lang === 'en'
+                      ? 'Review dossier'
+                      : lang === 'ca'
+                      ? 'Revisar fitxa'
+                      : 'Revisar ficha'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      menuGo('atividades');
+                      setLiveBanner(null);
+                    }}
+                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E2E2E] hover:border-[#9ECBD0]"
+                  >
+                    {tr('viewTasksBtn')}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setLiveBanner(null)}
@@ -2055,8 +2142,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
           {abaAtual === 'admin' && (() => {
             const radarTotal =
               arrivalDepartureRadar.arriving.length + arrivalDepartureRadar.leaving.length;
-            const hasAlerts =
-              pendingVolunteers.length > 0 || volFeedbackMessages.length > 0 || radarTotal > 0;
             const todayRows = todaySummary.filter((row) =>
               todayOnlyPending ? row.pendingToday.length > 0 : true
             );
@@ -2177,36 +2262,137 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   </div>
                 </div>
 
-                {/* 3. Compact Collapsible Attention Strip */}
-                {hasAlerts && (
+                {/* 3. Immediate Clean Pending Approvals Queue (when sign-ups await approval) */}
+                {pendingVolunteers.length > 0 && (
+                  <div className="kmc-glass overflow-hidden rounded-2xl border-[#F3D17A]/90">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DDD6] bg-[#FFFDF7] px-4 py-2.5">
+                      <div className="flex items-baseline gap-2">
+                        <h2 className="text-xs font-semibold text-[#1E2E2E]">
+                          {tr('pendingSignupsTitle')}
+                        </h2>
+                        <span className="font-mono text-xs font-bold text-[#8A6200] tabular-nums">
+                          {pendingVolunteers.length}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => menuGo('voluntarios')}
+                        className="cursor-pointer text-xs font-semibold text-[#006D79] hover:underline"
+                      >
+                        {tr('manageInVols')}
+                      </button>
+                    </div>
+                    <div className="divide-y divide-[#E6DDD6]/75">
+                      {pendingVolunteers.slice(0, 5).map((v) => {
+                        const histMatch = volunteerHistory.find(
+                          (r) => r.volunteerId != null && String(r.volunteerId) === String(v.id)
+                        );
+                        const meta = extractVolunteerMetadata(v, histMatch);
+                        const pendingWaUrl = meta.telefone
+                          ? buildWhatsAppUrl(
+                              meta.telefone,
+                              hasContactedWhatsApp(meta.telefone)
+                                ? undefined
+                                : `${tr('waHello')} ${meta.nome}!`,
+                              waMode
+                            )
+                          : '';
+                        const docTag = meta.fotoDocumento
+                          ? lang === 'es'
+                            ? 'Doc. enviado'
+                            : lang === 'en'
+                            ? 'ID attached'
+                            : lang === 'ca'
+                            ? 'Doc. enviat'
+                            : 'Doc. enviado'
+                          : '';
+                        const stayRange =
+                          meta.dataEntrada || meta.dataSaida
+                            ? `${meta.dataEntrada || '—'} → ${meta.dataSaida || '—'}`
+                            : '';
+                        const summaryLine = [
+                          meta.telefone,
+                          meta.email,
+                          stayRange,
+                          meta.googleVerified ? tr('histGoogleVerified') : '',
+                          docTag,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+
+                        return (
+                          <div
+                            key={String(v.id)}
+                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition-colors hover:bg-[#FAF6F0]/60"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setApprovalReviewVolId(String(v.id))}
+                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                            >
+                              <VolunteerAvatar
+                                src={meta.fotoPerfil}
+                                nome={meta.nome}
+                                sizeClass="h-10 w-10 rounded-xl text-xs"
+                              />
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-[#1E2E2E]">
+                                  {meta.nome}
+                                </div>
+                                <div className="mt-0.5 truncate text-xs text-[#5A6E71] tabular-nums">
+                                  {summaryLine || trRole(meta.funcao)}
+                                </div>
+                              </div>
+                            </button>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                              {pendingWaUrl && (
+                                <a
+                                  href={pendingWaUrl}
+                                  target={getWhatsAppLinkTarget(pendingWaUrl)}
+                                  rel="noopener noreferrer"
+                                  onClick={() => {
+                                    markWhatsAppContacted(meta.telefone);
+                                    setWaTick((n) => n + 1);
+                                  }}
+                                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span className="hidden sm:inline">WhatsApp</span>
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setApprovalReviewVolId(String(v.id))}
+                                className="h-8 cursor-pointer rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] px-3 text-xs font-semibold text-[#006D79] hover:bg-[#dcecef]"
+                              >
+                                {lang === 'es'
+                                  ? 'Revisar'
+                                  : lang === 'en'
+                                  ? 'Review'
+                                  : lang === 'ca'
+                                  ? 'Revisar'
+                                  : 'Revisar'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleApproveVolunteer(v)}
+                                className="h-8 cursor-pointer rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
+                              >
+                                {tr('approveBtn')}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. Compact Collapsible Attention Strip (Notes & Radar) */}
+                {(volFeedbackMessages.length > 0 || radarTotal > 0) && (
                   <div className="kmc-glass rounded-2xl">
                     <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
-                      {pendingVolunteers.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedAlertSection((prev) =>
-                              prev === 'approvals' ? 'none' : 'approvals'
-                            )
-                          }
-                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
-                            expandedAlertSection === 'approvals'
-                              ? 'border-[#F3D17A] bg-[#FFF8E1] text-[#8A6200]'
-                              : 'border-[#E6DDD6] bg-[#FAF6F0]/80 text-[#1E2E2E] hover:border-[#F3D17A]'
-                          }`}
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#FAB80E]" />
-                          <span>
-                            {tr('pendingSignupsTitle')} ({pendingVolunteers.length})
-                          </span>
-                          {expandedAlertSection === 'approvals' ? (
-                            <ChevronDown className="h-3.5 w-3.5" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      )}
-
                       {volFeedbackMessages.length > 0 && (
                         <button
                           type="button"
@@ -2259,72 +2445,6 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         </button>
                       )}
                     </div>
-
-                    {/* Expanded Drawer: Pending Approvals */}
-                    {expandedAlertSection === 'approvals' && pendingVolunteers.length > 0 && (
-                      <div className="divide-y divide-[#E6DDD6]/75 border-t border-[#E6DDD6]/80">
-                        {pendingVolunteers.slice(0, 6).map((v) => {
-                          const pendingTel = v.telefone || v.whatsapp || '';
-                          const pendingNome = v.nome || v.name || '—';
-                          const pendingWaUrl = pendingTel
-                            ? buildWhatsAppUrl(
-                                pendingTel,
-                                hasContactedWhatsApp(pendingTel)
-                                  ? undefined
-                                  : `${tr('waHello')} ${pendingNome}!`,
-                                waMode
-                              )
-                            : '';
-                          return (
-                            <div
-                              key={String(v.id)}
-                              className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-semibold text-[#1E2E2E]">
-                                  {pendingNome}
-                                </span>
-                                <span className="ml-2 text-[#5A6E71]">
-                                  {trRole(v.funcao)}
-                                  {pendingTel ? ` · ${pendingTel}` : ''}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-2">
-                                {pendingWaUrl && (
-                                  <a
-                                    href={pendingWaUrl}
-                                    target={getWhatsAppLinkTarget(pendingWaUrl)}
-                                    rel="noopener noreferrer"
-                                    onClick={() => {
-                                      markWhatsAppContacted(pendingTel);
-                                      setWaTick((n) => n + 1);
-                                    }}
-                                    className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
-                                  >
-                                    <MessageCircle className="h-3 w-3 text-emerald-600" />
-                                    <span>WhatsApp</span>
-                                  </a>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => void handleApproveVolunteer(v)}
-                                  className="cursor-pointer rounded-xl bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
-                                >
-                                  {tr('approveBtn')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => menuGo('voluntarios')}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-2.5 py-1 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
-                                >
-                                  {tr('manageInVols')}
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
 
                     {/* Expanded Drawer: Volunteer Notes */}
                     {expandedAlertSection === 'notes' && volFeedbackMessages.length > 0 && (
@@ -2803,60 +2923,105 @@ export const AdminView: React.FC<AdminViewProps> = ({
             <div className="space-y-4">
               {pendingVolunteers.length > 0 && (
                 <div className="kmc-glass overflow-hidden rounded-2xl border-[#F3D17A]">
-                  <div className="border-b border-[#F3D17A]/60 bg-[#FFF8E1]/75 px-4 py-3">
-                    <h2 className="text-sm font-semibold text-[#1E2E2E]">
-                      {tr('pendingRegTitle')} ({pendingVolunteers.length})
-                    </h2>
-                    <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('pendingRegDesc')}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DDD6] bg-[#FFFDF7] px-4 py-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-[#1E2E2E]">
+                        {tr('pendingRegTitle')} ({pendingVolunteers.length})
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#5A6E71]">{tr('pendingRegDesc')}</p>
+                    </div>
                   </div>
                   <div className="divide-y divide-[#E6DDD6]/75">
                     {pendingVolunteers.map((v) => {
-                      const nome = v.nome || v.name || '—';
-                      const tel = v.telefone || v.whatsapp || '';
-                      const pendingWaUrl = tel
+                      const histMatch = volunteerHistory.find(
+                        (r) => r.volunteerId != null && String(r.volunteerId) === String(v.id)
+                      );
+                      const meta = extractVolunteerMetadata(v, histMatch);
+                      const pendingWaUrl = meta.telefone
                         ? buildWhatsAppUrl(
-                            tel,
-                            hasContactedWhatsApp(tel)
+                            meta.telefone,
+                            hasContactedWhatsApp(meta.telefone)
                               ? undefined
-                              : `${tr('waHello')} ${nome}!`,
+                              : `${tr('waHello')} ${meta.nome}!`,
                             waMode
                           )
                         : '';
-                      const fotoPerfil =
-                        extrairFoto(v.notas, 'foto_perfil') || extrairFoto(v.notas, 'foto');
-                      const fotoDoc =
-                        extrairFoto(v.notas, 'foto_documento') ||
-                        extrairFoto(v.notas, 'documento');
                       const delKey = `vol-${v.id}`;
                       return (
-                        <div key={String(v.id)} className="p-4">
+                        <div key={String(v.id)} className="p-4 transition-colors hover:bg-[#FAF6F0]/55">
                           <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div className="text-sm font-semibold text-[#1E2E2E]">{nome}</div>
-                              <div className="mt-0.5 text-xs text-[#5A6E71]">
-                                {[
-                                  tel,
-                                  v.email,
-                                  `${tr('entryPrefix')} ${v.data_entrada || '—'}${
-                                    v.data_saida ? ` → ${v.data_saida}` : ''
-                                  }`,
-                                  trRole(v.funcao),
-                                ]
-                                  .filter(Boolean)
-                                  .join(' · ')}
+                            <button
+                              type="button"
+                              onClick={() => setApprovalReviewVolId(String(v.id))}
+                              className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 text-left"
+                            >
+                              <VolunteerAvatar
+                                src={meta.fotoPerfil}
+                                nome={meta.nome}
+                                sizeClass="h-12 w-12 rounded-xl text-sm"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                  <span className="text-sm font-semibold text-[#1E2E2E]">
+                                    {meta.nome}
+                                  </span>
+                                  {meta.googleVerified && (
+                                    <span className="text-[11px] font-semibold text-[#006D79]">
+                                      · {tr('histGoogleVerified')}
+                                    </span>
+                                  )}
+                                  {meta.registeredAt && (
+                                    <span className="font-mono text-[11px] text-[#5A6E71] tabular-nums">
+                                      ·{' '}
+                                      {new Date(meta.registeredAt).toLocaleString(localeCode, {
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                      })}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5A6E71] tabular-nums">
+                                  {[
+                                    meta.telefone,
+                                    meta.email,
+                                    meta.dataEntrada || meta.dataSaida
+                                      ? `${meta.dataEntrada || '—'} → ${meta.dataSaida || '—'}`
+                                      : '',
+                                    trRole(meta.funcao),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </div>
+
+                                {(meta.cleanNotes || meta.fotoDocumento) && (
+                                  <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#5A6E71]">
+                                    {meta.fotoDocumento && (
+                                      <span className="font-medium text-[#006D79]">
+                                        {tr('histDocPhoto')} ✓
+                                      </span>
+                                    )}
+                                    {meta.cleanNotes && (
+                                      <span className="truncate">{meta.cleanNotes}</span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
+                            </button>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                               {pendingWaUrl && (
                                 <a
                                   href={pendingWaUrl}
                                   target={getWhatsAppLinkTarget(pendingWaUrl)}
                                   rel="noopener noreferrer"
                                   onClick={() => {
-                                    markWhatsAppContacted(tel);
+                                    markWhatsAppContacted(meta.telefone);
                                     setWaTick((n) => n + 1);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
+                                  className="inline-flex h-8 items-center gap-1 rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E] hover:border-[#9ECBD0]"
                                 >
                                   <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                                   <span>WhatsApp</span>
@@ -2864,8 +3029,21 @@ export const AdminView: React.FC<AdminViewProps> = ({
                               )}
                               <button
                                 type="button"
+                                onClick={() => setApprovalReviewVolId(String(v.id))}
+                                className="h-8 cursor-pointer rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] px-3 text-xs font-semibold text-[#006D79] hover:bg-[#dcecef]"
+                              >
+                                {lang === 'es'
+                                  ? 'Revisar Ficha'
+                                  : lang === 'en'
+                                  ? 'Review Dossier'
+                                  : lang === 'ca'
+                                  ? 'Revisar Fitxa'
+                                  : 'Revisar Ficha'}
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => void handleApproveVolunteer(v)}
-                                className="cursor-pointer rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                className="h-8 cursor-pointer rounded-xl bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700"
                               >
                                 {tr('approveAccessBtn')}
                               </button>
@@ -2874,14 +3052,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => void execDelete('voluntarios', v.id)}
-                                    className="cursor-pointer rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+                                    className="h-8 cursor-pointer rounded-xl bg-red-600 px-3 text-xs font-semibold text-white"
                                   >
                                     {tr('confirmReject')}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteKey(null)}
-                                    className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-[#1E2E2E]"
+                                    className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-[#1E2E2E]"
                                   >
                                     {tr('cancelBtn')}
                                   </button>
@@ -2890,31 +3068,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteKey(delKey)}
-                                  className="cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                                  className="h-8 cursor-pointer rounded-xl border border-[#E6DDD6] bg-white px-3 text-xs font-medium text-red-700 hover:bg-red-50"
                                 >
                                   {tr('rejectBtn')}
                                 </button>
                               )}
                             </div>
                           </div>
-                          {(fotoPerfil || fotoDoc) && (
-                            <div className="mt-2.5 flex flex-wrap gap-2.5">
-                              {fotoPerfil && (
-                                <img
-                                  src={fotoPerfil}
-                                  alt={nome}
-                                  className="h-16 w-16 rounded-xl border border-[#E6DDD6] object-cover"
-                                />
-                              )}
-                              {fotoDoc && (
-                                <img
-                                  src={fotoDoc}
-                                  alt={nome}
-                                  className="h-16 w-28 rounded-xl border border-[#E6DDD6] object-cover"
-                                />
-                              )}
-                            </div>
-                          )}
                         </div>
                       );
                     })}
@@ -3079,7 +3239,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                   ) : (
                     <div className="divide-y divide-[#E6DDD6]/75">
                       {filteredVolunteers.map((v) => {
-                        const nome = v.nome || v.name || '—';
+                        const histMatch = volunteerHistory.find(
+                          (r) => r.volunteerId != null && String(r.volunteerId) === String(v.id)
+                        );
+                        const meta = extractVolunteerMetadata(v, histMatch);
+                        const nome = meta.nome;
                         const minhas = tasks.filter((t) =>
                           taskBelongsToVolunteer(t, v, String(v.id))
                         );
@@ -3087,8 +3251,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         const perc = minhas.length
                           ? Math.round((feitas / minhas.length) * 100)
                           : 0;
-                        const dias = diasRestantes(v.data_saida);
-                        const tel = v.telefone || v.whatsapp || '';
+                        const dias = diasRestantes(meta.dataSaida || v.data_saida);
+                        const tel = meta.telefone;
                         const wa = buildVolunteerWaLink(v, minhas);
                         const delKey = `vol-${v.id}`;
                         const finishKey = `fin-${v.id}`;
@@ -3096,9 +3260,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                         return (
                           <div key={String(v.id)} className="p-4 transition-colors hover:bg-[#FAF6F0]/55">
                             <div className="flex items-start gap-3">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#9ECBD0] bg-[#E6F3F5] text-xs font-bold text-[#006D79]">
-                                {initials(nome)}
-                              </div>
+                              <VolunteerAvatar
+                                src={meta.fotoPerfil}
+                                nome={nome}
+                                sizeClass="h-10 w-10 rounded-xl text-xs"
+                              />
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                                   <span className="text-sm font-semibold text-[#1E2E2E]">
@@ -3111,11 +3277,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                 </div>
                                 <div className="mt-0.5 text-xs text-[#5A6E71]">
                                   {[
-                                    trRole(v.funcao),
+                                    trRole(meta.funcao),
                                     tel,
-                                    v.email,
-                                    v.data_entrada || v.data_saida
-                                      ? `${v.data_entrada || '—'} → ${v.data_saida || '—'}`
+                                    meta.email,
+                                    meta.dataEntrada || meta.dataSaida
+                                      ? `${meta.dataEntrada || '—'} → ${meta.dataSaida || '—'}`
                                       : '',
                                   ]
                                     .filter(Boolean)
@@ -5600,6 +5766,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
                                   <img
                                     src={rec.fotoDocumento}
                                     alt={tr('histDocPhoto')}
+                                    referrerPolicy="no-referrer"
                                     className="h-7 w-10 rounded-lg object-cover"
                                   />
                                   <span>{tr('histDocPhoto')}</span>
@@ -5805,6 +5972,33 @@ export const AdminView: React.FC<AdminViewProps> = ({
         lang={lang}
         globalSoundRaw={conteudos.custom_message_sound}
         onSaved={onReload}
+      />
+
+      <VolunteerApprovalModal
+        open={Boolean(approvalReviewVolId)}
+        volunteer={
+          approvalReviewVolId
+            ? pendingVolunteers.find((item) => String(item.id) === String(approvalReviewVolId)) ||
+              volunteers.find((item) => String(item.id) === String(approvalReviewVolId)) ||
+              null
+            : null
+        }
+        pendingList={pendingVolunteers}
+        historyRecords={volunteerHistory}
+        roleOptions={FUNCAO_OPTIONS}
+        lang={lang}
+        waMode={waMode}
+        onSelectVolunteer={(nextVol) => setApprovalReviewVolId(String(nextVol.id))}
+        onClose={() => setApprovalReviewVolId(null)}
+        onApprove={handleApproveVolunteer}
+        onReject={async (targetVol) => {
+          await execDelete('voluntarios', targetVol.id);
+          const remaining = pendingVolunteers.filter(
+            (item) => String(item.id) !== String(targetVol.id)
+          );
+          setApprovalReviewVolId(remaining[0] ? String(remaining[0].id) : null);
+        }}
+        onWaContacted={() => setWaTick((n) => n + 1)}
       />
     </div>
   );

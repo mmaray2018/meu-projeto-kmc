@@ -14,6 +14,7 @@ export interface Volunteer {
   status_aprovacao?: string;
   data_entrada?: string | null;
   data_saida?: string | null;
+  created_at?: string | null;
   updated_at?: string;
 }
 

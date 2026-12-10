@@ -418,18 +418,125 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+async function loadBitmapOrImage(
+  file: File
+): Promise<{ width: number; height: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; cleanup: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return {
+        width: bitmap.width,
+        height: bitmap.height,
+        draw: (ctx, w, h) => ctx.drawImage(bitmap, 0, 0, w, h),
+        cleanup: () => {
+          try {
+            bitmap.close();
+          } catch {
+            // Ignore close error
+          }
+        },
+      };
+    } catch {
+      // Fallback to HTMLImageElement below
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Não foi possível decodificar a imagem selecionada'));
+      el.src = objectUrl;
+    });
+    return {
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h),
+      cleanup: () => URL.revokeObjectURL(objectUrl),
+    };
+  } catch (err) {
+    URL.revokeObjectURL(objectUrl);
+    throw err;
+  }
+}
+
+export async function compressImageToJpegBlob(
+  file: File,
+  maxDimension = 960,
+  quality = 0.82
+): Promise<Blob | null> {
+  if (typeof document === 'undefined') return null;
+  let source: Awaited<ReturnType<typeof loadBitmapOrImage>> | null = null;
+  try {
+    source = await loadBitmapOrImage(file);
+    const { width, height } = source;
+    if (!width || !height) return null;
+    const scale = Math.min(1, maxDimension / Math.max(width, height));
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, targetW, targetH);
+    source.draw(ctx, targetW, targetH);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', quality)
+    );
+    return blob;
+  } catch {
+    return null;
+  } finally {
+    source?.cleanup();
+  }
+}
+
+export async function fileToCompactDataUrl(
+  file: File,
+  maxDimension = 360,
+  quality = 0.72
+): Promise<string> {
+  const blob = await compressImageToJpegBlob(file, maxDimension, quality);
+  if (blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result || ''));
+      fr.onerror = () => reject(fr.error || new Error('Erro ao converter imagem'));
+      fr.readAsDataURL(blob);
+    });
+  }
+  return readFileAsDataUrl(file);
+}
+
+function sanitizeStorageFileName(rawName: string, forceJpg = false): string {
+  const ascii = String(rawName || 'foto.jpg')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_');
+  const cleaned = ascii.replace(/^_+|_+$/g, '') || 'foto.jpg';
+  if (!forceJpg) return cleaned;
+  const stem = cleaned.replace(/\.[^.]+$/, '') || 'foto';
+  return `${stem}.jpg`;
+}
+
 export async function uploadFoto(file: File, allowDataUrlFallback = false): Promise<string> {
   try {
-    const nomeArquivo = `${Date.now()}-${String(file.name || 'foto.jpg').replace(/\s/g, '_')}`;
+    const compressedBlob = await compressImageToJpegBlob(file, 960, 0.82);
+    const uploadBody: Blob = compressedBlob || file;
+    const safeName = sanitizeStorageFileName(file.name || 'foto.jpg', Boolean(compressedBlob));
+    const nomeArquivo = `${Date.now()}-${safeName}`;
     const res = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos/${nomeArquivo}`, {
       method: 'POST',
       headers: {
         apikey: SUPABASE_KEY,
         Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': file.type || 'image/jpeg',
+        'Content-Type': compressedBlob ? 'image/jpeg' : file.type || 'image/jpeg',
         'x-upsert': 'true',
       },
-      body: file,
+      body: uploadBody,
     });
     if (!res.ok) {
       throw new Error(await res.text());
@@ -445,7 +552,7 @@ export async function uploadFoto(file: File, allowDataUrlFallback = false): Prom
           bucket: 'fotos',
           caminho: nomeArquivo,
           url_publica: url,
-          tamanho_bytes: file.size,
+          tamanho_bytes: uploadBody.size,
         },
         { minimal: true }
       );
@@ -455,7 +562,7 @@ export async function uploadFoto(file: File, allowDataUrlFallback = false): Prom
     return url;
   } catch (err) {
     if (allowDataUrlFallback) {
-      return readFileAsDataUrl(file);
+      return fileToCompactDataUrl(file, 360, 0.72);
     }
     throw err;
   }

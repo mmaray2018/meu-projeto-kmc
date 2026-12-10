@@ -50,6 +50,7 @@ import {
   messageBelongsToVolunteer,
   taskBelongsToVolunteer,
 } from '../utils/volunteerScope';
+import { extractVolunteerPhotos } from '../services/volunteerHistory';
 
 interface DashboardViewProps {
   volunteer: Volunteer | null;
@@ -106,8 +107,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [pushBusy, setPushBusy] = useState(false);
   const [pushFeedback, setPushFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [rtTick, setRtTick] = useState(0);
+  const [avatarBroken, setAvatarBroken] = useState(false);
 
   const volDisplayName = volunteer?.nome || volunteer?.name || '';
+  const volProfilePhoto = useMemo(
+    () => extractVolunteerPhotos(volunteer?.notas).fotoPerfil,
+    [volunteer?.notas]
+  );
+
+  useEffect(() => {
+    setAvatarBroken(false);
+  }, [volProfilePhoto]);
 
   useEffect(() => {
     if (!volId || !volDisplayName) return;
@@ -410,13 +420,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#FAB80E]/15 blur-2xl"
           />
           <div className="relative flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold tracking-wide text-[#F3D17A]">
-                {displayRole}
-              </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-                {t('hello')} {nome}
-              </h1>
+            <div className="flex min-w-0 items-center gap-3.5">
+              {volProfilePhoto && !avatarBroken ? (
+                <img
+                  src={volProfilePhoto}
+                  alt={nome}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarBroken(true)}
+                  className="h-12 w-12 shrink-0 rounded-2xl border-2 border-white/25 bg-white object-cover shadow-sm"
+                />
+              ) : (
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 font-display text-sm font-bold text-white">
+                  {(nome || '?')
+                    .trim()
+                    .split(/\s+/)
+                    .map((w) => w[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="text-xs font-semibold tracking-wide text-[#F3D17A]">
+                  {displayRole}
+                </p>
+                <h1 className="mt-0.5 truncate text-2xl font-bold tracking-tight text-white">
+                  {t('hello')} {nome}
+                </h1>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {pushState.supported && (
