@@ -18,7 +18,18 @@ import {
 import type { Categoria, ConfigRow, Conteudos, Horario, LangCode, Message, Task, Volunteer } from './types';
 import { TRANSLATIONS, type TranslationKeys } from './i18n/translations';
 import { KMC_LOGO_PATH } from './constants/programa';
-import { getTable, isPendenteVol, patchTarefa, postSeguro, subscribeToLocalSync, subscribeToRealtimeChanges } from './services/supabase';
+import {
+  ALL_SYNC_TABLES,
+  CORE_SYNC_TABLES,
+  getConfiguracoesTable,
+  getTable,
+  isPendenteVol,
+  patchTarefa,
+  postSeguro,
+  subscribeToLocalSync,
+  subscribeToRealtimeChanges,
+  type SyncTableName,
+} from './services/supabase';
 import { signOutGoogle } from './services/googleAuth';
 import { lsGet, lsRemove, lsSet } from './utils/storage';
 import { detectGlobalPreferredLanguage } from './utils/localeDetect';
@@ -224,8 +235,16 @@ export default function App() {
     isDashboardVisible: boolean;
   }>({ volId: '', volNome: '', volunteer: null, isDashboardVisible: false });
   const hasHydratedStateRef = useRef<boolean>(false);
-  const loadInFlightRef = useRef<boolean>(false);
-  const loadQueuedRef = useRef<boolean>(false);
+  const appModeRef = useRef<AppMode>(appMode);
+  appModeRef.current = appMode;
+  const realtimeConnectedRef = useRef<boolean>(false);
+  const tableInFlightStartedRef = useRef<Partial<Record<SyncTableName, number>>>({});
+  const tableQueuedRef = useRef<Set<SyncTableName>>(new Set());
+  const refreshingCountRef = useRef<number>(0);
+  const lastCoreSyncAtRef = useRef<number>(0);
+  const lastHeavySyncAtRef = useRef<number>(0);
+  const lastResumeAtRef = useRef<number>(0);
+  const snapshotSaveTimerRef = useRef<number | null>(null);
   const latestDataRef = useRef({
     volunteers,
     tasks,
@@ -404,206 +423,271 @@ export default function App() {
     []
   );
 
-  const loadAll = useCallback(async () => {
-    if (loadInFlightRef.current) {
-      loadQueuedRef.current = true;
-      return;
+  const scheduleOfflineSnapshotSave = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (snapshotSaveTimerRef.current !== null) {
+      window.clearTimeout(snapshotSaveTimerRef.current);
     }
-    loadInFlightRef.current = true;
-    setRefreshing(true);
-    const currentVolId = lsGet('kmc_vol_id') || activeScopeRef.current.volId;
-    const currentVolNome = lsGet('kmc_vol_nome') || activeScopeRef.current.volNome;
-
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setIsOffline(true);
-      setSyncError(true);
-      if (!hasHydratedStateRef.current) {
-        await hydrateFromOfflineCache(currentVolId, currentVolNome);
-      } else {
-        setUsingCachedData(true);
+    snapshotSaveTimerRef.current = window.setTimeout(() => {
+      snapshotSaveTimerRef.current = null;
+      const currentVolId = lsGet('kmc_vol_id') || activeScopeRef.current.volId;
+      const currentVolNome = lsGet('kmc_vol_nome') || activeScopeRef.current.volNome;
+      const snapData = latestDataRef.current;
+      const effectiveVol =
+        currentVolId && !currentVolId.startsWith('nome:')
+          ? snapData.volunteers.find((x) => String(x.id) === String(currentVolId)) ||
+            activeScopeRef.current.volunteer
+          : null;
+      if (currentVolId && effectiveVol && !isPendenteVol(effectiveVol)) {
+        void saveVolunteerOfflineSnapshot({
+          volId: currentVolId,
+          volNome: currentVolNome,
+          volunteer: effectiveVol,
+          tasks: snapData.tasks,
+          horarios: snapData.horarios,
+          messages: snapData.messages,
+          conteudos: snapData.conteudos,
+        }).then((savedIso) => {
+          if (savedIso) {
+            setCachedAt(savedIso);
+          }
+        });
       }
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
+    }, 300);
+  }, []);
 
-    try {
-      const [vRes, taRes, catRes, mRes, hRes, cfgRes] = await Promise.allSettled([
-        getTable<Volunteer>('voluntarios'),
-        getTable<Task>('tarefas'),
-        getTable<Categoria>('categoria'),
-        getTable<Message>('mensagens'),
-        getTable<Horario>('horarios'),
-        getTable<ConfigRow>('configuracoes'),
-      ]);
+  const syncTables = useCallback(
+    async (
+      requestedTables: SyncTableName[] = ALL_SYNC_TABLES,
+      reason: 'init' | 'realtime' | 'poll' | 'resume' | 'manual' = 'manual'
+    ) => {
+      const currentVolId = lsGet('kmc_vol_id') || activeScopeRef.current.volId;
+      const currentVolNome = lsGet('kmc_vol_nome') || activeScopeRef.current.volNome;
 
-      const coreAllFailed =
-        vRes.status === 'rejected' &&
-        taRes.status === 'rejected' &&
-        hRes.status === 'rejected' &&
-        cfgRes.status === 'rejected';
-
-      if (coreAllFailed) {
-        setIsOffline(typeof navigator !== 'undefined' ? !navigator.onLine : true);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setIsOffline(true);
         setSyncError(true);
         if (!hasHydratedStateRef.current) {
           await hydrateFromOfflineCache(currentVolId, currentVolNome);
         } else {
           setUsingCachedData(true);
         }
+        setLoading(false);
+        setRefreshing(false);
         return;
       }
 
-      const prevData = latestDataRef.current;
-      const v = vRes.status === 'fulfilled' ? vRes.value : prevData.volunteers;
-      let ta = taRes.status === 'fulfilled' ? taRes.value : prevData.tasks;
-      const cat = catRes.status === 'fulfilled' ? catRes.value : prevData.categories;
-      const m = mRes.status === 'fulfilled' ? mRes.value : prevData.messages;
-      const h = hRes.status === 'fulfilled' ? hRes.value : prevData.horarios;
+      const uniqueTables = Array.from(new Set(requestedTables));
+      const now = Date.now();
+      const toFetch: SyncTableName[] = [];
 
-      let resolvedVol: Volunteer | null = activeScopeRef.current.volunteer;
-      if (currentVolId && vRes.status === 'fulfilled') {
-        if (currentVolId.startsWith('nome:')) {
-          resolvedVol = null;
+      for (const tbl of uniqueTables) {
+        const startedAt = tableInFlightStartedRef.current[tbl];
+        if (startedAt && now - startedAt < 11000) {
+          tableQueuedRef.current.add(tbl);
         } else {
-          resolvedVol = v.find((x) => String(x.id) === String(currentVolId)) || null;
+          tableInFlightStartedRef.current[tbl] = now;
+          toFetch.push(tbl);
         }
       }
 
-      if (currentVolId && taRes.status === 'fulfilled') {
-        ta = await flushPendingOfflineToggles(
-          currentVolId,
-          currentVolNome,
-          resolvedVol,
-          ta
-        );
+      if (toFetch.length === 0) {
+        return;
       }
 
-      if (vRes.status === 'fulfilled') {
-        setVolunteers(v);
-        void clearVolunteerEntryList();
-      }
-      if (taRes.status === 'fulfilled') setTasks(ta);
-      if (catRes.status === 'fulfilled') setCategories(cat);
-      if (mRes.status === 'fulfilled') setMessages(m);
-      if (hRes.status === 'fulfilled') setHorarios(h);
-
-      let nextConteudos = prevData.conteudos;
-      if (cfgRes.status === 'fulfilled') {
-        const parsedConteudos: Conteudos = {};
-        cfgRes.value.forEach((row) => {
-          if (row.chave) parsedConteudos[row.chave] = row.valor;
-        });
-        nextConteudos = parsedConteudos;
-        setConteudos(parsedConteudos);
+      const showSpinner = reason === 'manual' || reason === 'init' || reason === 'resume';
+      if (showSpinner) {
+        refreshingCountRef.current += 1;
+        setRefreshing(true);
       }
 
-      hasHydratedStateRef.current = true;
-      setIsOffline(false);
-      setUsingCachedData(false);
-      setSyncError(false);
-      setLastSyncTime(
-        new Date().toLocaleTimeString('pt-BR', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        })
-      );
+      const timeoutForTable = reason === 'init' || reason === 'manual' ? 12000 : 8500;
+      let anySuccess = false;
+      let failures = 0;
 
-      // Detect new arriving messages belonging ONLY to the active logged-in volunteer
-      if (mRes.status === 'fulfilled') {
-        const incomingIds = m.map((item) => String(item.id));
-        if (knownMsgIdsRef.current === null) {
-          knownMsgIdsRef.current = new Set(incomingIds);
-        } else {
-          const newlyArrived = m.filter((item) => !knownMsgIdsRef.current?.has(String(item.id)));
-          if (newlyArrived.length > 0) {
-            newlyArrived.forEach((item) => knownMsgIdsRef.current?.add(String(item.id)));
-            const scope = activeScopeRef.current;
-            if (scope.isDashboardVisible) {
-              const newlyArrivedForMe = newlyArrived.filter(
-                (item) =>
-                  item.type !== 'vol_admin' &&
-                  messageBelongsToVolunteer(item, scope.volunteer, scope.volId)
+      const fetchSingleTable = async (tbl: SyncTableName): Promise<void> => {
+        try {
+          if (tbl === 'voluntarios') {
+            const v = await getTable<Volunteer>('voluntarios', timeoutForTable);
+            anySuccess = true;
+            lastCoreSyncAtRef.current = Date.now();
+            latestDataRef.current.volunteers = v;
+            setVolunteers(v);
+            void clearVolunteerEntryList();
+
+            const curPendId = lsGet('kmc_vol_pendente_id');
+            if (curPendId) {
+              const match = curPendId.startsWith('nome:')
+                ? v.find(
+                    (item) =>
+                      normalizeText(item.nome || item.name) ===
+                      normalizeText(curPendId.slice(5))
+                  )
+                : v.find((item) => String(item.id) === String(curPendId));
+              if (match && !isPendenteVol(match)) {
+                lsRemove('kmc_vol_pendente_id');
+                lsRemove('kmc_vol_pendente_nome');
+                const approvedId = String(match.id);
+                const approvedName = match.nome || match.name || '';
+                lsSet('kmc_vol_id', approvedId);
+                lsSet('kmc_vol_nome', approvedName);
+                setPendingId('');
+                setPendingNome('');
+                setVolId(approvedId);
+                setVolNome(approvedName);
+              }
+            }
+            scheduleOfflineSnapshotSave();
+          } else if (tbl === 'tarefas') {
+            let ta = await getTable<Task>('tarefas', timeoutForTable);
+            anySuccess = true;
+            lastCoreSyncAtRef.current = Date.now();
+            const curVolId = lsGet('kmc_vol_id') || activeScopeRef.current.volId;
+            const curVolNome = lsGet('kmc_vol_nome') || activeScopeRef.current.volNome;
+            if (curVolId && !curVolId.startsWith('nome:')) {
+              const resolvedVol =
+                latestDataRef.current.volunteers.find(
+                  (x) => String(x.id) === String(curVolId)
+                ) || activeScopeRef.current.volunteer;
+              ta = await flushPendingOfflineToggles(
+                curVolId,
+                curVolNome,
+                resolvedVol,
+                ta
               );
-              if (newlyArrivedForMe.length > 0) {
-                setUnreadCount((prev) => prev + newlyArrivedForMe.length);
-                setNewMessageBanner(newlyArrivedForMe[0]);
-                if (soundEnabledRef.current) {
-                  const hasIndividual = newlyArrivedForMe.some(isIndividualAdminMessage);
-                  void playIncomingMessageAlert({
-                    scope: 'volunteer',
-                    lang: langRef.current,
-                    isIndividual: hasIndividual,
-                    globalFallbackRaw: nextConteudos.custom_message_sound,
-                  });
+            }
+            latestDataRef.current.tasks = ta;
+            setTasks(ta);
+            scheduleOfflineSnapshotSave();
+          } else if (tbl === 'categoria') {
+            const cat = await getTable<Categoria>('categoria', timeoutForTable);
+            anySuccess = true;
+            lastHeavySyncAtRef.current = Date.now();
+            latestDataRef.current.categories = cat;
+            setCategories(cat);
+          } else if (tbl === 'mensagens') {
+            const m = await getTable<Message>('mensagens', timeoutForTable);
+            anySuccess = true;
+            lastCoreSyncAtRef.current = Date.now();
+            latestDataRef.current.messages = m;
+            setMessages(m);
+
+            const incomingIds = m.map((item) => String(item.id));
+            if (knownMsgIdsRef.current === null) {
+              knownMsgIdsRef.current = new Set(incomingIds);
+            } else {
+              const newlyArrived = m.filter(
+                (item) => !knownMsgIdsRef.current?.has(String(item.id))
+              );
+              if (newlyArrived.length > 0) {
+                newlyArrived.forEach((item) => knownMsgIdsRef.current?.add(String(item.id)));
+                const scope = activeScopeRef.current;
+                if (scope.isDashboardVisible) {
+                  const newlyArrivedForMe = newlyArrived.filter(
+                    (item) =>
+                      item.type !== 'vol_admin' &&
+                      messageBelongsToVolunteer(item, scope.volunteer, scope.volId)
+                  );
+                  if (newlyArrivedForMe.length > 0) {
+                    setUnreadCount((prev) => prev + newlyArrivedForMe.length);
+                    setNewMessageBanner(newlyArrivedForMe[0]);
+                    if (soundEnabledRef.current) {
+                      const hasIndividual =
+                        newlyArrivedForMe.some(isIndividualAdminMessage);
+                      void playIncomingMessageAlert({
+                        scope: 'volunteer',
+                        lang: langRef.current,
+                        isIndividual: hasIndividual,
+                        globalFallbackRaw:
+                          latestDataRef.current.conteudos.custom_message_sound,
+                      });
+                    }
+                  }
                 }
               }
             }
+            scheduleOfflineSnapshotSave();
+          } else if (tbl === 'horarios') {
+            const h = await getTable<Horario>('horarios', timeoutForTable);
+            anySuccess = true;
+            lastCoreSyncAtRef.current = Date.now();
+            latestDataRef.current.horarios = h;
+            setHorarios(h);
+            scheduleOfflineSnapshotSave();
+          } else if (tbl === 'configuracoes') {
+            const rows = await getConfiguracoesTable(
+              appModeRef.current === 'admin',
+              Math.max(timeoutForTable, 12000)
+            );
+            anySuccess = true;
+            lastHeavySyncAtRef.current = Date.now();
+            const parsedConteudos: Conteudos = {
+              ...latestDataRef.current.conteudos,
+            };
+            rows.forEach((row) => {
+              if (row.chave) parsedConteudos[row.chave] = row.valor;
+            });
+            latestDataRef.current.conteudos = parsedConteudos;
+            setConteudos(parsedConteudos);
+            scheduleOfflineSnapshotSave();
+          }
+        } catch {
+          failures += 1;
+        } finally {
+          delete tableInFlightStartedRef.current[tbl];
+        }
+      };
+
+      try {
+        await Promise.allSettled(toFetch.map((tbl) => fetchSingleTable(tbl)));
+
+        if (anySuccess) {
+          hasHydratedStateRef.current = true;
+          setIsOffline(false);
+          setUsingCachedData(false);
+          setSyncError(false);
+          setLastSyncTime(
+            new Date().toLocaleTimeString('pt-BR', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            })
+          );
+        } else if (failures === toFetch.length) {
+          setIsOffline(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+          setSyncError(true);
+          if (!hasHydratedStateRef.current) {
+            await hydrateFromOfflineCache(currentVolId, currentVolNome);
+          } else {
+            setUsingCachedData(true);
           }
         }
-      }
-
-      // Auto-promote if pending volunteer was approved by Admin
-      let effectiveVolId = currentVolId;
-      let effectiveVolNome = currentVolNome;
-      let effectiveVolunteer = resolvedVol;
-      const currentPendId = lsGet('kmc_vol_pendente_id');
-      if (currentPendId && vRes.status === 'fulfilled') {
-        const match = currentPendId.startsWith('nome:')
-          ? v.find(
-              (item) =>
-                normalizeText(item.nome || item.name) ===
-                normalizeText(currentPendId.slice(5))
-            )
-          : v.find((item) => String(item.id) === String(currentPendId));
-        if (match && !isPendenteVol(match)) {
-          lsRemove('kmc_vol_pendente_id');
-          lsRemove('kmc_vol_pendente_nome');
-          const approvedId = String(match.id);
-          const approvedName = match.nome || match.name || '';
-          lsSet('kmc_vol_id', approvedId);
-          lsSet('kmc_vol_nome', approvedName);
-          setPendingId('');
-          setPendingNome('');
-          setVolId(approvedId);
-          setVolNome(approvedName);
-          effectiveVolId = approvedId;
-          effectiveVolNome = approvedName;
-          effectiveVolunteer = match;
+      } finally {
+        setLoading(false);
+        if (showSpinner) {
+          refreshingCountRef.current = Math.max(0, refreshingCountRef.current - 1);
+          if (refreshingCountRef.current === 0) {
+            setRefreshing(false);
+          }
         }
-      }
-
-      // Persist strictly scoped volunteer snapshot in IndexedDB + localStorage for offline viewing
-      if (effectiveVolId && effectiveVolunteer && !isPendenteVol(effectiveVolunteer)) {
-        const savedIso = await saveVolunteerOfflineSnapshot({
-          volId: effectiveVolId,
-          volNome: effectiveVolNome,
-          volunteer: effectiveVolunteer,
-          tasks: ta,
-          horarios: h,
-          messages: m,
-          conteudos: nextConteudos,
+        const followUp: SyncTableName[] = [];
+        toFetch.forEach((tbl) => {
+          if (tableQueuedRef.current.has(tbl)) {
+            tableQueuedRef.current.delete(tbl);
+            followUp.push(tbl);
+          }
         });
-        if (savedIso) {
-          setCachedAt(savedIso);
+        if (followUp.length > 0) {
+          void syncTables(followUp, 'realtime');
         }
       }
-    } catch {
-      setSyncError(true);
-      if (!hasHydratedStateRef.current) {
-        await hydrateFromOfflineCache(currentVolId, currentVolNome);
-      }
-    } finally {
-      loadInFlightRef.current = false;
-      setLoading(false);
-      setRefreshing(false);
-      if (loadQueuedRef.current) {
-        loadQueuedRef.current = false;
-        void loadAll();
-      }
-    }
-  }, [flushPendingOfflineToggles, hydrateFromOfflineCache]);
+    },
+    [flushPendingOfflineToggles, hydrateFromOfflineCache, scheduleOfflineSnapshotSave]
+  );
+
+  const loadAll = useCallback(async () => {
+    await syncTables(ALL_SYNC_TABLES, 'manual');
+  }, [syncTables]);
 
   // Hydrate immediately from local cache on mount & register Service Worker for Push/Offline
   useEffect(() => {
@@ -618,48 +702,102 @@ export default function App() {
   }, [hydrateFromOfflineCache]);
 
   useEffect(() => {
-    void loadAll();
-    const unsubscribeRealtime = subscribeToRealtimeChanges(() => {
-      void loadAll();
-    });
-    const unsubscribeLocalSync = subscribeToLocalSync(() => {
-      void loadAll();
-    });
-    const handleVisibilityOrFocus = () => {
-      if (!document.hidden) {
-        void loadAll();
+    void syncTables(ALL_SYNC_TABLES, 'init');
+
+    let realtimeBurstTimer: number | null = null;
+    const pendingBurstTables = new Set<SyncTableName>();
+
+    const triggerTableSync = (table?: SyncTableName) => {
+      if (table) {
+        pendingBurstTables.add(table);
+      } else {
+        ALL_SYNC_TABLES.forEach((tName) => pendingBurstTables.add(tName));
       }
+      if (realtimeBurstTimer !== null) return;
+      realtimeBurstTimer = window.setTimeout(() => {
+        realtimeBurstTimer = null;
+        const batch = Array.from(pendingBurstTables);
+        pendingBurstTables.clear();
+        if (batch.length > 0) {
+          void syncTables(batch, 'realtime');
+        }
+      }, 65);
+    };
+
+    const realtimeHandle = subscribeToRealtimeChanges(triggerTableSync, (connected) => {
+      realtimeConnectedRef.current = connected;
+    });
+    const unsubscribeLocalSync = subscribeToLocalSync(triggerTableSync);
+
+    const handleResume = () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now - lastResumeAtRef.current < 450) return;
+      lastResumeAtRef.current = now;
+      realtimeHandle.ensureConnected();
+      void syncTables(ALL_SYNC_TABLES, 'resume');
     };
     const handleOnline = () => {
       setIsOffline(false);
-      void loadAll();
+      realtimeHandle.ensureConnected();
+      void syncTables(ALL_SYNC_TABLES, 'resume');
     };
     const handleOffline = () => {
       setIsOffline(true);
       setUsingCachedData(true);
+      realtimeConnectedRef.current = false;
     };
 
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('pageshow', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
     const interval = window.setInterval(() => {
-      if (!document.hidden && (typeof navigator === 'undefined' || navigator.onLine)) {
-        void loadAll();
+      if (document.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        return;
       }
-    }, 2500);
+      const now = Date.now();
+      const coreCadenceMs = realtimeConnectedRef.current ? 4500 : 2200;
+      const heavyCadenceMs = 20000;
+
+      if (!realtimeConnectedRef.current) {
+        realtimeHandle.ensureConnected();
+      }
+
+      const tablesToPoll: SyncTableName[] = [];
+      if (now - lastCoreSyncAtRef.current >= coreCadenceMs) {
+        tablesToPoll.push(...CORE_SYNC_TABLES);
+      }
+      if (now - lastHeavySyncAtRef.current >= heavyCadenceMs) {
+        tablesToPoll.push('categoria', 'configuracoes');
+      }
+      if (tablesToPoll.length > 0) {
+        void syncTables(tablesToPoll, 'poll');
+      }
+    }, 2000);
 
     return () => {
-      unsubscribeRealtime();
+      if (realtimeBurstTimer !== null) {
+        window.clearTimeout(realtimeBurstTimer);
+      }
+      realtimeHandle.unsubscribe();
       unsubscribeLocalSync();
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('pageshow', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.clearInterval(interval);
     };
-  }, [loadAll]);
+  }, [syncTables]);
+
+  useEffect(() => {
+    if (appMode === 'admin') {
+      void syncTables(['configuracoes', ...CORE_SYNC_TABLES], 'resume');
+    }
+  }, [appMode, syncTables]);
 
   useEffect(() => {
     if ((forceEntryOnBoot || qrOnboardingOnBoot) && typeof window !== 'undefined') {
@@ -968,7 +1106,7 @@ export default function App() {
           if (savedIso) setCachedAt(savedIso);
         });
       }
-      void loadAll();
+      void syncTables(['tarefas'], 'realtime');
       return 'synced';
     } catch (err) {
       const offlineFailure =
@@ -1001,7 +1139,7 @@ export default function App() {
       is_group: false,
       type: 'vol_admin',
     });
-    await loadAll();
+    await syncTables(['mensagens'], 'realtime');
   };
 
   const handleSeenMessages = useCallback(() => {

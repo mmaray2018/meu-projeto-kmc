@@ -674,7 +674,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const lastHistorySyncSigRef = useRef<string>('');
   useEffect(() => {
-    if (volunteers.length === 0) return;
+    if (volunteers.length === 0 || Object.keys(conteudos).length === 0) return;
     const sig = JSON.stringify({
       v: volunteers.map((x) => [
         x.id,
@@ -695,25 +695,28 @@ export const AdminView: React.FC<AdminViewProps> = ({
     lastHistorySyncSigRef.current = sig;
 
     let active = true;
-    void syncVolunteersToHistory(
-      volunteers,
-      tasks,
-      conteudos.voluntarios_historico_admin ?? ''
-    )
-      .then((res) => {
-        if (active && res.changed) {
-          void onReload();
-        }
-      })
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      void syncVolunteersToHistory(
+        volunteers,
+        tasks,
+        conteudos.voluntarios_historico_admin ?? ''
+      )
+        .then((res) => {
+          if (active && res.changed) {
+            void onReload();
+          }
+        })
+        .catch(() => {});
+    }, 1200);
 
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [
     volunteers,
     tasks,
-    conteudos.voluntarios_historico_admin,
+    conteudos,
     volunteerHistory.length,
     onReload,
   ]);

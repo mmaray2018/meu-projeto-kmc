@@ -11,40 +11,208 @@ export const supabaseClient: SupabaseClient = createClient(SUPABASE_URL, SUPABAS
   realtime: { params: { eventsPerSecond: 10 } },
 });
 
+export type SyncTableName =
+  | 'voluntarios'
+  | 'tarefas'
+  | 'categoria'
+  | 'mensagens'
+  | 'horarios'
+  | 'configuracoes';
+
+export const ALL_SYNC_TABLES: SyncTableName[] = [
+  'voluntarios',
+  'tarefas',
+  'categoria',
+  'mensagens',
+  'horarios',
+  'configuracoes',
+];
+
+export const CORE_SYNC_TABLES: SyncTableName[] = [
+  'voluntarios',
+  'tarefas',
+  'mensagens',
+  'horarios',
+];
+
+const CLIENT_INSTANCE_ID =
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `kmc-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
 const SYNC_CHANNEL_NAME = 'kmc-barcelona-live-sync';
 const SYNC_LS_KEY = 'kmc_live_sync_pulse';
+const GLOBAL_BROADCAST_TOPIC = 'kmc-global-sync-v2';
 
-export function broadcastSync(): void {
+let globalBroadcastChannel: ReturnType<SupabaseClient['channel']> | null = null;
+let globalBroadcastJoined = false;
+let pendingBroadcastTables = new Set<SyncTableName | '*'>();
+let broadcastFlushTimer: number | null = null;
+const broadcastSyncListeners = new Set<(table?: SyncTableName) => void>();
+
+function parseSyncTableName(raw: unknown): SyncTableName | undefined {
+  if (
+    raw === 'voluntarios' ||
+    raw === 'tarefas' ||
+    raw === 'categoria' ||
+    raw === 'mensagens' ||
+    raw === 'horarios' ||
+    raw === 'configuracoes'
+  ) {
+    return raw;
+  }
+  return undefined;
+}
+
+function resetAndCreateGlobalBroadcastChannel() {
+  if (typeof window === 'undefined') return null;
+  if (globalBroadcastChannel) {
+    try {
+      void supabaseClient.removeChannel(globalBroadcastChannel);
+    } catch {
+      // Ignore cleanup error
+    }
+    globalBroadcastChannel = null;
+    globalBroadcastJoined = false;
+  }
+  return ensureGlobalBroadcastChannel();
+}
+
+function ensureGlobalBroadcastChannel() {
+  if (typeof window === 'undefined') return null;
+  if (!globalBroadcastChannel) {
+    globalBroadcastChannel = supabaseClient
+      .channel(GLOBAL_BROADCAST_TOPIC, {
+        config: {
+          broadcast: { self: false, ack: false },
+        },
+      })
+      .on('broadcast', { event: 'sync' }, (msg) => {
+        const payload = (msg?.payload || {}) as { table?: unknown; sender?: unknown };
+        if (payload.sender && payload.sender === CLIENT_INSTANCE_ID) return;
+        const table = parseSyncTableName(payload.table);
+        broadcastSyncListeners.forEach((cb) => {
+          try {
+            cb(table);
+          } catch {
+            // Ignore listener failure
+          }
+        });
+      })
+      .subscribe((status) => {
+        globalBroadcastJoined = status === 'SUBSCRIBED';
+        if (globalBroadcastJoined && pendingBroadcastTables.size > 0) {
+          const queued = Array.from(pendingBroadcastTables);
+          pendingBroadcastTables.clear();
+          queued.forEach((tbl) => {
+            void globalBroadcastChannel
+              ?.send({
+                type: 'broadcast',
+                event: 'sync',
+                payload: {
+                  table: tbl,
+                  ts: Date.now(),
+                  sender: CLIENT_INSTANCE_ID,
+                },
+              })
+              .catch(() => {});
+          });
+        }
+      });
+  }
+  return globalBroadcastChannel;
+}
+
+function sendGlobalBroadcastPulse(table?: SyncTableName): void {
+  if (typeof window === 'undefined') return;
+  const target: SyncTableName | '*' = table || '*';
+  pendingBroadcastTables.add(target);
+  if (broadcastFlushTimer !== null) return;
+
+  broadcastFlushTimer = window.setTimeout(() => {
+    broadcastFlushTimer = null;
+    const ch = ensureGlobalBroadcastChannel();
+    if (!ch || !globalBroadcastJoined) return;
+    const tables = Array.from(pendingBroadcastTables);
+    pendingBroadcastTables.clear();
+    tables.forEach((tbl) => {
+      void ch
+        .send({
+          type: 'broadcast',
+          event: 'sync',
+          payload: {
+            table: tbl,
+            ts: Date.now(),
+            sender: CLIENT_INSTANCE_ID,
+          },
+        })
+        .catch(() => {});
+    });
+  }, 40);
+}
+
+export function broadcastSync(table?: SyncTableName): void {
   if (typeof window === 'undefined') return;
   try {
     if ('BroadcastChannel' in window) {
       const ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
-      ch.postMessage({ ts: Date.now() });
+      ch.postMessage({ ts: Date.now(), table: table || '*' });
       ch.close();
     }
   } catch {
     // Ignore BroadcastChannel unavailability
   }
   try {
-    window.localStorage.setItem(SYNC_LS_KEY, String(Date.now()));
+    window.localStorage.setItem(
+      SYNC_LS_KEY,
+      JSON.stringify({ ts: Date.now(), table: table || '*' })
+    );
   } catch {
     // Ignore storage errors
   }
+  sendGlobalBroadcastPulse(table);
 }
 
-export function subscribeToLocalSync(onSync: () => void): () => void {
+export function subscribeToLocalSync(
+  onSync: (table?: SyncTableName) => void
+): () => void {
   if (typeof window === 'undefined') return () => {};
   let ch: BroadcastChannel | null = null;
+  const parseTable = (raw: unknown): SyncTableName | undefined => {
+    if (
+      raw === 'voluntarios' ||
+      raw === 'tarefas' ||
+      raw === 'categoria' ||
+      raw === 'mensagens' ||
+      raw === 'horarios' ||
+      raw === 'configuracoes'
+    ) {
+      return raw;
+    }
+    return undefined;
+  };
   try {
     if ('BroadcastChannel' in window) {
       ch = new BroadcastChannel(SYNC_CHANNEL_NAME);
-      ch.onmessage = () => onSync();
+      ch.onmessage = (ev: MessageEvent<{ table?: unknown }>) => {
+        onSync(parseTable(ev.data?.table));
+      };
     }
   } catch {
     ch = null;
   }
   const onStorage = (ev: StorageEvent) => {
-    if (ev.key === SYNC_LS_KEY) onSync();
+    if (ev.key !== SYNC_LS_KEY) return;
+    let table: SyncTableName | undefined;
+    if (ev.newValue) {
+      try {
+        const parsed = JSON.parse(ev.newValue) as { table?: unknown };
+        table = parseTable(parsed?.table);
+      } catch {
+        table = undefined;
+      }
+    }
+    onSync(table);
   };
   window.addEventListener('storage', onStorage);
   return () => {
@@ -82,13 +250,20 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-export async function getTable<T>(table: string, timeoutMs = 18000): Promise<T[]> {
+export async function getTable<T>(
+  table: string,
+  timeoutMs = 10000,
+  options?: { filterQuery?: string }
+): Promise<T[]> {
   let lastErr: Error | null = null;
+  const extraFilter = options?.filterQuery ? `&${options.filterQuery}` : '';
+  const url = `${SUPABASE_URL}/rest/v1/${table}?select=*${extraFilter}&order=id.desc`;
+
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
+      const res = await fetch(url, {
         headers: supabaseHeaders(),
         cache: 'no-store',
         signal: controller.signal,
@@ -97,7 +272,7 @@ export async function getTable<T>(table: string, timeoutMs = 18000): Promise<T[]
         const txt = await res.text();
         if (attempt === 0 && isStatementTimeoutText(txt)) {
           lastErr = new Error(txt);
-          await sleep(350);
+          await sleep(300);
           continue;
         }
         throw new Error(txt);
@@ -106,7 +281,7 @@ export async function getTable<T>(table: string, timeoutMs = 18000): Promise<T[]
     } catch (err) {
       lastErr = err instanceof Error ? err : new Error(String(err));
       if (attempt === 0 && isStatementTimeoutText(lastErr.message)) {
-        await sleep(350);
+        await sleep(300);
         continue;
       }
       throw lastErr;
@@ -115,6 +290,23 @@ export async function getTable<T>(table: string, timeoutMs = 18000): Promise<T[]
     }
   }
   throw lastErr || new Error(`Erro ao carregar ${table}`);
+}
+
+export async function getConfiguracoesTable(
+  isAdmin: boolean,
+  timeoutMs = 10000
+): Promise<ConfigRow[]> {
+  if (isAdmin) {
+    return getTable<ConfigRow>('configuracoes', timeoutMs);
+  }
+  try {
+    return await getTable<ConfigRow>('configuracoes', timeoutMs, {
+      filterQuery:
+        'chave=not.in.(voluntarios_historico_admin,ai_plan_templates,auto_renew_weekly_vols)',
+    });
+  } catch {
+    return getTable<ConfigRow>('configuracoes', timeoutMs);
+  }
 }
 
 export async function getConfigKey(
@@ -211,7 +403,7 @@ export async function postSeguro<T>(
       body: JSON.stringify(atual),
     });
     if (res.ok) {
-      broadcastSync();
+      broadcastSync(parseSyncTableName(table));
       if (options?.minimal) return [] as T[];
       const text = await res.text();
       return text ? (JSON.parse(text) as T[]) : ([] as T[]);
@@ -297,7 +489,7 @@ export async function patchSeguro<T>(
       }
     );
     if (res.ok) {
-      broadcastSync();
+      broadcastSync(parseSyncTableName(table));
       if (options?.minimal) return [] as T[];
       const text = await res.text();
       return text ? (JSON.parse(text) as T[]) : ([] as T[]);
@@ -363,7 +555,6 @@ export async function upsertConfigKey(chave: string, valor: string): Promise<voi
   } else {
     await postSeguro('configuracoes', { chave, valor, descricao: chave }, { minimal: true });
   }
-  broadcastSync();
 }
 
 export async function deleteRow(
@@ -406,7 +597,7 @@ export async function deleteRow(
       // Ignore secondary cleanup error
     }
   }
-  broadcastSync();
+  broadcastSync(parseSyncTableName(table));
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -622,18 +813,117 @@ export function isPendenteVol(v?: Volunteer | null): boolean {
   return false;
 }
 
-export function subscribeToRealtimeChanges(onChange: () => void): () => void {
-  const channel = supabaseClient
-    .channel('kmc-unified-realtime')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'voluntarios' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'categoria' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'mensagens' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'horarios' }, onChange)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracoes' }, onChange)
-    .subscribe();
+export interface RealtimeSubscriptionHandle {
+  unsubscribe: () => void;
+  ensureConnected: () => void;
+}
 
-  return () => {
-    void supabaseClient.removeChannel(channel);
+export function subscribeToRealtimeChanges(
+  onChange: (table?: SyncTableName) => void,
+  onStatusChange?: (connected: boolean) => void
+): RealtimeSubscriptionHandle {
+  let disposed = false;
+  let reconnectTimer: number | null = null;
+  let retryDelayMs = 1500;
+  let dbChannel: ReturnType<SupabaseClient['channel']> | null = null;
+
+  broadcastSyncListeners.add(onChange);
+  ensureGlobalBroadcastChannel();
+
+  const clearReconnect = () => {
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
+
+  const scheduleReconnect = () => {
+    if (disposed || reconnectTimer !== null) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const wait = retryDelayMs;
+    retryDelayMs = Math.min(8000, Math.round(retryDelayMs * 1.6));
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = null;
+      if (disposed) return;
+      connectDbChannel();
+      resetAndCreateGlobalBroadcastChannel();
+    }, wait);
+  };
+
+  const connectDbChannel = () => {
+    if (disposed) return;
+    if (dbChannel) {
+      try {
+        void supabaseClient.removeChannel(dbChannel);
+      } catch {
+        // Ignore removeChannel error
+      }
+      dbChannel = null;
+    }
+
+    dbChannel = supabaseClient
+      .channel(`kmc-unified-realtime-${Date.now().toString(36)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'voluntarios' }, () =>
+        onChange('voluntarios')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tarefas' }, () =>
+        onChange('tarefas')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'categoria' }, () =>
+        onChange('categoria')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mensagens' }, () =>
+        onChange('mensagens')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'horarios' }, () =>
+        onChange('horarios')
+      )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracoes' }, () =>
+        onChange('configuracoes')
+      )
+      .subscribe((status) => {
+        if (disposed) return;
+        if (status === 'SUBSCRIBED') {
+          retryDelayMs = 1500;
+          clearReconnect();
+          onStatusChange?.(true);
+        } else if (
+          status === 'TIMED_OUT' ||
+          status === 'CHANNEL_ERROR' ||
+          status === 'CLOSED'
+        ) {
+          onStatusChange?.(false);
+          scheduleReconnect();
+        }
+      });
+  };
+
+  connectDbChannel();
+
+  const ensureConnected = () => {
+    if (disposed) return;
+    const dbState = (dbChannel as unknown as { state?: string } | null)?.state;
+    if (!dbChannel || (dbState !== 'joined' && dbState !== 'joining')) {
+      retryDelayMs = 1500;
+      clearReconnect();
+      connectDbChannel();
+    }
+    const bcState = (globalBroadcastChannel as unknown as { state?: string } | null)?.state;
+    if (!globalBroadcastChannel || !globalBroadcastJoined || (bcState && bcState !== 'joined' && bcState !== 'joining')) {
+      resetAndCreateGlobalBroadcastChannel();
+    }
+  };
+
+  return {
+    unsubscribe: () => {
+      disposed = true;
+      clearReconnect();
+      broadcastSyncListeners.delete(onChange);
+      if (dbChannel) {
+        void supabaseClient.removeChannel(dbChannel);
+        dbChannel = null;
+      }
+    },
+    ensureConnected,
   };
 }

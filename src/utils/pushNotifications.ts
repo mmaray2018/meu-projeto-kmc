@@ -261,11 +261,14 @@ export async function sendPushNotification(params: {
   url?: string;
   tag?: string;
 }): Promise<PushSendResult> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 4500);
   try {
     const resp = await fetch('/api/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
+      signal: controller.signal,
     });
     if (!resp.ok) {
       return { ok: false, targeted: 0, sent: 0, failed: 0 };
@@ -279,5 +282,7 @@ export async function sendPushNotification(params: {
     };
   } catch {
     return { ok: false, targeted: 0, sent: 0, failed: 0 };
+  } finally {
+    window.clearTimeout(timer);
   }
 }

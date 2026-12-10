@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'kmc-vol-shell-v1';
+const SHELL_CACHE = 'kmc-vol-shell-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -17,7 +17,18 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== SHELL_CACHE)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
@@ -37,10 +48,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first fallback to cached shell for page navigations (so /voluntario opens offline)
+  // Network-first (no-cache) fallback to cached shell for page navigations so iOS/Android PWAs pick up updates immediately
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(new Request(req, { cache: 'no-cache' }))
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
