@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, FolderOpen, UserPlus, LogIn, AlertCircle, X, QrCode, Loader2 } from 'lucide-react';
 import type { LangCode, Volunteer } from '../types';
 import type { TranslationKeys } from '../i18n/translations';
-import { fileToCompactDataUrl, getTable, postSeguroVol, uploadFotoVol, isPendenteVol } from '../services/supabase';
+import {
+  fileToCompactDataUrl,
+  getVolunteersTable,
+  isPendenteVol,
+  postSeguroVol,
+  uploadFotoVol,
+} from '../services/supabase';
 import { signInWithGoogle, signOutGoogle, type GoogleVolunteerProfile } from '../services/googleAuth';
 import { recordVolunteerHistory } from '../services/volunteerHistory';
 import { lsRemove, lsSet } from '../utils/storage';
@@ -184,7 +190,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
     if (!vCheck) {
       setLoginBusy(true);
       try {
-        const latest = await getTable<Volunteer>('voluntarios');
+        const latest = await getVolunteersTable(8000);
         if (Array.isArray(latest)) {
           vCheck = findMatchInPool(latest);
         }
@@ -244,8 +250,11 @@ export const EntryView: React.FC<EntryViewProps> = ({
     setCadStatus(null);
     let previewUrl = '';
     try {
-      previewUrl = await fileToCompactDataUrl(file, kind === 'perfil' ? 420 : 680, 0.78);
+      previewUrl = await fileToCompactDataUrl(file, kind === 'perfil' ? 300 : 340, 0.68);
     } catch {
+      previewUrl = '';
+    }
+    if (!previewUrl) {
       previewUrl = URL.createObjectURL(file);
     }
     if (kind === 'perfil') {
@@ -275,7 +284,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
       const profile = await signInWithGoogle();
       let pool = volunteers;
       try {
-        const latest = await getTable<Volunteer>('voluntarios');
+        const latest = await getVolunteersTable(8000);
         if (Array.isArray(latest)) {
           pool = latest;
         }
@@ -414,17 +423,27 @@ export const EntryView: React.FC<EntryViewProps> = ({
 
     setSubmitting(true);
     try {
-      let fotoPerfilUrl = '';
-      let fotoDocUrl = '';
+      const sanitizePhotoUrl = (raw: string): string => {
+        if (!raw || raw.startsWith('blob:')) return '';
+        if (raw.startsWith('data:') && raw.length > 28000) return '';
+        return raw;
+      };
 
-      if (perfilFile) {
-        fotoPerfilUrl = await uploadFotoVol(perfilFile).catch(() => perfilPreview || '');
-      } else if (googleProfile?.photoUrl) {
-        fotoPerfilUrl = googleProfile.photoUrl;
-      }
-      if (docFile) {
-        fotoDocUrl = await uploadFotoVol(docFile).catch(() => docPreview || '');
-      }
+      const [resolvedPerfilUrl, resolvedDocUrl] = await Promise.all([
+        perfilFile
+          ? uploadFotoVol(perfilFile)
+              .then(sanitizePhotoUrl)
+              .catch(() => sanitizePhotoUrl(perfilPreview))
+          : Promise.resolve(sanitizePhotoUrl(googleProfile?.photoUrl || '')),
+        docFile
+          ? uploadFotoVol(docFile)
+              .then(sanitizePhotoUrl)
+              .catch(() => sanitizePhotoUrl(docPreview))
+          : Promise.resolve(''),
+      ]);
+
+      const fotoPerfilUrl = resolvedPerfilUrl;
+      const fotoDocUrl = resolvedDocUrl;
 
       const registeredIso = new Date().toISOString();
       let notas = `PENDENTE_APROVACAO | cadastro_em:${registeredIso}`;
@@ -451,7 +470,15 @@ export const EntryView: React.FC<EntryViewProps> = ({
       const id =
         createdRow && createdRow.id ? String(createdRow.id) : `nome:${nome}`;
 
-      await recordVolunteerHistory(
+      lsRemove('kmc_vol_id');
+      lsRemove('kmc_vol_nome');
+      lsSet('kmc_vol_pendente_id', id);
+      lsSet('kmc_vol_pendente_nome', nome);
+
+      setCadStatus({ type: 'ok', text: t('cadastroEnviado') });
+      onEnterPending(id, nome);
+
+      void recordVolunteerHistory(
         createdRow || {
           id,
           nome,
@@ -474,14 +501,7 @@ export const EntryView: React.FC<EntryViewProps> = ({
         }
       ).catch(() => {});
 
-      lsRemove('kmc_vol_id');
-      lsRemove('kmc_vol_nome');
-      lsSet('kmc_vol_pendente_id', id);
-      lsSet('kmc_vol_pendente_nome', nome);
-
-      setCadStatus({ type: 'ok', text: t('cadastroEnviado') });
-      await onReload();
-      onEnterPending(id, nome);
+      void onReload().catch(() => {});
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setCadStatus({ type: 'err', text: `${t('cadastroErro')} ${msg}`.trim() });

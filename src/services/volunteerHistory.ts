@@ -217,8 +217,34 @@ async function readRemoteHistory(): Promise<VolunteerHistoryRecord[]> {
 
 function compactHistoryPhoto(val?: string | null): string | null {
   if (!val) return null;
-  if (val.startsWith('data:') && val.length > 48000) return null;
+  if (val.startsWith('data:') && val.length > 28000) return null;
+  if (val.startsWith('blob:')) return null;
   return val;
+}
+
+function sanitizeHistoryNotas(notas?: string | null): string | null {
+  if (!notas) return null;
+  const cleaned = String(notas)
+    .split('|')
+    .map((p) => p.trim())
+    .filter((p) => {
+      if (!p) return false;
+      const lower = p.toLowerCase();
+      const colonIdx = p.indexOf(':');
+      if (colonIdx > 0) {
+        const key = lower.slice(0, colonIdx);
+        const val = p.slice(colonIdx + 1).trim();
+        if (
+          (key === 'foto_perfil' || key === 'foto' || key === 'foto_documento' || key === 'documento') &&
+          (val.startsWith('blob:') || (val.startsWith('data:') && val.length > 28000))
+        ) {
+          return false;
+        }
+      }
+      return p.length <= 29000;
+    })
+    .join(' | ');
+  return cleaned || null;
 }
 
 async function persistRemoteHistory(records: VolunteerHistoryRecord[]): Promise<VolunteerHistoryRecord[]> {
@@ -226,6 +252,7 @@ async function persistRemoteHistory(records: VolunteerHistoryRecord[]): Promise<
     ...rec,
     fotoPerfil: compactHistoryPhoto(rec.fotoPerfil),
     fotoDocumento: compactHistoryPhoto(rec.fotoDocumento),
+    notas: sanitizeHistoryNotas(rec.notas),
   }));
   await upsertConfigKey(VOL_HISTORY_KEY, JSON.stringify(trimmed));
   return trimmed;

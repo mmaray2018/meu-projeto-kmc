@@ -292,13 +292,67 @@ export async function getTable<T>(
   throw lastErr || new Error(`Erro ao carregar ${table}`);
 }
 
+export async function getVolunteersTable(timeoutMs = 9500): Promise<Volunteer[]> {
+  try {
+    return await getTable<Volunteer>('voluntarios', timeoutMs);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isTimeoutOrAbort =
+      isStatementTimeoutText(msg) ||
+      (err instanceof DOMException && err.name === 'AbortError') ||
+      msg.toLowerCase().includes('abort');
+    if (!isTimeoutOrAbort) {
+      throw err;
+    }
+
+    // Fallback: fetch core columns without heavy `notas` column so a single poisoned row never breaks loading
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    let baseRows: Volunteer[] = [];
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/voluntarios?select=id,nome,funcao,telefone,whatsapp,email,data_entrada,data_saida,ativo,aprovado,status_aprovacao&order=id.desc`,
+        { headers: supabaseHeaders(), cache: 'no-store', signal: controller.signal }
+      );
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+      baseRows = (await res.json()) as Volunteer[];
+    } finally {
+      window.clearTimeout(timer);
+    }
+
+    await Promise.allSettled(
+      baseRows.slice(0, 30).map(async (row) => {
+        if (row.id === undefined || row.id === null) return;
+        const rowCtrl = new AbortController();
+        const rowTimer = window.setTimeout(() => rowCtrl.abort(), 3200);
+        try {
+          const r = await fetch(
+            `${SUPABASE_URL}/rest/v1/voluntarios?id=eq.${encodeURIComponent(String(row.id))}&select=id,notas`,
+            { headers: supabaseHeaders(), cache: 'no-store', signal: rowCtrl.signal }
+          );
+          if (r.ok) {
+            const arr = (await r.json()) as Array<{ id?: string | number; notas?: string | null }>;
+            if (arr[0] && 'notas' in arr[0]) {
+              row.notas = arr[0].notas ?? null;
+            }
+          }
+        } catch {
+          // Skip timed-out row notas while keeping core volunteer record intact
+        } finally {
+          window.clearTimeout(rowTimer);
+        }
+      })
+    );
+    return baseRows;
+  }
+}
+
 export async function getConfiguracoesTable(
-  isAdmin: boolean,
+  _isAdmin: boolean,
   timeoutMs = 10000
 ): Promise<ConfigRow[]> {
-  if (isAdmin) {
-    return getTable<ConfigRow>('configuracoes', timeoutMs);
-  }
   try {
     return await getTable<ConfigRow>('configuracoes', timeoutMs, {
       filterQuery:
@@ -391,17 +445,26 @@ async function getConfigRowId(chave: string, timeoutMs = 12000): Promise<string 
 export async function postSeguro<T>(
   table: string,
   payload: Record<string, unknown>,
-  options?: { minimal?: boolean }
+  options?: { minimal?: boolean; timeoutMs?: number }
 ): Promise<T[]> {
   let atual: Record<string, unknown> = { ...payload };
   let timeoutRetries = 0;
+  const reqTimeoutMs = options?.timeoutMs ?? 12000;
   for (let tentativa = 0; tentativa < 12; tentativa++) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
-      method: 'POST',
-      headers: supabaseHeaders(options?.minimal),
-      cache: 'no-store',
-      body: JSON.stringify(atual),
-    });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), reqTimeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
+        method: 'POST',
+        headers: supabaseHeaders(options?.minimal),
+        cache: 'no-store',
+        body: JSON.stringify(atual),
+        signal: controller.signal,
+      });
+    } finally {
+      window.clearTimeout(timer);
+    }
     if (res.ok) {
       broadcastSync(parseSyncTableName(table));
       if (options?.minimal) return [] as T[];
@@ -471,23 +534,32 @@ export async function patchSeguro<T>(
   table: string,
   id: string | number,
   payload: Record<string, unknown>,
-  options?: { minimal?: boolean }
+  options?: { minimal?: boolean; timeoutMs?: number }
 ): Promise<T[]> {
   const atual: Record<string, unknown> = {
     ...payload,
     updated_at: new Date().toISOString(),
   };
   let timeoutRetries = 0;
+  const reqTimeoutMs = options?.timeoutMs ?? 12000;
   for (let tentativa = 0; tentativa < 12; tentativa++) {
-    const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
-      {
-        method: 'PATCH',
-        headers: supabaseHeaders(options?.minimal),
-        cache: 'no-store',
-        body: JSON.stringify(atual),
-      }
-    );
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), reqTimeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(
+        `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
+        {
+          method: 'PATCH',
+          headers: supabaseHeaders(options?.minimal),
+          cache: 'no-store',
+          body: JSON.stringify(atual),
+          signal: controller.signal,
+        }
+      );
+    } finally {
+      window.clearTimeout(timer);
+    }
     if (res.ok) {
       broadcastSync(parseSyncTableName(table));
       if (options?.minimal) return [] as T[];
@@ -562,14 +634,22 @@ export async function deleteRow(
   id: string | number,
   options?: { skipPlanCleanup?: boolean }
 ): Promise<void> {
-  const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
-    {
-      method: 'DELETE',
-      headers: supabaseHeaders(true),
-      cache: 'no-store',
-    }
-  );
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 12000);
+  let res: Response;
+  try {
+    res = await fetch(
+      `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
+      {
+        method: 'DELETE',
+        headers: supabaseHeaders(true),
+        cache: 'no-store',
+        signal: controller.signal,
+      }
+    );
+  } finally {
+    window.clearTimeout(timer);
+  }
   if (!res.ok) {
     throw new Error(await res.text());
   }
@@ -685,21 +765,52 @@ export async function compressImageToJpegBlob(
   }
 }
 
+const MAX_COMPACT_DATA_URL_BYTES = 26000;
+let storageUploadDeniedInSession = false;
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result || ''));
+    fr.onerror = () => reject(fr.error || new Error('Erro ao converter imagem'));
+    fr.readAsDataURL(blob);
+  });
+}
+
 export async function fileToCompactDataUrl(
   file: File,
-  maxDimension = 360,
-  quality = 0.72
+  maxDimension = 300,
+  quality = 0.68
 ): Promise<string> {
-  const blob = await compressImageToJpegBlob(file, maxDimension, quality);
-  if (blob) {
-    return new Promise((resolve, reject) => {
-      const fr = new FileReader();
-      fr.onload = () => resolve(String(fr.result || ''));
-      fr.onerror = () => reject(fr.error || new Error('Erro ao converter imagem'));
-      fr.readAsDataURL(blob);
-    });
+  const firstBlob = await compressImageToJpegBlob(file, maxDimension, quality);
+  if (firstBlob) {
+    const firstUrl = await blobToDataUrl(firstBlob);
+    if (firstUrl.length <= MAX_COMPACT_DATA_URL_BYTES) {
+      return firstUrl;
+    }
+    const smallerBlob = await compressImageToJpegBlob(
+      file,
+      Math.min(200, maxDimension),
+      0.52
+    );
+    if (smallerBlob) {
+      const smallerUrl = await blobToDataUrl(smallerBlob);
+      if (smallerUrl.length <= MAX_COMPACT_DATA_URL_BYTES) {
+        return smallerUrl;
+      }
+    }
+    const microBlob = await compressImageToJpegBlob(file, 150, 0.45);
+    if (microBlob) {
+      const microUrl = await blobToDataUrl(microBlob);
+      if (microUrl.length <= MAX_COMPACT_DATA_URL_BYTES) {
+        return microUrl;
+      }
+    }
   }
-  return readFileAsDataUrl(file);
+  if (file.size <= 18000 && file.type.startsWith('image/')) {
+    return readFileAsDataUrl(file);
+  }
+  return '';
 }
 
 function sanitizeStorageFileName(rawName: string, forceJpg = false): string {
@@ -714,46 +825,56 @@ function sanitizeStorageFileName(rawName: string, forceJpg = false): string {
 }
 
 export async function uploadFoto(file: File, allowDataUrlFallback = false): Promise<string> {
+  if (allowDataUrlFallback && storageUploadDeniedInSession) {
+    return fileToCompactDataUrl(file, 300, 0.68);
+  }
   try {
-    const compressedBlob = await compressImageToJpegBlob(file, 960, 0.82);
+    const compressedBlob = await compressImageToJpegBlob(file, 960, 0.8);
     const uploadBody: Blob = compressedBlob || file;
     const safeName = sanitizeStorageFileName(file.name || 'foto.jpg', Boolean(compressedBlob));
     const nomeArquivo = `${Date.now()}-${safeName}`;
-    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos/${nomeArquivo}`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
-        'Content-Type': compressedBlob ? 'image/jpeg' : file.type || 'image/jpeg',
-        'x-upsert': 'true',
-      },
-      body: uploadBody,
-    });
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 9000);
+    let res: Response;
+    try {
+      res = await fetch(`${SUPABASE_URL}/storage/v1/object/fotos/${nomeArquivo}`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': compressedBlob ? 'image/jpeg' : file.type || 'image/jpeg',
+          'x-upsert': 'true',
+        },
+        body: uploadBody,
+        signal: controller.signal,
+      });
+    } finally {
+      window.clearTimeout(timer);
+    }
     if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        storageUploadDeniedInSession = true;
+      }
       throw new Error(await res.text());
     }
     const url = `${SUPABASE_URL}/storage/v1/object/public/fotos/${nomeArquivo}`;
-    try {
-      await postSeguro(
-        'arquivos',
-        {
-          nome_original: file.name,
-          nome_arquivo: nomeArquivo,
-          tipo: 'foto',
-          bucket: 'fotos',
-          caminho: nomeArquivo,
-          url_publica: url,
-          tamanho_bytes: uploadBody.size,
-        },
-        { minimal: true }
-      );
-    } catch {
-      // Optional log in arquivos table
-    }
+    void postSeguro(
+      'arquivos',
+      {
+        nome_original: file.name,
+        nome_arquivo: nomeArquivo,
+        tipo: 'foto',
+        bucket: 'fotos',
+        caminho: nomeArquivo,
+        url_publica: url,
+        tamanho_bytes: uploadBody.size,
+      },
+      { minimal: true }
+    ).catch(() => {});
     return url;
   } catch (err) {
     if (allowDataUrlFallback) {
-      return fileToCompactDataUrl(file, 360, 0.72);
+      return fileToCompactDataUrl(file, 300, 0.68);
     }
     throw err;
   }

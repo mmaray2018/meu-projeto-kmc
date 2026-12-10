@@ -70,6 +70,7 @@ import {
   reactivateVolunteerFromHistory,
   recordVolunteerHistory,
   syncVolunteersToHistory,
+  VOL_HISTORY_KEY,
 } from '../services/volunteerHistory';
 import {
   playNotificationSound,
@@ -563,9 +564,28 @@ export const AdminView: React.FC<AdminViewProps> = ({
     msg: string;
   } | null>(null);
 
+  const [lazyHistoryRaw, setLazyHistoryRaw] = useState<string>('');
+  const [lazyHistoryLoaded, setLazyHistoryLoaded] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    void getConfigKey(VOL_HISTORY_KEY, 9000)
+      .then((row) => {
+        if (!active) return;
+        setLazyHistoryRaw(row?.valor || '');
+        setLazyHistoryLoaded(true);
+      })
+      .catch(() => {
+        if (active) setLazyHistoryLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [menu]);
+
   const volunteerHistory = useMemo<VolunteerHistoryRecord[]>(
-    () => parseVolunteerHistory(conteudos.voluntarios_historico_admin),
-    [conteudos.voluntarios_historico_admin]
+    () => parseVolunteerHistory(conteudos.voluntarios_historico_admin || lazyHistoryRaw),
+    [conteudos.voluntarios_historico_admin, lazyHistoryRaw]
   );
 
   // Sync loaded contents when props change
@@ -674,7 +694,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const lastHistorySyncSigRef = useRef<string>('');
   useEffect(() => {
-    if (volunteers.length === 0 || Object.keys(conteudos).length === 0) return;
+    if (volunteers.length === 0 || !lazyHistoryLoaded) return;
+    const rawHistory = conteudos.voluntarios_historico_admin || lazyHistoryRaw || '';
     const sig = JSON.stringify({
       v: volunteers.map((x) => [
         x.id,
@@ -696,14 +717,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
     let active = true;
     const timer = window.setTimeout(() => {
-      void syncVolunteersToHistory(
-        volunteers,
-        tasks,
-        conteudos.voluntarios_historico_admin ?? ''
-      )
+      void syncVolunteersToHistory(volunteers, tasks, rawHistory)
         .then((res) => {
           if (active && res.changed) {
-            void onReload();
+            setLazyHistoryRaw(JSON.stringify(res.list));
           }
         })
         .catch(() => {});
@@ -716,9 +733,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
   }, [
     volunteers,
     tasks,
-    conteudos,
+    conteudos.voluntarios_historico_admin,
+    lazyHistoryRaw,
+    lazyHistoryLoaded,
     volunteerHistory.length,
-    onReload,
   ]);
 
   useEffect(() => {
@@ -1043,8 +1061,10 @@ export const AdminView: React.FC<AdminViewProps> = ({
     try {
       let notasFinal = vNotas.trim();
       if (vFoto) {
-        const url = await uploadFoto(vFoto, false);
-        notasFinal = `${notasFinal ? `${notasFinal} | ` : ''}foto:${url}`;
+        const url = await uploadFoto(vFoto, true);
+        if (url) {
+          notasFinal = `${notasFinal ? `${notasFinal} | ` : ''}foto:${url}`;
+        }
       }
       const tel = vTel.trim() || null;
       const payload = {

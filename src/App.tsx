@@ -23,6 +23,7 @@ import {
   CORE_SYNC_TABLES,
   getConfiguracoesTable,
   getTable,
+  getVolunteersTable,
   isPendenteVol,
   patchTarefa,
   postSeguro,
@@ -244,6 +245,7 @@ export default function App() {
   const lastCoreSyncAtRef = useRef<number>(0);
   const lastHeavySyncAtRef = useRef<number>(0);
   const lastResumeAtRef = useRef<number>(0);
+  const consecutiveSyncFailCountRef = useRef<number>(0);
   const snapshotSaveTimerRef = useRef<number | null>(null);
   const latestDataRef = useRef({
     volunteers,
@@ -508,7 +510,7 @@ export default function App() {
       const fetchSingleTable = async (tbl: SyncTableName): Promise<void> => {
         try {
           if (tbl === 'voluntarios') {
-            const v = await getTable<Volunteer>('voluntarios', timeoutForTable);
+            const v = await getVolunteersTable(timeoutForTable);
             anySuccess = true;
             lastCoreSyncAtRef.current = Date.now();
             latestDataRef.current.volunteers = v;
@@ -642,6 +644,7 @@ export default function App() {
         await Promise.allSettled(toFetch.map((tbl) => fetchSingleTable(tbl)));
 
         if (anySuccess) {
+          consecutiveSyncFailCountRef.current = 0;
           hasHydratedStateRef.current = true;
           setIsOffline(false);
           setUsingCachedData(false);
@@ -654,12 +657,16 @@ export default function App() {
             })
           );
         } else if (failures === toFetch.length) {
-          setIsOffline(typeof navigator !== 'undefined' ? !navigator.onLine : false);
-          setSyncError(true);
-          if (!hasHydratedStateRef.current) {
-            await hydrateFromOfflineCache(currentVolId, currentVolNome);
-          } else {
-            setUsingCachedData(true);
+          consecutiveSyncFailCountRef.current += 1;
+          const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+          setIsOffline(offlineNow);
+          if (offlineNow || consecutiveSyncFailCountRef.current >= 2) {
+            setSyncError(true);
+            if (!hasHydratedStateRef.current) {
+              await hydrateFromOfflineCache(currentVolId, currentVolNome);
+            } else {
+              setUsingCachedData(true);
+            }
           }
         }
       } finally {
@@ -1027,7 +1034,7 @@ export default function App() {
 
   const handleCheckApproval = async (): Promise<'approved' | 'pending' | 'error'> => {
     try {
-      const latestVols = await getTable<Volunteer>('voluntarios');
+      const latestVols = await getVolunteersTable(8000);
       setVolunteers(latestVols);
       const idToCheck = lsGet('kmc_vol_pendente_id') || lsGet('kmc_vol_id') || pendingId || volId;
       let match: Volunteer | undefined;
