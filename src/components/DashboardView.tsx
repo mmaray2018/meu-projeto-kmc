@@ -10,8 +10,10 @@ import {
   AlertCircle,
   MessageSquarePlus,
   Send,
+  Star,
   X,
 } from 'lucide-react';
+import { EXPERIENCE_TAB_LABELS } from './VolunteerReviewsModal';
 import type {
   AiPlanningCardData,
   Conteudos,
@@ -62,6 +64,7 @@ interface DashboardViewProps {
   onSeenMessages: () => void;
   onMarkTask: (id: string | number, done: boolean) => Promise<'synced' | 'offline' | void>;
   onSendNote?: (text: string, taskTitle?: string) => Promise<void>;
+  onOpenReviews?: () => void;
 }
 
 const LOCALE_MAP: Record<LangCode, string> = {
@@ -84,6 +87,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onSeenMessages,
   onMarkTask,
   onSendNote,
+  onOpenReviews,
 }) => {
   const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
@@ -444,6 +448,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 >
                   <MessageSquarePlus className="h-3.5 w-3.5 text-[#FAB80E]" />
                   <span>{t('sendNoteBtn')}</span>
+                </button>
+              )}
+              {onOpenReviews && (
+                <button
+                  type="button"
+                  onClick={onOpenReviews}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[#FAB80E]/45 bg-[#FAB80E]/15 px-3 text-xs font-semibold text-[#FFF4CC] backdrop-blur-md transition-all hover:bg-[#FAB80E]/25"
+                >
+                  <Star className="h-3.5 w-3.5 fill-[#FAB80E] text-[#FAB80E]" />
+                  <span>{EXPERIENCE_TAB_LABELS[lang]?.button || 'Avaliar'}</span>
                 </button>
               )}
             </div>

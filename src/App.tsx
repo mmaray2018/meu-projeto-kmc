@@ -11,6 +11,7 @@ import {
   VolumeX,
   Music,
   Square,
+  Star,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -56,6 +57,10 @@ import { AdminView } from './components/AdminView';
 import { PortalEntryView } from './components/PortalEntryView';
 import { CustomSoundModal, SOUND_BUTTON_LABELS } from './components/CustomSoundModal';
 import { ConfidentialOverlay } from './components/ConfidentialOverlay';
+import {
+  EXPERIENCE_TAB_LABELS,
+  VolunteerReviewsModal,
+} from './components/VolunteerReviewsModal';
 
 type AppMode = 'portal' | 'admin' | 'volunteer';
 
@@ -201,6 +206,7 @@ export default function App() {
     return saved !== 'false';
   });
   const [soundModalOpen, setSoundModalOpen] = useState<boolean>(false);
+  const [reviewsModalOpen, setReviewsModalOpen] = useState<boolean>(false);
   const [soundPlaying, setSoundPlaying] = useState<boolean>(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [newMessageBanner, setNewMessageBanner] = useState<Message | null>(null);
@@ -1132,6 +1138,14 @@ export default function App() {
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => setReviewsModalOpen(true)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap transition-colors hover:text-[#1E2E2E]"
+              >
+                <Star className="h-3.5 w-3.5 fill-[#FAB80E] text-[#E09F00]" />
+                <span>{EXPERIENCE_TAB_LABELS[lang]?.nav || 'Experiência'}</span>
+              </button>
             </nav>
           ) : (
             <div className="hidden md:block" />
@@ -1369,6 +1383,7 @@ export default function App() {
             onSeenMessages={handleSeenMessages}
             onMarkTask={handleMarkTask}
             onSendNote={handleSendVolunteerNote}
+            onOpenReviews={() => setReviewsModalOpen(true)}
           />
         )}
 
@@ -1391,7 +1406,7 @@ export default function App() {
           aria-label="Mobile Navigation"
           className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#E6DDD6] bg-white/88 backdrop-blur-xl md:hidden pb-safe"
         >
-          <div className="mx-auto grid h-[58px] max-w-md grid-cols-4 items-center px-2">
+          <div className="mx-auto grid h-[58px] max-w-md grid-cols-5 items-center px-1.5">
             <button
               type="button"
               onClick={() => scrollToSection('volMyCard', 'inicio')}
@@ -1462,6 +1477,17 @@ export default function App() {
               </span>
               <span className="truncate">{t('navMensagens')}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setReviewsModalOpen(true)}
+              className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-medium text-[#5A6E71] transition-colors hover:text-[#1E2E2E]"
+            >
+              <Star className="h-4.5 w-4.5 fill-[#FAB80E] text-[#E09F00]" />
+              <span className="truncate">
+                {EXPERIENCE_TAB_LABELS[lang]?.nav || 'Experiência'}
+              </span>
+            </button>
           </div>
         </nav>
       )}
@@ -1471,6 +1497,15 @@ export default function App() {
         scope="volunteer"
         lang={lang}
         globalSoundRaw={conteudos.custom_message_sound}
+      />
+      <VolunteerReviewsModal
+        open={reviewsModalOpen}
+        onClose={() => setReviewsModalOpen(false)}
+        volunteer={activeVolunteer}
+        volId={volId}
+        lang={lang}
+        reviewsRaw={conteudos.volunteer_reviews}
+        onSubmitted={loadAll}
       />
       <ConfidentialOverlay lang={lang} />
     </div>

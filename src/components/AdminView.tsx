@@ -35,6 +35,7 @@ import {
   QrCode,
   Music,
   Square,
+  Star,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -95,6 +96,8 @@ import { VolunteerQrModal } from './VolunteerQrModal';
 import { CustomSoundModal, SOUND_BUTTON_LABELS } from './CustomSoundModal';
 import { AdminAiTab } from './admin/AdminAiTab';
 import { AdminProgramaTab } from './admin/AdminProgramaTab';
+import { AdminReviewsTab } from './admin/AdminReviewsTab';
+import { parseVolunteerReviews } from '../services/reviews';
 import { AiPlanningSection, collectPlanningTaskIds } from './AiPlanningCard';
 import { WeeklyProgramme } from './WeeklyProgramme';
 import {
@@ -133,6 +136,7 @@ type AdminTab =
   | 'horarios'
   | 'tarefas-semanais'
   | 'mensagens'
+  | 'avaliacoes'
   | 'categorias'
   | 'conteudos'
   | 'volpanel';
@@ -1628,6 +1632,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
 
   const currentTaskVisual = getTaskVisual(tTitulo, tCategoria);
 
+  const pendingReviewsCount = useMemo(
+    () => parseVolunteerReviews(conteudos.volunteer_reviews).filter((r) => r.status === 'pending').length,
+    [conteudos.volunteer_reviews]
+  );
+
   const previewVolunteer = useMemo(() => {
     if (!volPanelId) return null;
     return volunteers.find((v) => String(v.id) === String(volPanelId)) || null;
@@ -1674,6 +1683,12 @@ export const AdminView: React.FC<AdminViewProps> = ({
         tab: 'mensagens',
         label: tr('msgNav'),
         icon: <Bell className="h-4 w-4" />,
+      },
+      {
+        tab: 'avaliacoes',
+        label: lang === 'es' ? 'Valoraciones' : lang === 'en' ? 'Reviews' : lang === 'ca' ? 'Valoracions' : 'Avaliações',
+        icon: <Star className="h-4 w-4" />,
+        badge: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
       },
       {
         tab: 'categorias',
@@ -1974,6 +1989,11 @@ export const AdminView: React.FC<AdminViewProps> = ({
               { tab: 'horarios' as AdminTab, label: tr('horNav'), count: horarios.length },
               { tab: 'tarefas-semanais' as AdminTab, label: tr('progSemNav') },
               { tab: 'mensagens' as AdminTab, label: tr('msgNav') },
+              {
+                tab: 'avaliacoes' as AdminTab,
+                label: lang === 'es' ? 'Valoraciones' : lang === 'en' ? 'Reviews' : lang === 'ca' ? 'Valoracions' : 'Avaliações',
+                count: pendingReviewsCount > 0 ? pendingReviewsCount : undefined,
+              },
             ] as const
           ).map((p) => {
             const active = abaAtual === p.tab;
@@ -4919,6 +4939,15 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 </div>
               )}
             </form>
+          )}
+
+          {/* TAB: AVALIAÇÕES & EXPERIÊNCIAS (ADMIN MODERATION) */}
+          {abaAtual === 'avaliacoes' && (
+            <AdminReviewsTab
+              lang={lang}
+              reviewsRaw={conteudos.volunteer_reviews}
+              onReload={onReload}
+            />
           )}
 
           {/* TAB 9: VISÃO DO VOLUNTÁRIO */}

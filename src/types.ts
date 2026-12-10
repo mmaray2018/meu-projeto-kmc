@@ -92,6 +92,7 @@ export interface Conteudos {
   programa_semanal?: string;
   ai_plannings?: string;
   ai_plan_templates?: string;
+  volunteer_reviews?: string;
   [key: string]: string | undefined;
 }
 
@@ -163,4 +164,19 @@ export interface VolunteerHistoryRecord {
   tasksCompletedCount?: number;
   tasksTotalCount?: number;
   tasksSnapshot?: string[];
+}
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected';
+
+export interface VolunteerReview {
+  id: string;
+  volunteerId: string;
+  volunteerName: string;
+  volunteerRole?: string;
+  rating: number;
+  tags: string[];
+  comment: string;
+  status: ReviewStatus;
+  createdAt: string;
+  reviewedAt?: string;
 }
