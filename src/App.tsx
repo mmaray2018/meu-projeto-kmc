@@ -49,6 +49,7 @@ import { FlagIcon } from './components/FlagIcon';
 import { AdminView } from './components/AdminView';
 import { PortalEntryView } from './components/PortalEntryView';
 import { CustomSoundModal, SOUND_BUTTON_LABELS } from './components/CustomSoundModal';
+import { ConfidentialOverlay } from './components/ConfidentialOverlay';
 
 type AppMode = 'portal' | 'admin' | 'volunteer';
 
@@ -1003,34 +1004,40 @@ export default function App() {
     const activeVolsCount = volunteers.filter((v) => !isPendenteVol(v)).length;
     const pendingVolsCount = volunteers.filter((v) => isPendenteVol(v)).length;
     return (
-      <PortalEntryView
-        lang={lang}
-        activeVolunteersCount={activeVolsCount}
-        pendingVolunteersCount={pendingVolsCount}
-        onSetLang={handleSetLang}
-        onEnterAdmin={() => navigateMode('admin')}
-        onEnterVolunteer={openVolunteerEntry}
-      />
+      <>
+        <PortalEntryView
+          lang={lang}
+          activeVolunteersCount={activeVolsCount}
+          pendingVolunteersCount={pendingVolsCount}
+          onSetLang={handleSetLang}
+          onEnterAdmin={() => navigateMode('admin')}
+          onEnterVolunteer={openVolunteerEntry}
+        />
+        <ConfidentialOverlay lang={lang} />
+      </>
     );
   }
 
   if (appMode === 'admin') {
     return (
-      <AdminView
-        volunteers={volunteers}
-        tasks={tasks}
-        categories={categories}
-        messages={messages}
-        horarios={horarios}
-        conteudos={conteudos}
-        lang={lang}
-        lastSyncTime={lastSyncTime}
-        syncError={syncError}
-        onSetLang={handleSetLang}
-        onReload={loadAll}
-        onSwitchToVolunteerApp={openVolunteerEntry}
-        onSwitchToPortal={() => navigateMode('portal')}
-      />
+      <>
+        <AdminView
+          volunteers={volunteers}
+          tasks={tasks}
+          categories={categories}
+          messages={messages}
+          horarios={horarios}
+          conteudos={conteudos}
+          lang={lang}
+          lastSyncTime={lastSyncTime}
+          syncError={syncError}
+          onSetLang={handleSetLang}
+          onReload={loadAll}
+          onSwitchToVolunteerApp={openVolunteerEntry}
+          onSwitchToPortal={() => navigateMode('portal')}
+        />
+        <ConfidentialOverlay lang={lang} />
+      </>
     );
   }
 
@@ -1451,6 +1458,7 @@ export default function App() {
         lang={lang}
         globalSoundRaw={conteudos.custom_message_sound}
       />
+      <ConfidentialOverlay lang={lang} />
     </div>
   );
 }
