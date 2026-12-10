@@ -15,12 +15,15 @@ import { uploadAudioFile, upsertConfigKey } from '../services/supabase';
 import {
   clearCustomSound,
   getCustomSoundConfig,
+  isVoiceAlertEnabled,
   normalizeExternalAudioUrl,
   parseGlobalCustomSound,
   playNotificationSound,
   previewCustomAudio,
   saveCustomSoundFile,
   saveCustomSoundUrl,
+  setVoiceAlertEnabled,
+  speakMessageAlert,
   stopNotificationSound,
   subscribeSoundPlayback,
   type AudioPreviewFailureReason,
@@ -82,6 +85,9 @@ const SOUND_I18N: Record<
     errTestPlay: string;
     errSaveFailed: string;
     errNothingSelected: string;
+    voiceToggleLabel: string;
+    voiceToggleHint: string;
+    testVoiceBtn: string;
     closeLabel: string;
   }
 > = {
@@ -128,6 +134,10 @@ const SOUND_I18N: Record<
       'Não foi possível acessar ou reproduzir esta URL. Verifique se o link está público e aponta para um áudio válido.',
     errSaveFailed: 'Não foi possível salvar no servidor agora. Tente novamente.',
     errNothingSelected: 'Escolha um arquivo de áudio ou cole uma URL antes de salvar.',
+    voiceToggleLabel: 'Aviso por voz: "Você tem uma mensagem"',
+    voiceToggleHint:
+      'Quando a administração enviar uma mensagem individual para você, o app fala o aviso no seu idioma ativo.',
+    testVoiceBtn: 'Ouvir voz',
     closeLabel: 'Fechar',
   },
   es: {
@@ -172,6 +182,10 @@ const SOUND_I18N: Record<
     errTestPlay: 'No se pudo acceder o reproducir esta URL en este navegador.',
     errSaveFailed: 'No se pudo guardar en el servidor ahora. Inténtalo de nuevo.',
     errNothingSelected: 'Elige un archivo de audio o pega una URL antes de guardar.',
+    voiceToggleLabel: 'Aviso por voz: "Tienes un mensaje"',
+    voiceToggleHint:
+      'Cuando administración te envíe un mensaje individual, la app dirá el aviso en tu idioma.',
+    testVoiceBtn: 'Escuchar voz',
     closeLabel: 'Cerrar',
   },
   en: {
@@ -216,6 +230,10 @@ const SOUND_I18N: Record<
     errTestPlay: 'Could not reach or play this audio URL. Check that it is public.',
     errSaveFailed: 'Could not save to the server right now. Please try again.',
     errNothingSelected: 'Choose an audio file or paste a URL before saving.',
+    voiceToggleLabel: 'Voice alert: "You have a message"',
+    voiceToggleHint:
+      'When Admin sends an individual message to you, the app speaks the alert in your language.',
+    testVoiceBtn: 'Test voice',
     closeLabel: 'Close',
   },
   ca: {
@@ -260,6 +278,10 @@ const SOUND_I18N: Record<
     errTestPlay: 'No s’ha pogut accedir o reproduir aquesta URL.',
     errSaveFailed: 'No s’ha pogut desar al servidor ara. Torna-ho a provar.',
     errNothingSelected: 'Tria un arxiu d’àudio o enganxa una URL abans de desar.',
+    voiceToggleLabel: 'Avís per veu: "Tens un missatge"',
+    voiceToggleHint:
+      'Quan administració t’enviï un missatge individual, l’app dirà l’avís en el teu idioma.',
+    testVoiceBtn: 'Escoltar veu',
     closeLabel: 'Tancar',
   },
 };
@@ -278,6 +300,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [urlInput, setUrlInput] = useState('');
   const [shareWithVolunteers, setShareWithVolunteers] = useState(scope === 'admin');
+  const [voiceEnabled, setVoiceEnabled] = useState(() => isVoiceAlertEnabled());
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -326,6 +349,7 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
           : ''
     );
     setShareWithVolunteers(scope === 'admin');
+    setVoiceEnabled(isVoiceAlertEnabled());
     setStatusMsg(null);
     refreshSummary();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -583,6 +607,35 @@ export const CustomSoundModal: React.FC<CustomSoundModalProps> = ({
               className="w-full rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/60 px-3 py-2 text-xs text-[#1E2E2E] outline-none transition-colors focus:border-[#006D79] focus:bg-white"
             />
           </div>
+
+          {scope === 'volunteer' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#9ECBD0]/70 bg-[#E6F3F5]/55 p-3 text-xs">
+              <label className="flex flex-1 cursor-pointer items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={voiceEnabled}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setVoiceEnabled(next);
+                    setVoiceAlertEnabled(next);
+                  }}
+                  className="mt-0.5 h-4 w-4 accent-[#006D79]"
+                />
+                <div>
+                  <span className="font-semibold text-[#1E2E2E]">{txt.voiceToggleLabel}</span>
+                  <p className="mt-0.5 text-[11px] text-[#5A6E71]">{txt.voiceToggleHint}</p>
+                </div>
+              </label>
+              <button
+                type="button"
+                onClick={() => void speakMessageAlert(lang)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#9ECBD0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#006D79] hover:bg-[#FAF6F0]"
+              >
+                <Volume2 className="h-3.5 w-3.5" />
+                <span>{txt.testVoiceBtn}</span>
+              </button>
+            </div>
+          )}
 
           {scope === 'admin' && (
             <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#E6DDD6] bg-[#FAF6F0]/70 p-3 text-xs">

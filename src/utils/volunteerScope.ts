@@ -85,6 +85,19 @@ export function messageBelongsToVolunteer(
   return Boolean(volName) && rec === volName;
 }
 
+export function isIndividualAdminMessage(message: Message): boolean {
+  if (message.type === 'vol_admin') return false;
+  if (message.is_group || message.type === 'group') return false;
+  const rec = normalizeText(message.recipient_name);
+  if (rec === 'todos' || rec.startsWith('todos -') || rec.includes('todos')) {
+    return false;
+  }
+  return (
+    (message.volunteer_id != null && String(message.volunteer_id).trim() !== '') ||
+    Boolean(rec)
+  );
+}
+
 export function planningBelongsToVolunteer(
   planVolunteer: string,
   volunteer: Volunteer | null,

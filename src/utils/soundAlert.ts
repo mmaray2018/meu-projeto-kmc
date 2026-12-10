@@ -1,3 +1,4 @@
+import type { LangCode } from '../types';
 import { lsGet, lsRemove, lsSet } from './storage';
 
 export type SoundScope = 'volunteer' | 'admin';
@@ -81,9 +82,25 @@ export function unlockAudioContext(): void {
   } catch {
     // Ignore audio context errors
   }
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }
+  } catch {
+    // Ignore speech synthesis unlock errors
+  }
 }
 
 export function stopNotificationSound(): void {
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  } catch {
+    // Ignore speech synthesis cancel errors
+  }
   if (activeAudio) {
     try {
       activeAudio.onended = null;
@@ -581,4 +598,142 @@ export async function playNotificationSound(
   }
 
   await playBellChime();
+}
+
+const VOICE_ALERT_PREF_KEY = 'kmc_voice_alert_enabled';
+
+export const VOICE_MESSAGE_ALERT_TEXT: Record<
+  LangCode,
+  { phrase: string; bcp47: string; voicePrefixes: string[] }
+> = {
+  pt: {
+    phrase: 'Você tem uma mensagem',
+    bcp47: 'pt-BR',
+    voicePrefixes: ['pt-br', 'pt-pt', 'pt'],
+  },
+  es: {
+    phrase: 'Tienes un mensaje',
+    bcp47: 'es-ES',
+    voicePrefixes: ['es-es', 'es-419', 'es-mx', 'es'],
+  },
+  en: {
+    phrase: 'You have a message',
+    bcp47: 'en-US',
+    voicePrefixes: ['en-us', 'en-gb', 'en'],
+  },
+  ca: {
+    phrase: 'Tens un missatge',
+    bcp47: 'ca-ES',
+    voicePrefixes: ['ca-es', 'ca', 'es-es', 'es'],
+  },
+};
+
+export function isVoiceAlertEnabled(): boolean {
+  return lsGet(VOICE_ALERT_PREF_KEY) !== 'false';
+}
+
+export function setVoiceAlertEnabled(enabled: boolean): void {
+  lsSet(VOICE_ALERT_PREF_KEY, String(enabled));
+}
+
+export function hasCustomToneConfigured(
+  scope: SoundScope,
+  globalFallbackRaw?: string | null
+): boolean {
+  const cfg = getCustomSoundConfig(scope);
+  if (cfg.source === 'file') return true;
+  if (cfg.source === 'url' && Boolean(cfg.url)) return true;
+  const globalCfg = parseGlobalCustomSound(globalFallbackRaw);
+  return Boolean(globalCfg.url);
+}
+
+function pickBestSpeechVoice(
+  voices: SpeechSynthesisVoice[],
+  prefixes: string[]
+): SpeechSynthesisVoice | null {
+  for (const prefix of prefixes) {
+    const match = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+    if (match) return match;
+  }
+  return null;
+}
+
+export async function speakMessageAlert(lang: LangCode): Promise<boolean> {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return false;
+  }
+  const spec = VOICE_MESSAGE_ALERT_TEXT[lang] || VOICE_MESSAGE_ALERT_TEXT.pt;
+  return new Promise((resolve) => {
+    let settled = false;
+    let timerId: number | null = null;
+    const finish = (ok: boolean) => {
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+      if (!settled) {
+        settled = true;
+        resolve(ok);
+      }
+    };
+
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+
+      const utter = new SpeechSynthesisUtterance(spec.phrase);
+      utter.lang = spec.bcp47;
+      utter.rate = 0.98;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+
+      const voices = synth.getVoices();
+      const chosen = pickBestSpeechVoice(voices, spec.voicePrefixes);
+      if (chosen) {
+        utter.voice = chosen;
+        utter.lang = chosen.lang;
+      }
+
+      utter.onend = () => finish(true);
+      utter.onerror = () => finish(false);
+
+      // Safety timeout so alert audio never stalls if browser TTS hangs
+      timerId = window.setTimeout(() => finish(false), 3200);
+      synth.speak(utter);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+export async function playIncomingMessageAlert(options: {
+  scope: SoundScope;
+  lang: LangCode;
+  isIndividual: boolean;
+  globalFallbackRaw?: string | null;
+}): Promise<void> {
+  const { scope, lang, isIndividual, globalFallbackRaw } = options;
+
+  if (!isIndividual || !isVoiceAlertEnabled()) {
+    await playNotificationSound(scope, globalFallbackRaw);
+    return;
+  }
+
+  const hasCustom = hasCustomToneConfigured(scope, globalFallbackRaw);
+  if (hasCustom) {
+    // Speak short localized alert first so a custom song doesn't drown out the voice
+    await speakMessageAlert(lang);
+    await playNotificationSound(scope, globalFallbackRaw);
+    return;
+  }
+
+  // Default chime + short localized spoken announcement
+  await playBellChime();
+  await new Promise<void>((resolve) => {
+    if (typeof window === 'undefined') {
+      resolve();
+      return;
+    }
+    window.setTimeout(resolve, 480);
+  });
+  await speakMessageAlert(lang);
 }

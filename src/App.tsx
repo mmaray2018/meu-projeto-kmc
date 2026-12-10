@@ -36,12 +36,18 @@ import {
   unsubscribeFromWebPush,
 } from './utils/pushNotifications';
 import {
+  playIncomingMessageAlert,
   playNotificationSound,
   stopNotificationSound,
   subscribeSoundPlayback,
   unlockAudioContext,
 } from './utils/soundAlert';
-import { messageBelongsToVolunteer, normalizeText, taskBelongsToVolunteer } from './utils/volunteerScope';
+import {
+  isIndividualAdminMessage,
+  messageBelongsToVolunteer,
+  normalizeText,
+  taskBelongsToVolunteer,
+} from './utils/volunteerScope';
 import { EntryView } from './components/EntryView';
 import { PendingView } from './components/PendingView';
 import { DashboardView } from './components/DashboardView';
@@ -203,6 +209,8 @@ export default function App() {
   const knownMsgIdsRef = useRef<Set<string> | null>(null);
   const soundEnabledRef = useRef<boolean>(soundEnabled);
   soundEnabledRef.current = soundEnabled;
+  const langRef = useRef<LangCode>(lang);
+  langRef.current = lang;
   const activeScopeRef = useRef<{
     volId: string;
     volNome: string;
@@ -516,7 +524,13 @@ export default function App() {
                 setUnreadCount((prev) => prev + newlyArrivedForMe.length);
                 setNewMessageBanner(newlyArrivedForMe[0]);
                 if (soundEnabledRef.current) {
-                  void playNotificationSound('volunteer', nextConteudos.custom_message_sound);
+                  const hasIndividual = newlyArrivedForMe.some(isIndividualAdminMessage);
+                  void playIncomingMessageAlert({
+                    scope: 'volunteer',
+                    lang: langRef.current,
+                    isIndividual: hasIndividual,
+                    globalFallbackRaw: nextConteudos.custom_message_sound,
+                  });
                 }
               }
             }
