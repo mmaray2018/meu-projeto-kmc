@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 export interface ParsedErrorDetails {

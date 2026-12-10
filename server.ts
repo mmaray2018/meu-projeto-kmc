@@ -59,7 +59,7 @@ async function startServer() {
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.setHeader('Content-Length', String(result.buffer.byteLength));
-    res.status(200).send(result.buffer);
+    res.status(200).send(Buffer.from(result.buffer));
   });
 
   app.post('/api/ai/transcribe', async (req, res) => {

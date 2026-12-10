@@ -160,7 +160,7 @@ async function fetchWithTimeout(targetUrl: string): Promise<Response> {
 export type AudioProxyResult =
   | {
       ok: true;
-      buffer: Buffer;
+      buffer: Uint8Array;
       contentType: string;
     }
   | {
@@ -298,7 +298,7 @@ export async function resolveAndFetchAudio(rawUrl: string): Promise<AudioProxyRe
 
   return {
     ok: true,
-    buffer: Buffer.from(arrayBuf),
+    buffer: new Uint8Array(arrayBuf),
     contentType: resolvedMime,
   };
 }
