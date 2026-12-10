@@ -1,11 +1,10 @@
 import type {
-  ConfigRow,
   Task,
   Volunteer,
   VolunteerHistoryRecord,
   VolunteerHistoryStatus,
 } from '../types';
-import { getTable, isPendenteVol, postSeguro, upsertConfigKey } from './supabase';
+import { getConfigKey, isPendenteVol, postSeguro, upsertConfigKey } from './supabase';
 import { normalizeText, taskBelongsToVolunteer } from '../utils/volunteerScope';
 
 export const VOL_HISTORY_KEY = 'voluntarios_historico_admin';
@@ -125,13 +124,22 @@ function computeTasksSummary(volunteer: Volunteer, tasks: Task[]) {
 }
 
 async function readRemoteHistory(): Promise<VolunteerHistoryRecord[]> {
-  const rows = await getTable<ConfigRow>('configuracoes').catch(() => []);
-  const row = rows.find((r) => r.chave === VOL_HISTORY_KEY);
+  const row = await getConfigKey(VOL_HISTORY_KEY).catch(() => null);
   return parseVolunteerHistory(row?.valor);
 }
 
+function compactHistoryPhoto(val?: string | null): string | null {
+  if (!val) return null;
+  if (val.startsWith('data:') && val.length > 4000) return null;
+  return val;
+}
+
 async function persistRemoteHistory(records: VolunteerHistoryRecord[]): Promise<VolunteerHistoryRecord[]> {
-  const trimmed = records.slice(0, 500);
+  const trimmed = records.slice(0, 500).map((rec) => ({
+    ...rec,
+    fotoPerfil: compactHistoryPhoto(rec.fotoPerfil),
+    fotoDocumento: compactHistoryPhoto(rec.fotoDocumento),
+  }));
   await upsertConfigKey(VOL_HISTORY_KEY, JSON.stringify(trimmed));
   return trimmed;
 }

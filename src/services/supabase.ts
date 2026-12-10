@@ -57,57 +57,183 @@ export function subscribeToLocalSync(onSync: () => void): () => void {
   };
 }
 
-function supabaseHeaders(): Record<string, string> {
+function supabaseHeaders(minimal = false): Record<string, string> {
   return {
     apikey: SUPABASE_KEY,
     Authorization: `Bearer ${SUPABASE_KEY}`,
     'Content-Type': 'application/json',
-    Prefer: 'return=representation',
+    Prefer: minimal ? 'return=minimal' : 'return=representation',
     'Cache-Control': 'no-cache',
   };
 }
 
-export async function getTable<T>(table: string, timeoutMs = 10000): Promise<T[]> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
-      headers: supabaseHeaders(),
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(await res.text());
+function isStatementTimeoutText(text: string): boolean {
+  return (
+    text.includes('57014') ||
+    text.toLowerCase().includes('statement timeout') ||
+    text.includes('504') ||
+    text.includes('502')
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+export async function getTable<T>(table: string, timeoutMs = 18000): Promise<T[]> {
+  let lastErr: Error | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.desc`, {
+        headers: supabaseHeaders(),
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        if (attempt === 0 && isStatementTimeoutText(txt)) {
+          lastErr = new Error(txt);
+          await sleep(350);
+          continue;
+        }
+        throw new Error(txt);
+      }
+      return (await res.json()) as T[];
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+      if (attempt === 0 && isStatementTimeoutText(lastErr.message)) {
+        await sleep(350);
+        continue;
+      }
+      throw lastErr;
+    } finally {
+      window.clearTimeout(timer);
     }
-    return (await res.json()) as T[];
-  } finally {
-    window.clearTimeout(timer);
   }
+  throw lastErr || new Error(`Erro ao carregar ${table}`);
+}
+
+export async function getConfigKey(
+  chave: string,
+  timeoutMs = 15000
+): Promise<ConfigRow | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/configuracoes?chave=eq.${encodeURIComponent(chave)}&select=id,chave,valor&order=id.desc&limit=1`,
+        {
+          headers: supabaseHeaders(),
+          cache: 'no-store',
+          signal: controller.signal,
+        }
+      );
+      if (!res.ok) {
+        const txt = await res.text();
+        if (attempt === 0 && isStatementTimeoutText(txt)) {
+          await sleep(350);
+          continue;
+        }
+        throw new Error(txt);
+      }
+      const rows = (await res.json()) as ConfigRow[];
+      return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (attempt === 0 && isStatementTimeoutText(msg)) {
+        await sleep(350);
+        continue;
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+async function getConfigRowId(chave: string, timeoutMs = 12000): Promise<string | number | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(
+        `${SUPABASE_URL}/rest/v1/configuracoes?chave=eq.${encodeURIComponent(chave)}&select=id&order=id.desc&limit=1`,
+        {
+          headers: supabaseHeaders(),
+          cache: 'no-store',
+          signal: controller.signal,
+        }
+      );
+      if (!res.ok) {
+        const txt = await res.text();
+        if (attempt === 0 && isStatementTimeoutText(txt)) {
+          await sleep(350);
+          continue;
+        }
+        throw new Error(txt);
+      }
+      const rows = (await res.json()) as { id?: string | number }[];
+      return Array.isArray(rows) && rows.length > 0 && rows[0].id !== undefined
+        ? rows[0].id
+        : null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (attempt === 0 && isStatementTimeoutText(msg)) {
+        await sleep(350);
+        continue;
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  return null;
 }
 
 export async function postSeguro<T>(
   table: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  options?: { minimal?: boolean }
 ): Promise<T[]> {
   let atual: Record<string, unknown> = { ...payload };
+  let timeoutRetries = 0;
   for (let tentativa = 0; tentativa < 12; tentativa++) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
       method: 'POST',
-      headers: supabaseHeaders(),
+      headers: supabaseHeaders(options?.minimal),
       cache: 'no-store',
       body: JSON.stringify(atual),
     });
     if (res.ok) {
       broadcastSync();
-      return (await res.json()) as T[];
+      if (options?.minimal) return [] as T[];
+      const text = await res.text();
+      return text ? (JSON.parse(text) as T[]) : ([] as T[]);
     }
     const txt = await res.text();
+    if (isStatementTimeoutText(txt) && timeoutRetries < 2) {
+      timeoutRetries += 1;
+      await sleep(400 * timeoutRetries);
+      continue;
+    }
     if (txt.includes('null value in column "id"') || txt.includes('23502')) {
       let maxId = 1;
       try {
-        const all = await getTable<{ id?: number | string }>(table);
-        if (all.length) {
-          maxId = Math.max(...all.map((x) => Number(x.id) || 0)) + 1;
+        const resMax = await fetch(
+          `${SUPABASE_URL}/rest/v1/${table}?select=id&order=id.desc&limit=1`,
+          { headers: supabaseHeaders(), cache: 'no-store' }
+        );
+        if (resMax.ok) {
+          const rows = (await resMax.json()) as { id?: number | string }[];
+          if (rows.length && rows[0].id !== undefined) {
+            maxId = (Number(rows[0].id) || 0) + 1;
+          }
         }
       } catch {
         // Keep maxId = 1
@@ -138,7 +264,11 @@ export async function postSeguro<T>(
         continue;
       }
     }
-    throw new Error(txt);
+    throw new Error(
+      isStatementTimeoutText(txt)
+        ? 'O banco de dados demorou para responder (tempo limite excedido). Tente novamente em alguns segundos.'
+        : txt
+    );
   }
   throw new Error(`Não foi possível salvar em ${table}`);
 }
@@ -148,27 +278,36 @@ export const postSeguroVol = postSeguro;
 export async function patchSeguro<T>(
   table: string,
   id: string | number,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  options?: { minimal?: boolean }
 ): Promise<T[]> {
   const atual: Record<string, unknown> = {
     ...payload,
     updated_at: new Date().toISOString(),
   };
+  let timeoutRetries = 0;
   for (let tentativa = 0; tentativa < 12; tentativa++) {
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
       {
         method: 'PATCH',
-        headers: supabaseHeaders(),
+        headers: supabaseHeaders(options?.minimal),
         cache: 'no-store',
         body: JSON.stringify(atual),
       }
     );
     if (res.ok) {
       broadcastSync();
-      return (await res.json()) as T[];
+      if (options?.minimal) return [] as T[];
+      const text = await res.text();
+      return text ? (JSON.parse(text) as T[]) : ([] as T[]);
     }
     const txt = await res.text();
+    if (isStatementTimeoutText(txt) && timeoutRetries < 2) {
+      timeoutRetries += 1;
+      await sleep(400 * timeoutRetries);
+      continue;
+    }
     const match =
       txt.match(/Could not find the '([^']+)' column/) ||
       txt.match(/column[^"]*?"([^"]+)"/i);
@@ -192,7 +331,11 @@ export async function patchSeguro<T>(
         continue;
       }
     }
-    throw new Error(txt);
+    throw new Error(
+      isStatementTimeoutText(txt)
+        ? 'O banco de dados demorou para responder (tempo limite excedido). Tente novamente em alguns segundos.'
+        : txt
+    );
   }
   throw new Error(`Não foi possível atualizar ${table}`);
 }
@@ -214,12 +357,11 @@ export async function patchTarefa(
 }
 
 export async function upsertConfigKey(chave: string, valor: string): Promise<void> {
-  const existing = await getTable<ConfigRow>('configuracoes').catch(() => []);
-  const found = existing.find((r) => r.chave === chave);
-  if (found && found.id !== undefined) {
-    await patchSeguro('configuracoes', found.id, { valor });
+  const foundId = await getConfigRowId(chave).catch(() => null);
+  if (foundId !== null) {
+    await patchSeguro('configuracoes', foundId, { valor }, { minimal: true });
   } else {
-    await postSeguro('configuracoes', { chave, valor, descricao: chave });
+    await postSeguro('configuracoes', { chave, valor, descricao: chave }, { minimal: true });
   }
   broadcastSync();
 }
@@ -233,7 +375,7 @@ export async function deleteRow(
     `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(String(id))}`,
     {
       method: 'DELETE',
-      headers: supabaseHeaders(),
+      headers: supabaseHeaders(true),
       cache: 'no-store',
     }
   );
@@ -242,8 +384,7 @@ export async function deleteRow(
   }
   if (table === 'tarefas' && !options?.skipPlanCleanup) {
     try {
-      const cfg = await getTable<ConfigRow>('configuracoes').catch(() => []);
-      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      const row = await getConfigKey('ai_plannings').catch(() => null);
       if (row?.valor) {
         const list = JSON.parse(row.valor) as AiPlanningCardData[];
         if (Array.isArray(list)) {
@@ -295,15 +436,19 @@ export async function uploadFoto(file: File, allowDataUrlFallback = false): Prom
     }
     const url = `${SUPABASE_URL}/storage/v1/object/public/fotos/${nomeArquivo}`;
     try {
-      await postSeguro('arquivos', {
-        nome_original: file.name,
-        nome_arquivo: nomeArquivo,
-        tipo: 'foto',
-        bucket: 'fotos',
-        caminho: nomeArquivo,
-        url_publica: url,
-        tamanho_bytes: file.size,
-      });
+      await postSeguro(
+        'arquivos',
+        {
+          nome_original: file.name,
+          nome_arquivo: nomeArquivo,
+          tipo: 'foto',
+          bucket: 'fotos',
+          caminho: nomeArquivo,
+          url_publica: url,
+          tamanho_bytes: file.size,
+        },
+        { minimal: true }
+      );
     } catch {
       // Optional log in arquivos table
     }

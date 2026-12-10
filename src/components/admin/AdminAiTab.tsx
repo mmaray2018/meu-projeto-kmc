@@ -29,7 +29,7 @@ import type {
 import { TRANSLATIONS } from '../../i18n/translations';
 import {
   deleteRow,
-  getTable,
+  getConfigKey,
   patchSeguro,
   postSeguro,
   uploadAiPlanImage,
@@ -649,10 +649,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       })
       .then(async (data) => {
         if (!active || !data || !Array.isArray(data.plans) || data.plans.length === 0) return;
-        const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-          'configuracoes'
-        ).catch(() => []);
-        const row = cfg.find((r) => r.chave === 'ai_plannings');
+        const row = await getConfigKey('ai_plannings').catch(() => null);
         let currentList: AiPlanningCardData[] = publishedPlannings;
         if (row?.valor) {
           try {
@@ -990,10 +987,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
       }
 
       if (newCards.length > 0) {
-        const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-          'configuracoes'
-        ).catch(() => []);
-        const row = cfg.find((r) => r.chave === 'ai_plannings');
+        const row = await getConfigKey('ai_plannings').catch(() => null);
         let existing: AiPlanningCardData[] = [];
         if (row?.valor) {
           try {
@@ -1059,10 +1053,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         );
       }
 
-      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-        'configuracoes'
-      ).catch(() => []);
-      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      const row = await getConfigKey('ai_plannings').catch(() => null);
       let latestList: AiPlanningCardData[] = publishedPlannings;
       if (row?.valor) {
         try {
@@ -1106,10 +1097,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         )
       );
 
-      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-        'configuracoes'
-      ).catch(() => []);
-      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      const row = await getConfigKey('ai_plannings').catch(() => null);
       let latestList: AiPlanningCardData[] = publishedPlannings;
       if (row?.valor) {
         try {
@@ -1243,10 +1231,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         },
       };
 
-      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-        'configuracoes'
-      ).catch(() => []);
-      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      const row = await getConfigKey('ai_plannings').catch(() => null);
       let latestList: AiPlanningCardData[] = publishedPlannings;
       if (row?.valor) {
         try {
@@ -1334,10 +1319,7 @@ export const AdminAiTab: React.FC<AdminAiTabProps> = ({
         ca: lang === 'ca' ? cleanDay : translateDayLabelFallback(cleanDay, 'ca'),
       };
 
-      const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-        'configuracoes'
-      ).catch(() => []);
-      const row = cfg.find((r) => r.chave === 'ai_plannings');
+      const row = await getConfigKey('ai_plannings').catch(() => null);
       let latestList: AiPlanningCardData[] = publishedPlannings;
       if (row?.valor) {
         try {

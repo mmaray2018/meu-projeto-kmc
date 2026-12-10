@@ -1,5 +1,5 @@
-import type { ConfigRow, ReviewStatus, VolunteerReview } from '../types';
-import { getTable, upsertConfigKey } from './supabase';
+import type { ReviewStatus, VolunteerReview } from '../types';
+import { getConfigKey, upsertConfigKey } from './supabase';
 
 export const VOLUNTEER_REVIEWS_CONFIG_KEY = 'volunteer_reviews';
 
@@ -41,8 +41,7 @@ export function parseVolunteerReviews(raw?: string | null): VolunteerReview[] {
 }
 
 async function fetchLatestReviews(): Promise<VolunteerReview[]> {
-  const cfg = await getTable<ConfigRow>('configuracoes');
-  const row = cfg.find((r) => r.chave === VOLUNTEER_REVIEWS_CONFIG_KEY);
+  const row = await getConfigKey(VOLUNTEER_REVIEWS_CONFIG_KEY);
   return parseVolunteerReviews(row?.valor);
 }
 

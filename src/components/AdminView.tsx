@@ -54,6 +54,7 @@ import type {
 import { KMC_LOGO_PATH } from '../constants/programa';
 import {
   deleteRow,
+  getConfigKey,
   getTable,
   isPendenteVol,
   patchSeguro,
@@ -1157,10 +1158,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
       if (editTaskId != null) {
         await patchSeguro('tarefas', editTaskId, payload);
         try {
-          const cfg = await getTable<{ id?: number | string; chave?: string; valor?: string }>(
-            'configuracoes'
-          ).catch(() => []);
-          const row = cfg.find((r) => r.chave === 'ai_plannings');
+          const row = await getConfigKey('ai_plannings').catch(() => null);
           if (row?.valor) {
             const parsed = JSON.parse(row.valor) as AiPlanningCardData[];
             if (Array.isArray(parsed)) {
