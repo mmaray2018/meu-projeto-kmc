@@ -21,6 +21,7 @@ import {
   writeSubscriptions,
 } from './api/_lib/push.ts';
 import { resolveAndFetchAudio } from './api/_lib/audioProxy.ts';
+import { handleAdminAuthRequest } from './api/_lib/adminAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,6 +34,20 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, providers: getConfiguredAiProviders() });
+  });
+
+  app.get('/api/admin/auth', async (req, res) => {
+    await handleAdminAuthRequest(
+      { method: req.method, body: req.body, headers: req.headers },
+      res
+    );
+  });
+
+  app.post('/api/admin/auth', async (req, res) => {
+    await handleAdminAuthRequest(
+      { method: req.method, body: req.body, headers: req.headers },
+      res
+    );
   });
 
   app.get('/api/audio-proxy', async (req, res) => {

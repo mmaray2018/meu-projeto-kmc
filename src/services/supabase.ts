@@ -356,7 +356,7 @@ export async function getConfiguracoesTable(
   try {
     return await getTable<ConfigRow>('configuracoes', timeoutMs, {
       filterQuery:
-        'chave=not.in.(voluntarios_historico_admin,ai_plan_templates,auto_renew_weekly_vols)',
+        'chave=not.in.(voluntarios_historico_admin,ai_plan_templates,auto_renew_weekly_vols,kmc_admin_auth_hash,kmc_push_subscriptions)',
     });
   } catch {
     return getTable<ConfigRow>('configuracoes', timeoutMs);

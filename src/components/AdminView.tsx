@@ -36,6 +36,8 @@ import {
   Music,
   Square,
   Star,
+  Lock,
+  KeyRound,
 } from 'lucide-react';
 import type {
   AiPlanTemplate,
@@ -86,6 +88,8 @@ import {
   taskBelongsToVolunteer,
 } from '../utils/volunteerScope';
 import { PWAInstallButton } from './PWAInstallButton';
+import { AdminPasswordModal } from './AdminPasswordModal';
+import type { AdminAuthMode } from '../services/adminAuth';
 import {
   CATEGORIAS_PADRAO,
   CAT_SVG_OPTIONS,
@@ -161,6 +165,8 @@ interface AdminViewProps {
   lang: LangCode;
   lastSyncTime: string;
   syncError: boolean;
+  adminAuthMode?: AdminAuthMode;
+  onLockAdmin?: () => void;
   onSetLang: (lang: LangCode) => void;
   onReload: () => Promise<void>;
   onSwitchToVolunteerApp: () => void;
@@ -268,11 +274,14 @@ export const AdminView: React.FC<AdminViewProps> = ({
   lang,
   lastSyncTime,
   syncError,
+  adminAuthMode = 'stored',
+  onLockAdmin,
   onSetLang,
   onReload,
   onSwitchToVolunteerApp,
   onSwitchToPortal,
 }) => {
+  const [adminPasswordModalOpen, setAdminPasswordModalOpen] = useState(false);
   const [copiedVolLink, setCopiedVolLink] = useState(false);
   const [showManualVolLink, setShowManualVolLink] = useState(false);
   const [customWaPhone, setCustomWaPhone] = useState('');
@@ -1927,6 +1936,40 @@ export const AdminView: React.FC<AdminViewProps> = ({
           </a>
           <button
             type="button"
+            onClick={() => setAdminPasswordModalOpen(true)}
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <KeyRound className="h-3.5 w-3.5 text-[#FAB80E]" />
+            <span>
+              {lang === 'es'
+                ? 'Contraseña Admin'
+                : lang === 'en'
+                ? 'Admin Password'
+                : lang === 'ca'
+                ? 'Contrasenya Admin'
+                : 'Senha do Admin'}
+            </span>
+          </button>
+          {onLockAdmin && (
+            <button
+              type="button"
+              onClick={onLockAdmin}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-amber-200 transition-colors hover:bg-amber-500/15 hover:text-amber-100"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span>
+                {lang === 'es'
+                  ? 'Bloquear Admin'
+                  : lang === 'en'
+                  ? 'Lock Admin'
+                  : lang === 'ca'
+                  ? 'Bloquejar Admin'
+                  : 'Bloquear Admin'}
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
             onClick={onSwitchToVolunteerApp}
             className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
           >
@@ -2048,6 +2091,27 @@ export const AdminView: React.FC<AdminViewProps> = ({
             )}
 
             <PWAInstallButton lang={lang} compact />
+
+            {onLockAdmin && (
+              <button
+                type="button"
+                onClick={onLockAdmin}
+                title={
+                  lang === 'en'
+                    ? 'Lock Admin'
+                    : lang === 'ca'
+                    ? 'Bloquejar Admin'
+                    : 'Bloquear Admin'
+                }
+                aria-label="Lock Admin"
+                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-xl border border-[#F3D17A] bg-[#FFF8E1] px-2.5 text-xs font-semibold text-[#8A6100] transition-colors hover:bg-[#FEF0C7]"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">
+                  {lang === 'en' ? 'Lock' : 'Bloquear'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -6025,6 +6089,13 @@ export const AdminView: React.FC<AdminViewProps> = ({
           setApprovalReviewVolId(remaining[0] ? String(remaining[0].id) : null);
         }}
         onWaContacted={() => setWaTick((n) => n + 1)}
+      />
+
+      <AdminPasswordModal
+        open={adminPasswordModalOpen}
+        lang={lang}
+        mode={adminAuthMode}
+        onClose={() => setAdminPasswordModalOpen(false)}
       />
     </div>
   );

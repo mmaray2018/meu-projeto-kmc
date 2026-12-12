@@ -21,7 +21,7 @@ export default defineConfig(() => {
           'sw-push.js',
         ],
         manifest: {
-          id: '/',
+          id: '/voluntario',
           name: 'KMC Barcelona — Voluntários',
           short_name: 'KMC Vol',
           description:
@@ -31,7 +31,7 @@ export default defineConfig(() => {
           display: 'standalone',
           display_override: ['standalone', 'minimal-ui'],
           orientation: 'portrait',
-          start_url: '/',
+          start_url: '/voluntario',
           scope: '/',
           lang: 'pt',
           categories: ['productivity', 'utilities', 'lifestyle'],

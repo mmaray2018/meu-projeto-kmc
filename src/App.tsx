@@ -74,6 +74,8 @@ import {
   VolunteerReviewsModal,
 } from './components/VolunteerReviewsModal';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { AdminAuthGate } from './components/AdminAuthGate';
+import { logoutAdminSession, type AdminAuthMode } from './services/adminAuth';
 
 type AppMode = 'portal' | 'admin' | 'volunteer';
 
@@ -197,6 +199,8 @@ export default function App() {
   });
 
   const [appMode, setAppMode] = useState<AppMode>(() => detectModeFromLocation());
+  const [adminAuthed, setAdminAuthed] = useState<boolean>(false);
+  const [adminAuthMode, setAdminAuthMode] = useState<AdminAuthMode>('unconfigured');
   const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [categories, setCategories] = useState<Categoria[]>([]);
@@ -1029,6 +1033,8 @@ export default function App() {
   };
 
   const openVolunteerEntry = () => {
+    logoutAdminSession();
+    setAdminAuthed(false);
     handleSwitchVolunteer();
     navigateMode('volunteer');
   };
@@ -1186,6 +1192,24 @@ export default function App() {
   }
 
   if (appMode === 'admin') {
+    if (!adminAuthed) {
+      return (
+        <>
+          <AdminAuthGate
+            lang={lang}
+            onAuthenticated={(mode) => {
+              setAdminAuthMode(mode);
+              setAdminAuthed(true);
+            }}
+            onGoVolunteer={openVolunteerEntry}
+            onGoPortal={() => navigateMode('portal')}
+          />
+          <ConfidentialOverlay lang={lang} />
+          <OfflineIndicator lang={lang} />
+        </>
+      );
+    }
+
     return (
       <>
         <AdminView
@@ -1198,6 +1222,11 @@ export default function App() {
           lang={lang}
           lastSyncTime={lastSyncTime}
           syncError={syncError}
+          adminAuthMode={adminAuthMode}
+          onLockAdmin={() => {
+            logoutAdminSession();
+            setAdminAuthed(false);
+          }}
           onSetLang={handleSetLang}
           onReload={loadAll}
           onSwitchToVolunteerApp={openVolunteerEntry}
