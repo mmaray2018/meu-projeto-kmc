@@ -53,6 +53,10 @@ export async function registerAppServiceWorker(): Promise<ServiceWorkerRegistrat
     return null;
   }
   try {
+    const existing = await navigator.serviceWorker.getRegistration('/');
+    if (existing) {
+      return existing;
+    }
     const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     return reg;
   } catch {

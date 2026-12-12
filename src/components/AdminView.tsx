@@ -85,6 +85,7 @@ import {
   normalizeText,
   taskBelongsToVolunteer,
 } from '../utils/volunteerScope';
+import { PWAInstallButton } from './PWAInstallButton';
 import {
   CATEGORIAS_PADRAO,
   CAT_SVG_OPTIONS,
@@ -581,7 +582,7 @@ export const AdminView: React.FC<AdminViewProps> = ({
     return () => {
       active = false;
     };
-  }, [menu]);
+  }, [abaAtual]);
 
   const volunteerHistory = useMemo<VolunteerHistoryRecord[]>(
     () => parseVolunteerHistory(conteudos.voluntarios_historico_admin || lazyHistoryRaw),
@@ -2045,6 +2046,8 @@ export const AdminView: React.FC<AdminViewProps> = ({
                 <span className="hidden xl:inline">{SOUND_BUTTON_LABELS[lang].stop}</span>
               </button>
             )}
+
+            <PWAInstallButton lang={lang} compact />
 
             <button
               type="button"

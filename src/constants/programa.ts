@@ -1,6 +1,6 @@
 import type { ProgramaSemanal } from '../types';
 
-export const KMC_LOGO_PATH = '/assets/aistudio/image_1b0281c3.png';
+export const KMC_LOGO_PATH = '/pwa-512x512.png';
 
 export const PROGRAMA_PADRAO: ProgramaSemanal = {
   headers: [

@@ -16,6 +16,7 @@ import { copyTextToClipboard } from '../utils/clipboard';
 import { buildVolunteerLinkShareUrl } from '../utils/whatsapp';
 import { FlagIcon } from './FlagIcon';
 import { VolunteerQrModal } from './VolunteerQrModal';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface PortalEntryViewProps {
   lang: LangCode;
@@ -177,31 +178,34 @@ export const PortalEntryView: React.FC<PortalEntryViewProps> = ({
             </span>
           </div>
 
-          <div
-            role="group"
-            aria-label="Language"
-            className="inline-flex items-center gap-0.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 p-0.5"
-          >
-            {LANG_OPTIONS.map((opt) => {
-              const active = lang === opt.code;
-              return (
-                <button
-                  key={opt.code}
-                  type="button"
-                  title={opt.name}
-                  aria-label={opt.name}
-                  aria-pressed={active}
-                  onClick={() => onSetLang(opt.code)}
-                  className={`flex h-7 min-w-[32px] cursor-pointer items-center justify-center rounded-md px-1.5 transition-all ${
-                    active
-                      ? 'bg-white shadow-xs ring-1 ring-[#9ECBD0]'
-                      : 'opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <FlagIcon code={opt.code} />
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            <PWAInstallButton lang={lang} compact />
+            <div
+              role="group"
+              aria-label="Language"
+              className="inline-flex items-center gap-0.5 rounded-lg border border-[#E6DDD6] bg-[#FAF6F0]/80 p-0.5"
+            >
+              {LANG_OPTIONS.map((opt) => {
+                const active = lang === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    title={opt.name}
+                    aria-label={opt.name}
+                    aria-pressed={active}
+                    onClick={() => onSetLang(opt.code)}
+                    className={`flex h-7 min-w-[32px] cursor-pointer items-center justify-center rounded-md px-1.5 transition-all ${
+                      active
+                        ? 'bg-white shadow-xs ring-1 ring-[#9ECBD0]'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <FlagIcon code={opt.code} />
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </header>

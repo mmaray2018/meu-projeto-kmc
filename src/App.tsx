@@ -73,6 +73,7 @@ import {
   EXPERIENCE_TAB_LABELS,
   VolunteerReviewsModal,
 } from './components/VolunteerReviewsModal';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 
 type AppMode = 'portal' | 'admin' | 'volunteer';
 
@@ -1179,6 +1180,7 @@ export default function App() {
           onEnterVolunteer={openVolunteerEntry}
         />
         <ConfidentialOverlay lang={lang} />
+        <OfflineIndicator lang={lang} />
       </>
     );
   }
@@ -1202,6 +1204,7 @@ export default function App() {
           onSwitchToPortal={() => navigateMode('portal')}
         />
         <ConfidentialOverlay lang={lang} />
+        <OfflineIndicator lang={lang} />
       </>
     );
   }
@@ -1296,8 +1299,9 @@ export default function App() {
             <div className="hidden md:block" />
           )}
 
-          {/* Zone 3: Volunteer Switch Action */}
+          {/* Zone 3: Install App & Volunteer Switch Action */}
           <div className="flex shrink-0 items-center gap-2">
+            <PWAInstallButton lang={lang} compact />
             {(volId || isPendingScreen) && (
               <button
                 type="button"
@@ -1653,6 +1657,7 @@ export default function App() {
         onSubmitted={loadAll}
       />
       <ConfidentialOverlay lang={lang} />
+      <OfflineIndicator lang={lang} />
     </div>
   );
 }
